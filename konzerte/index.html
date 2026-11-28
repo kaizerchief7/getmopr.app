@@ -130,7 +130,8 @@ h1.brand{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:2.125rem;
 body.busy #app{opacity:.6;pointer-events:none}
 .money{display:flex;align-items:center;gap:10px;min-height:44px;font-size:0.9375rem}
 .money .what{flex:1;min-width:0}
-.tick{flex:none;min-width:92px;min-height:40px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:0.875rem;font-weight:700;cursor:pointer}
+.tick{flex:none;min-width:112px;max-width:140px;min-height:44px;padding:4px 10px;border:1px solid var(--control-line);border-radius:10px;background:var(--surface);font-size:0.9375rem;line-height:1.2;font-weight:700;text-align:center;cursor:pointer}
+.tick.fertig{border-color:transparent;background:transparent;color:var(--muted);cursor:default}
 .tick.on{background:var(--petrol);border-color:var(--petrol);color:#F4EBD6}
 .amt{border:0;background:none;padding:6px 0;font:inherit;font-weight:700;color:var(--accent-text);text-decoration:underline;cursor:pointer}
 .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -872,15 +873,18 @@ function viewMeins() {
       var f = fmt(l.c.datum);
       h += '<div class="money"><span class="what">' + esc(l.c.band) + ' <span class="meta">· ' + f.day + ". " + f.mon + (l.p.karten > 1 ? " · " + l.p.karten + " Karten" : "") + "</span><br>" +
         '<button class="amt" type="button" data-act="betrag" data-id="' + l.c.id + '" data-k="' + esc(l.p.kuerzel) + '" data-b="' + (l.p.betrag == null ? "" : l.p.betrag) + '">' + (l.p.betrag == null ? "Betrag eintragen" : "bekommst " + eur(l.p.betrag)) + "</button>" +
-        ' <button class="amt" type="button" data-act="zurueck" data-id="' + l.c.id + '" data-k="' + esc(l.p.kuerzel) + '" style="color:var(--muted);font-weight:600">zurücknehmen</button></span>' +
-        '<button class="tick' + (l.p.bezahlt ? " on" : "") + '" type="button" data-act="bezahlt" data-id="' + l.c.id + '" data-k="' + esc(l.p.kuerzel) + '" aria-pressed="' + !!l.p.bezahlt + '">' + (l.p.bezahlt ? "✓ bezahlt" : "bezahlt?") + "</button></div>";
+        ' <button class="amt" type="button" data-act="zurueck" data-id="' + l.c.id + '" data-k="' + esc(l.p.kuerzel) + '" style="color:var(--muted);font-weight:600">zurücknehmen</button>' +
+        (l.p.bezahlt_gemeldet && !l.p.bezahlt ? '<br><span class="meta">' + esc(l.p.kuerzel) + " meldet: bezahlt · Karte erhalten</span>" : "") + "</span>" +
+        '<button class="tick' + (l.p.bezahlt ? " on" : "") + '" type="button" data-act="bezahlt" data-id="' + l.c.id + '" data-k="' + esc(l.p.kuerzel) + '" aria-pressed="' + !!l.p.bezahlt + '">' + (l.p.bezahlt ? "✓ Bezahlt · Karte übergeben" : "Bezahlt · Karte übergeben?") + "</button></div>";
     });
     x.schulde.forEach(function (l) {
       if (l.p.bezahlt && !view.alle) return;
       var f = fmt(l.c.datum);
       h += '<div class="money"><span class="what">' + esc(l.c.band) + ' <span class="meta">· ' + f.day + ". " + f.mon + "</span><br><b>" +
-        (l.p.betrag == null ? "Betrag noch offen" : "schuldest " + eur(l.p.betrag)) + '</b></span><span class="hint" style="flex:none;max-width:110px;text-align:right">' +
-        (l.p.bezahlt ? "✓ bezahlt" : esc(x.wer) + " hakt ab") + "</span></div>";
+        (l.p.betrag == null ? "Betrag noch offen" : "schuldest " + eur(l.p.betrag)) + "</b>" +
+        (l.p.bezahlt_gemeldet && !l.p.bezahlt ? '<br><span class="meta">gemeldet – wartet auf ' + esc(x.wer) + "</span>" : "") + "</span>" +
+        (l.p.bezahlt ? '<span class="tick fertig">✓ erledigt</span>' :
+          '<button class="tick' + (l.p.bezahlt_gemeldet ? " on" : "") + '" type="button" data-act="melden" data-id="' + l.c.id + '" aria-pressed="' + !!l.p.bezahlt_gemeldet + '">' + (l.p.bezahlt_gemeldet ? "✓ Bezahlt · Karte erhalten" : "Bezahlt · Karte erhalten?") + "</button>") + "</div>";
     });
     if (x.erledigt && !view.alle) h += '<span class="hint">' + plural(x.erledigt, "Posten erledigt", "Posten erledigt") + "</span>";
     h += "</div>";
@@ -934,7 +938,7 @@ function viewKauf(c) {
   var pz = preisZahl(c.preis);
   h += '</div><label class="fld"><span class="lbl">Preis pro Karte in €</span><input id="kaufpreis" inputmode="decimal" placeholder="z. B. 34,50" value="' + (pz != null ? pz.toFixed(2).replace(".", ",") : "") + '"></label>' +
     (schonGekauft ? '<span class="hint"><b>Schon eingetragen.</b> Wen du abwählst, dessen Kauf wird zurückgenommen.</span>' : "") +
-    '<span class="hint">Wer mehrere Karten hat (z. B. ×4), zahlt entsprechend mehr. Danach siehst du unter „Meins“, wer dir was schuldet, und hakst ab, sobald bezahlt ist.</span></div>' +
+    '<span class="hint">Wer mehrere Karten hat (z. B. ×4), zahlt entsprechend mehr. Danach siehst du unter „Meins“, wer dir was schuldet, und hakst ab, sobald bezahlt und die Karte übergeben ist – beide Seiten haben einen Haken.</span></div>' +
     '<div class="bar"><div><button class="primary" type="button" data-act="kaufspeichern">Speichern</button></div></div>';
   return h;
 }
@@ -1178,6 +1182,10 @@ var A = {
       if (!fuer.length) { toast("Kauf zurückgenommen."); return; }
       toast(andere.length ? "Eingetragen. " + andere.join(", ") + (andere.length > 1 ? " sehen" : " sieht") + " jetzt, was zu zahlen ist.\nAbhaken unter „Meins“." : "Eingetragen.");
     }, fehler);
+  },
+  melden: function (d) {
+    var c = konzert(d.id), p = c.leute.filter(function (x) { return x.kuerzel === ME; })[0];
+    api("bezahlt_melden", { konzert_id: d.id, gemeldet: !(p && p.bezahlt_gemeldet) }).then(render, fehler);
   },
   bezahlt: function (d) {
     var c = konzert(d.id), p = c.leute.filter(function (x) { return x.kuerzel === d.k; })[0];
