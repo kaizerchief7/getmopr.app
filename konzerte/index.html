@@ -20,7 +20,7 @@
 @font-face{font-family:Archivo;font-weight:700;font-display:swap;src:url(fonts/archivo-latin-700-normal.woff2) format("woff2")}
 @font-face{font-family:Shrikhand;font-weight:400;font-display:swap;src:url(fonts/shrikhand-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:ArchivoXC;font-weight:700;font-display:swap;src:url(fonts/archivo-xc-latin-700-normal.woff2) format("woff2")}
-:root{--bg:#F4EBD6;--surface:#FFFAF0;--raised:#EADFC6;--line:#D3C6A8;--control-line:#9C8A6A;--ink:#2B1A12;--muted:#6A5848;--accent:#C8613A;--accent-text:#A93A12;--senf:#E9B23F;--petrol:#1F4A4D;--error:#B3261E}
+:root{--bg:#F4EBD6;--surface:#FFFAF0;--raised:#EADFC6;--line:#D3C6A8;--control-line:#857252;--ink:#2B1A12;--muted:#6A5848;--accent:#C8613A;--on-accent:#1A0F0A;--accent-text:#A93A12;--senf:#E9B23F;--petrol:#1F4A4D;--error:#B3261E}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%;font-size:100%}
 @supports (font:-apple-system-body){html{font:-apple-system-body}}
@@ -52,7 +52,7 @@ h1.brand{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:2.125rem;
 .st-nein{border:1px solid var(--line);color:var(--muted);text-decoration:line-through}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .badge{display:inline-flex;align-items:center;min-height:22px;padding:0 8px;border-radius:999px;font-size:0.8125rem;font-weight:700}
-.b-today{background:var(--accent)}
+.b-today{background:var(--accent);color:var(--on-accent)}
 .b-frei{background:var(--surface);border:1.5px solid var(--accent);color:var(--accent-text)}
 .b-tipp{border:1px solid var(--muted);color:var(--muted)}
 .b-sold{border:1px solid var(--error);color:var(--error)}
@@ -63,8 +63,8 @@ h1.brand{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:2.125rem;
 .legrow{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .suche{display:flex;gap:6px;align-items:center}.nurmeine{flex:none;min-height:44px;padding:0 12px;border:1px solid var(--control-line);border-radius:12px;background:var(--surface);color:var(--ink);font-size:0.9375rem;font-weight:600;cursor:pointer;white-space:nowrap}.nurmeine.on{background:var(--petrol);border-color:var(--petrol);color:#F4EBD6}.suche input{flex:1;min-width:0;min-height:44px;padding:0 12px;border:1px solid var(--control-line);border-radius:12px;background:var(--surface);font:inherit;font-size:1rem;color:var(--ink)}
 .jahr{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:44px;padding:0 4px;border:0;border-bottom:1px solid var(--line);background:transparent;font-family:ArchivoXC,"Arial Narrow",sans-serif;font-size:1.125rem;font-weight:600;color:var(--ink);cursor:pointer}
-.addtop{display:none;min-height:40px;padding:0 16px;border:0;border-radius:999px;background:var(--accent);color:var(--ink);font-family:ArchivoXC,"Arial Narrow",sans-serif;font-size:1rem;font-weight:600;letter-spacing:.02em;cursor:pointer;white-space:nowrap}
-.fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));width:60px;height:60px;border:0;padding:0;border-radius:50%;background:var(--accent);color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 14px rgba(43,26,18,.28);z-index:5}
+.addtop{display:none;min-height:40px;padding:0 16px;border:0;border-radius:999px;background:var(--accent);color:var(--on-accent);font-family:ArchivoXC,"Arial Narrow",sans-serif;font-size:1rem;font-weight:600;letter-spacing:.02em;cursor:pointer;white-space:nowrap}
+.fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));width:60px;height:60px;border:0;padding:0;border-radius:50%;background:var(--accent);color:var(--on-accent);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 14px rgba(43,26,18,.28);z-index:5}
 .fab svg{width:22px;height:22px;display:block}
 .leer{display:flex;align-items:center;justify-content:center;height:60vh;color:var(--muted);text-align:center}
 @media (min-width:1000px){
@@ -91,9 +91,9 @@ h1.brand{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:2.125rem;
 .meta{font-size:0.9375rem;color:var(--muted)}
 .bar{position:fixed;left:0;right:0;bottom:0;padding:12px 18px calc(16px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
 .bar>div{max-width:524px;margin:0 auto}
-.primary{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;border:0;border-radius:14px;background:var(--accent);color:var(--ink);font-family:ArchivoXC,"Arial Narrow",sans-serif;font-size:1.1875rem;font-weight:600;letter-spacing:.02em;cursor:pointer;text-decoration:none}
+.primary{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;border:0;border-radius:14px;background:var(--accent);color:var(--on-accent);font-family:ArchivoXC,"Arial Narrow",sans-serif;font-size:1.1875rem;font-weight:600;letter-spacing:.02em;cursor:pointer;text-decoration:none}
 .secondary{min-height:44px;padding:0 14px;border:1px solid var(--control-line);border-radius:12px;background:var(--surface);font-size:0.9375rem;font-weight:600;cursor:pointer}
-.take{flex:none;min-height:44px;padding:0 14px;border:0;border-radius:12px;background:var(--accent);font-size:0.9375rem;font-weight:700;cursor:pointer}
+.take{flex:none;min-height:44px;padding:0 14px;border:0;border-radius:12px;background:var(--accent);color:var(--on-accent);font-size:0.9375rem;font-weight:700;cursor:pointer}
 .free{display:flex;gap:10px;align-items:center;padding:12px;background:var(--surface);border:2px solid var(--accent);border-radius:12px}
 .card{display:flex;flex-direction:column;gap:4px;padding:12px;background:var(--surface);border:1px solid var(--line);border-radius:12px;font-size:0.9375rem}
 .links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -1293,9 +1293,21 @@ function start() {
     document.getElementById("app").innerHTML = '<div class="msg"><h1>Konzerte</h1><p>Gerade keine Verbindung.</p><button class="secondary" type="button" onclick="start()">Nochmal versuchen</button></div>';
   });
 }
+// K1: nicht neu zeichnen, solange jemand gerade etwas eintippt (Notiz, Betrag …)
+function eingabeOffen() {
+  var a = document.activeElement;
+  if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== "checkbox" && a.type !== "radio") return true;
+  var f = document.querySelectorAll("#app input, #app textarea");
+  for (var i = 0; i < f.length; i++) {
+    var e = f[i];
+    if (e.type === "checkbox" || e.type === "radio" || e.type === "hidden" || e.type === "search" || e.id === "suche") continue;
+    if (e.value !== e.defaultValue) return true;
+  }
+  return false;
+}
 document.addEventListener("visibilitychange", function () {
   if (document.visibilityState === "visible") badgeWeg();
-  if (document.visibilityState === "visible" && KEY && DATA && view.screen !== "form" && !busy) api("laden").then(render, function () {});
+  if (document.visibilityState === "visible" && KEY && DATA && view.screen !== "form" && !busy && !eingabeOffen()) api("laden").then(render, function () {});
 });
 start();
 if (PUSH_GEHT) { navigator.serviceWorker.register("sw.js").catch(function () {}); badgeWeg(); }
