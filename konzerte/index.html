@@ -107,6 +107,10 @@ h1.brand{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:2.125rem;
 .person{display:flex;align-items:center;gap:10px;min-height:36px}
 .person .chip{min-width:44px}
 .fld{display:flex;flex-direction:column;gap:4px}
+.vorschl{display:flex;flex-direction:column;margin-top:-6px;border:1px solid var(--control-line);border-radius:12px;background:var(--surface);overflow:hidden}
+.vorschl[hidden]{display:none}
+.vorschl button{min-height:44px;padding:0 14px;border:0;border-top:1px solid var(--line);background:transparent;text-align:left;font-size:1rem;color:var(--ink);cursor:pointer}
+.vorschl button:first-child{border-top:0}
 .fld input{width:100%;min-height:46px;padding:0 12px;border:1px solid var(--control-line);border-radius:12px;background:var(--surface);font-size:1rem}
 .fld input:focus,.seg:focus-visible,.row:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--petrol);outline-offset:2px}
 .check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:1rem}
@@ -781,26 +785,46 @@ function eigeneBands() {
   return b.sort(function (x, y) { return x.localeCompare(y, "de"); });
 }
 var bandTimer = null, bandAbfrage = 0;
+function bandListe(namen) {
+  var box = document.getElementById("bandvor"); if (!box) return;
+  box.innerHTML = namen.map(function (b) { return '<button type="button" role="option" data-band="' + esc(b) + '">' + esc(b) + "</button>"; }).join("");
+  box.hidden = !namen.length;
+}
 function bandVorschlaege(text) {
-  var dl = document.getElementById("bands"); if (!dl) return;
   var q = text.trim().toLowerCase();
-  var eigene = eigeneBands().filter(function (b) { return !q || b.toLowerCase().indexOf(q) >= 0; }).slice(0, 8);
-  var setze = function (extra) {
-    var alle = eigene.slice();
-    extra.forEach(function (n) { if (alle.indexOf(n) < 0) alle.push(n); });
-    dl.innerHTML = alle.map(function (b) { return '<option value="' + esc(b) + '">'; }).join("");
-  };
-  setze([]);
   clearTimeout(bandTimer);
-  if (q.length < 3) return;
   var nr = ++bandAbfrage;
+  if (!q) { bandListe([]); return; }
+  var eigene = eigeneBands().filter(function (b) { return b.toLowerCase().indexOf(q) >= 0; }).slice(0, 6);
+  var zeige = function (extra) {
+    var alle = eigene.slice();
+    extra.forEach(function (n) { if (alle.length < 8 && alle.map(function (a) { return a.toLowerCase(); }).indexOf(n.toLowerCase()) < 0) alle.push(n); });
+    // genau getroffen = nichts mehr vorschlagen
+    if (alle.length === 1 && alle[0].toLowerCase() === q) alle = [];
+    bandListe(alle);
+  };
+  zeige([]);
+  if (q.length < 3) return;
   bandTimer = setTimeout(function () {
     fetch("https://itunes.apple.com/search?entity=musicArtist&country=DE&limit=8&term=" + enc(text.trim()))
       .then(function (r) { return r.json(); })
-      .then(function (j) { if (nr === bandAbfrage) setze((j.results || []).map(function (x) { return x.artistName; })); })
+      .then(function (j) { if (nr === bandAbfrage) zeige((j.results || []).map(function (x) { return x.artistName; })); })
       .catch(function () {});
   }, 350);
 }
+// Vorschlag antippen: übernehmen, Liste zu, keine neue Abfrage
+document.addEventListener("pointerdown", function (e) {
+  var b = e.target && e.target.closest && e.target.closest("#bandvor button[data-band]"); if (!b) return;
+  e.preventDefault();
+  var inp = document.querySelector('input[name="band"]'); if (!inp) return;
+  clearTimeout(bandTimer); bandAbfrage++;
+  inp.value = b.getAttribute("data-band");
+  bandListe([]);
+  inp.blur();
+});
+document.addEventListener("focusout", function (e) {
+  if (e.target && e.target.name === "band") setTimeout(function () { clearTimeout(bandTimer); bandAbfrage++; bandListe([]); }, 150);
+});
 document.addEventListener("keydown", function (e) {
   if (e.key === "Enter" && e.target && e.target.id === "notizneu" && !busy) { e.preventDefault(); A.notizneu(); }
 });
@@ -931,8 +955,8 @@ function viewForm(c) {
     '<div id="linkfeld" hidden style="display:flex;gap:8px;align-items:flex-end"><label class="fld" style="flex:1"><span class="lbl">Link hier einsetzen</span>' +
     '<input id="linkquelle" type="url" inputmode="url" autocomplete="off" placeholder="https://…"></label>' +
     '<button class="secondary" type="button" data-act="linklesen">Übernehmen</button></div><div id="linkwahl" class="stack" style="gap:6px"></div></div>' +
-    '<label class="fld"><span class="lbl">Band *</span><input name="band" list="bands" required maxlength="120" autocomplete="off" value="' + esc(v.band) + '"></label>' +
-    '<datalist id="bands">' + eigeneBands().slice(0, 40).map(function (b) { return '<option value="' + esc(b) + '">'; }).join("") + "</datalist>" +
+    '<label class="fld"><span class="lbl">Band *</span><input name="band" required maxlength="120" autocomplete="off" autocorrect="off" aria-controls="bandvor" value="' + esc(v.band) + '"></label>' +
+    '<div id="bandvor" class="vorschl" role="listbox" aria-label="Vorschläge" hidden></div>' +
 
     '<div style="display:flex;gap:10px"><label class="fld" style="flex:3 1 0"><span class="lbl">Datum *</span><input name="datum" type="date" required value="' + esc(v.datum) + '"></label>' +
     '<label class="fld" style="flex:2 1 0"><span class="lbl">Beginn</span><input name="beginn" type="time" value="' + esc(v.beginn || "") + '"></label></div>' +
