@@ -51,6 +51,9 @@ h1.brand{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:2.125rem;
 .st-eventuell{border:1.5px dashed var(--muted);color:var(--muted)}
 .st-nein{border:1px solid var(--line);color:var(--muted);text-decoration:line-through}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
+.rside{flex:none;max-width:7.5rem;display:flex;flex-direction:column;align-items:flex-end;gap:6px;text-align:right}
+.rside .badge{min-height:22px;padding:2px 8px;font-size:0.8125rem;line-height:1.2;border-radius:11px}
+.chips.leute{display:grid;grid-template-columns:repeat(3,max-content);gap:6px;margin-top:2px}
 .badge{display:inline-flex;align-items:center;min-height:24px;padding:0 8px;border-radius:999px;font-size:0.9375rem;font-weight:700}
 .b-today{background:var(--accent);color:var(--on-accent)}
 .b-frei{background:var(--ink);color:var(--bg);border-radius:4px;font-family:ArchivoXC,"Arial Narrow",sans-serif;letter-spacing:.04em;text-transform:uppercase;transform:rotate(-2deg)}
@@ -744,11 +747,13 @@ function rowHtml(c, t) {
   return '<button type="button" class="row' + (today ? " today" : "") + (nn.neu || nn.ab.length ? " neu" : "") + (BREIT.matches && view.id === c.id && view.screen !== "list" ? " sel" : "") + '" data-act="open" data-id="' + c.id + '">' +
     (c.termin_offen ? '<span class="date" aria-hidden="true"><small>neu</small><b>?</b><small>Termin</small></span>'
       : '<span class="date" aria-hidden="true"><small>' + f.wd + "</small><b>" + f.day + "</b><small>" + f.mon + (f.year !== new Date().getFullYear() ? " " + String(f.year).slice(2) : "") + "</small></span>") +
-    '<span class="rmain">' + (badges ? '<span class="chips">' + badges + "</span>" : "") +
-    '<span class="band">' + esc(c.band) + '</span><span class="meta">' + esc([c.ort, c.beginn, c.preis].filter(Boolean).join(" · ")) + "</span>" +
+    // Liste (Georges 29.11.): Sticker rechts untereinander, Preis nur noch im Konzert, Mitgeher höchstens drei je Zeile
+    '<span class="rmain">' +
+    '<span class="band">' + esc(c.band) + '</span><span class="meta">' + esc([c.ort, c.beginn].filter(Boolean).join(" · ")) + "</span>" +
     (c.termin_offen ? '<span class="meta verschoben">Verschoben · Termin offen</span>' : "") +
     (c.notiz ? '<span class="meta" style="font-style:italic">' + esc(c.notiz) + "</span>" : "") +
-    (chips ? '<span class="chips" style="margin-top:2px">' + chips + "</span>" : "") + "</span>" +
+    (chips ? '<span class="chips leute">' + chips + "</span>" : "") + "</span>" +
+    (badges ? '<span class="rside">' + badges + "</span>" : "") +
     "</button>";
 }
 
