@@ -151,7 +151,7 @@
       from += page;
     }
     // Regal-Werkstatt (#137): Aufbau-Felder mitladen; vor dem DB-Update (29.11.) ohne sie
-    var locs = await sb.from("locations").select("id, parent_id, name, kind, sort_order, grid_row, grid_col, grid_rows, grid_cols, capacity, aufbau, oberflaeche");
+    var locs = await sb.from("locations").select("id, parent_id, name, kind, sort_order, grid_row, grid_col, grid_rows, grid_cols, capacity, kuerzel, aufbau, oberflaeche");
     if (locs.error) locs = await sb.from("locations").select("id, parent_id, name, kind, sort_order, grid_row, grid_col, grid_rows, grid_cols, capacity");
     // Name der Neuzugänge (#207) – je Nutzer, Standard „Neuzugänge“
     var ein = await sb.from("nutzer_einstellungen").select("eingang_name").maybeSingle();

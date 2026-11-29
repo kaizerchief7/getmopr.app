@@ -132,9 +132,19 @@
   // ---------- Oberfläche ----------
   function render() {
     var liste = regale(), l = C.locations[R.id], sel = R.sel ? R.a.reihen[R.sel[0]].faecher[R.sel[1]] : null;
-    var opts = liste.map(function (x) { return '<option value="' + C.esc(x.id) + '"' + (x.id === R.id ? " selected" : "") + ">" + C.esc(x.name) + "</option>"; }).join("");
+    function raum(x) { var p = C.locations[x.parent_id]; return p ? p.name : ""; }
+    var opts = '<option value=""' + (R.id ? "" : " selected") + ">Regal wählen …</option>" + liste.map(function (x) {
+      return '<option value="' + C.esc(x.id) + '"' + (x.id === R.id ? " selected" : "") + ">" + C.esc(x.name) + (x.kuerzel ? " (" + C.esc(x.kuerzel) + ")" : "") + (raum(x) ? " · " + C.esc(raum(x)) : "") + "</option>"; }).join("");
+    if (!R.id) {
+      box.innerHTML = '<div class="werk"><div class="werk-kopf"><div><label for="rg">Welches Regal baust du nach?</label><select id="rg">' + opts + "</select></div></div>" +
+        '<p class="muted" style="margin-top:16px">Erst das Regal wählen, das in deinem Zimmer steht. Ein neues Regal legst du in der App an (Lager › +).</p></div>';
+      $("#rg").onchange = function () { if (this.value) { laden(this.value); render(); } };
+      return;
+    }
     var h = '<div class="werk">' +
-      '<div class="werk-kopf"><div><label for="rg">Regal</label><select id="rg">' + (opts || "<option>Noch kein Regal</option>") + "</select></div>" +
+      '<div class="werk-kopf"><div><label for="rg">Regal (Ort)</label><select id="rg">' + opts + "</select></div>" +
+      '<div><label for="nm">Name im Zimmer</label><input id="nm" type="text" maxlength="80" value="' + C.esc(l ? l.name : "") + '"></div>' +
+      '<div><label for="md">Modell</label><input id="md" type="text" maxlength="60" placeholder="z. B. Tylko Type02" value="' + C.esc(R.a.modell || "") + '"></div>' +
       '<div><label>Oberfläche</label><div class="seg" id="ob">' + ["weiss", "schwarz", "nussbaum"].map(function (o) {
         return '<button data-ob="' + o + '" class="' + (R.ob === o ? "on" : "") + '">' + { weiss: "Weiß", schwarz: "Schwarz", nussbaum: "Nussbaum" }[o] + "</button>";
       }).join("") + "</div></div>" +
@@ -190,7 +200,15 @@
   function $(s) { return box.querySelector(s); }
   function binden() {
     var rg = $("#rg");
-    if (rg) rg.onchange = function () { if (R.geaendert && !confirm("Änderungen verwerfen?")) { rg.value = R.id; return; } laden(rg.value); render(); };
+    if (rg) rg.onchange = function () { if (R.geaendert && !confirm("Änderungen verwerfen?")) { rg.value = R.id; return; } if (rg.value) laden(rg.value); else R.id = null; render(); };
+    $("#md").onchange = function () { R.a.modell = $("#md").value.trim().slice(0, 60) || undefined; geaendert(); };
+    $("#nm").onchange = async function () {
+      var v = $("#nm").value.trim(); if (!v || v === C.locations[R.id].name) return;
+      var u = await C.sb.from("locations").update({ name: v }).eq("id", R.id).select("id");
+      if (u.error || !u.data || !u.data.length) { R.fehler = "Umbenennen hat nicht geklappt."; }
+      else { C.locations[R.id].name = v; R.fehler = "✓ Umbenannt in „" + v + "“."; }
+      render();
+    };
     box.querySelectorAll("#ob button").forEach(function (b) { b.onclick = function () { R.ob = b.dataset.ob; geaendert(); }; });
     $("#bcm").onchange = function () { var v = Number($("#bcm").value); if (v >= 20 && v <= 600) { R.a.breite_cm = v; geaendert(); } };
     $("#foto").onclick = function () { $("#datei").click(); };
@@ -348,6 +366,10 @@
         if (ins.error) throw ins.error;
         ins.data.forEach(function (x) { C.locations[x.id] = x; });
       }
+      var g = { grid_rows: R.a.reihen.length, grid_cols: Math.min(30, Math.max.apply(null, R.a.reihen.map(function (x) { return x.faecher.length; }))) };
+      var gu = await C.sb.from("locations").update(g).eq("id", R.id);
+      if (gu.error) throw gu.error;
+      Object.assign(C.locations[R.id], g);
       for (var i = 0; i < aendern.length; i++) {
         var u = await C.sb.from("locations").update(aendern[i].felder).eq("id", aendern[i].id);
         if (u.error) throw u.error;
@@ -365,7 +387,7 @@
   window.MOPRRegal = {
     render: function (container, ctx) {
       box = container; C = ctx;
-      if (!R) { R = {}; var l = regale()[0]; if (l) laden(l.id); else { R.a = neu(4, 4); R.ob = "weiss"; } }
+      if (!R) { R = { id: null }; }
       render();
     }
   };
