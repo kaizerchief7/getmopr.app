@@ -47,7 +47,7 @@ h1.brand{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:2.125rem;
 .stack{display:flex;flex-direction:column;gap:12px}
 .chip{display:inline-flex;align-items:center;justify-content:center;min-height:28px;padding:0 10px;border-radius:999px;font-size:0.9375rem;font-weight:600;line-height:1;white-space:nowrap}
 .st-fix{background:var(--senf);border:1px solid var(--senf)}
-.st-geplant{background:var(--petrol);border:1px solid var(--petrol);color:#F4EBD6}
+.st-geplant{background:var(--senf);border:1px solid var(--senf)}
 .st-eventuell{border:1.5px dashed var(--muted);color:var(--muted)}
 .st-nein{border:1px solid var(--line);color:var(--muted);text-decoration:line-through}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
@@ -82,6 +82,8 @@ h1.brand{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:2.125rem;
 .seg{flex:1 1 0;min-height:48px;padding:4px 6px;border:1px solid var(--control-line);border-radius:12px;background:var(--surface);font-size:0.9375rem;font-weight:600;white-space:nowrap;cursor:pointer}
 .seg.on{background:var(--senf);border-color:var(--senf)}
 .segs{display:flex;gap:6px}
+.segs2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.seg:disabled{opacity:.45;cursor:default}
 .row{position:relative;display:flex;gap:12px;width:100%;padding:12px 12px 12px 0;text-align:left;background:var(--surface);border:0;border-radius:12px;cursor:pointer;color:var(--ink)}
 .row::before,.row::after{content:"";position:absolute;left:calc(4.25rem - 7px);width:14px;height:14px;border-radius:50%;background:var(--bg)}
 .row::before{top:-7px}.row::after{bottom:-7px}
@@ -369,8 +371,10 @@ function doppelt(k) {
 
 var WD = ["So","Mo","Di","Mi","Do","Fr","Sa"];
 var MON = ["Jan","Feb","Mär","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"];
-var ORD = { fix: 0, geplant: 1, eventuell: 2, nein: 3 };
-var STL = { fix: "Fix", geplant: "Geplant", eventuell: "Vielleicht", nein: "Nein" };
+// 29.11.: „Geplant“ fällt weg – alte Einträge zählen als „Ja“ (ob mit Karte, zeigt die Karten-Zeile)
+var ORD = { fix: 0, geplant: 0, eventuell: 2, nein: 3 };
+var STL = { fix: "Ja", geplant: "Ja", eventuell: "Vielleicht", nein: "Nein" };
+function stc(st) { return st === "geplant" ? "fix" : st; }
 
 var KEY = null, ME = null, PIN = null, DATA = null;
 var view = { screen: "list", id: null, tab: "kommend" };
@@ -515,9 +519,10 @@ function abrechnungDaten() {
   liste.forEach(function (x) { summeB += x.offenB; summeS += x.offenS; });
   return { liste: liste, bekomme: summeB, schulde: summeS };
 }
-function info(p) {
+function info(p, c) {
   if (p.status === "nein") return p.frei > 0 ? "kann nicht · gibt " + plural(p.frei, "Karte", "Karten") + " ab" : "kann nicht";
-  var t = { hab: "hat Karte", selbst: "kauft selbst", mit: "bitte mitbestellen" }[p.karte] || "Karte noch offen";
+  var t = { hab: "hat Karte", selbst: "kauft selbst", mit: "will mitbestellen" }[p.karte] || "Karte noch offen";
+  if (c && c.besteller === p.kuerzel && c.bestell_stand === "offen") t = "bestellt für alle";
   if (p.karte === "hab" && p.karten > 1) t = "hat " + p.karten + " Karten";
   else if (p.karten > 1) t += " · " + p.karten + " Personen";
   if (p.gekauft_von) t += " · gekauft von " + p.gekauft_von + (p.betrag != null ? " (" + eur(p.betrag) + (p.bezahlt ? ", bezahlt" : ", offen") + ")" : "");
@@ -658,7 +663,7 @@ function viewListe() {
     '<div class="suche"><input id="suche" type="search" enterkeyhint="search" autocomplete="off" placeholder="Suchen: Band, Ort, Kürzel, Jahr" value="' + esc(view.q || "") + '">' +
     (view.q ? '<button type="button" class="back" data-act="suchweg" aria-label="Suche löschen">✕</button>' : "") +
     '<button type="button" class="nurmeine' + (view.nurMeine ? " on" : "") + '" data-act="nurmeine" aria-pressed="' + !!view.nurMeine + '">Nur meine</button></div>' +
-    '<div class="legrow"><div class="chips" aria-hidden="true"><span class="chip st-fix">Fix</span><span class="chip st-geplant">Geplant</span><span class="chip st-eventuell">Vielleicht</span></div>' +
+    '<div class="legrow"><div class="chips" aria-hidden="true"><span class="chip st-fix">Ja</span><span class="chip st-eventuell">Vielleicht</span></div>' +
     '<button class="addtop" type="button" data-act="neu">+ Eintragen</button></div>';
 
   h += '<div id="lst" class="stack" style="gap:10px">' + listeInhalt() + "</div>";
@@ -681,11 +686,14 @@ function bestellBlock(c, m) {
     if (c.bestell_stand === "nicht") h += '<span class="hint">' + esc(c.besteller) + " hat keine Karten bekommen.</span>";
     if (view.bestellForm) {
       h += '<div class="free" style="flex-direction:column;align-items:stretch;gap:10px"><b>Sammelbestellung übernehmen</b>' +
-        '<span class="hint">Alle, die „Mitbestellen“ wählen, bekommen eine Mitteilung und stehen auf deiner Liste.</span>' +
+        '<span class="hint">Die Gruppe bekommt eine Mitteilung. Wer „Mitbestellen“ wählt, steht auf deiner Liste.</span>' +
         '<label class="fld"><span class="lbl">Mitbestellen bis (optional)</span><input id="bestellfrist" type="date"></label>' +
-        '<div style="display:flex;gap:8px"><button class="primary dunkel" type="button" data-act="bestellen" style="flex:1">Ich bestelle</button>' +
+        '<div style="display:flex;gap:8px"><button class="primary dunkel" type="button" data-act="bestellen" style="flex:1">Gruppe Bescheid geben</button>' +
         '<button class="mini" type="button" data-act="bestellabbruch">Abbrechen</button></div></div>';
-    } else h += '<button class="secondary" type="button" data-act="bestellstart">Ich bestelle für alle …</button>';
+    } else if (liste.length) {
+      h += '<div class="free"><span style="flex:1;font-size:0.9375rem;font-weight:600">' + esc(namen.join(", ")) + (liste.length > 1 ? " würden" : " würde") + ' mitbestellen – wer bestellt?</span>' +
+        (!m || m.karte !== "mit" ? '<button class="mini" type="button" data-act="bestellstart">Ich bestelle</button>' : "") + "</div>";
+    }
     return h;
   }
   if (c.bestell_stand === "bestellt") {
@@ -702,7 +710,7 @@ function bestellBlock(c, m) {
       '<button class="primary dunkel" type="button" data-act="bestelltok">Bestellt – ' + (bestellZahl(c) + ex) + " Karten</button>" +
       '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="mini" type="button" data-act="nichtbekommen">Nicht bekommen</button><button class="mini" type="button" data-act="bestellweg">Doch nicht bestellen</button></div>';
   } else if (!m || m.karte !== "mit") {
-    h += '<span class="hint">Mit dabei? Unten bei „Meine Karte“ auf <b>Mitbestellen</b> tippen.</span>';
+    h += '<span class="hint">Mit dabei? Oben bei „Meine Karte“ auf <b>Mitbestellen</b> tippen.</span>';
   } else h += '<span class="hint">Du stehst auf der Liste. ' + esc(c.besteller) + " meldet sich, wenn bestellt ist.</span>";
   return h + "</div>";
 }
@@ -717,11 +725,12 @@ function rowHtml(c, t) {
   if (!act.length && c.datum >= t) badges += '<span class="badge b-tipp">Tipp – wer hat Lust?</span>';
   if (c.ausverkauft) badges += '<span class="badge b-sold">Ausverkauft</span>';
   if (c.besteller && c.bestell_stand === "offen" && c.datum >= t) badges += '<span class="badge b-frei">' + esc(c.besteller) + " bestellt · " + bestellZahl(c) + "</span>";
+  if ((!c.besteller || c.bestell_stand === "nicht") && c.datum >= t && bestellListe(c).length) badges += '<span class="badge b-tipp">Wer bestellt? · ' + bestellListe(c).length + "</span>";
   if (fr > 0 && c.datum >= t) badges += '<span class="badge b-frei">' + plural(fr, "Karte", "Karten") + ' frei</span>';
   if (c.notizen && c.notizen.length) badges += '<span class="badge b-tipp">' + plural(c.notizen.length, "Notiz", "Notizen") + "</span>";
   var ich = mein(c), warDabei = c.datum < t && ich && (ich.status === "fix" || ich.status === "geplant");
   if (warDabei) badges = '<span class="stamp">WAR DABEI</span>' + badges;
-  var chips = act.map(function (p) { return '<span class="chip st-' + p.status + '">' + esc(p.kuerzel) + (p.karten > 1 ? " ×" + p.karten : "") + "</span>"; }).join("");
+  var chips = act.map(function (p) { return '<span class="chip st-' + stc(p.status) + '">' + esc(p.kuerzel) + (p.karten > 1 ? " ×" + p.karten : "") + "</span>"; }).join("");
   return '<button type="button" class="row' + (today ? " today" : "") + (nn.neu || nn.ab.length ? " neu" : "") + (BREIT.matches && view.id === c.id && view.screen !== "list" ? " sel" : "") + '" data-act="open" data-id="' + c.id + '">' +
     '<span class="date" aria-hidden="true"><small>' + f.wd + "</small><b>" + f.day + "</b><small>" + f.mon + (f.year !== new Date().getFullYear() ? " " + String(f.year).slice(2) : "") + "</small></span>" +
     '<span class="rmain">' + (badges ? '<span class="chips">' + badges + "</span>" : "") +
@@ -765,15 +774,23 @@ function viewDetail(c) {
     });
 
     h += '<section class="stack" style="gap:10px"><span class="over">Ich (' + esc(ME) + ")</span><div class=\"segs\">";
-    ["fix", "geplant", "eventuell", "nein"].forEach(function (k) {
-      h += '<button type="button" class="seg' + (m && m.status === k ? " on" : "") + '" data-act="st" data-v="' + k + '" aria-pressed="' + !!(m && m.status === k) + '">' + STL[k] + "</button>";
+    var ja = !!(m && (m.status === "fix" || m.status === "geplant"));
+    [["fix", "Ja"], ["eventuell", "Vielleicht"], ["nein", "Nein"]].forEach(function (o) {
+      var on = !!(m && (m.status === o[0] || (o[0] === "fix" && ja)));
+      h += '<button type="button" class="seg' + (on ? " on" : "") + '" data-act="st" data-v="' + o[0] + '" aria-pressed="' + on + '">' + o[1] + "</button>";
     });
     h += "</div>";
-    if (!m) h += '<span class="hint">Du bist noch nicht eingetragen. Tipp oben, wie sicher du dabei bist.</span>';
-    if (m && m.status !== "nein") {
-      h += '<span class="lbl">Meine Karte</span><div class="segs">';
-      [["hab", "Hab Karte"], ["selbst", "Kauf selbst"], ["mit", "Mitbestellen"]].forEach(function (o) {
-        h += '<button type="button" class="seg' + (m.karte === o[0] ? " on" : "") + '" data-act="karte" data-v="' + o[0] + '" aria-pressed="' + (m.karte === o[0]) + '">' + o[1] + "</button>";
+    if (!m) h += '<span class="hint">Du bist noch nicht eingetragen. Gehst du hin?</span>';
+    if (ja) {
+      // Meine Karte: 2 × 2 – „Ich bestelle“ = ich kaufe für die Gruppe mit
+      var bestOffen = c.besteller && c.bestell_stand === "offen", ichBestelle = bestOffen && c.besteller === ME;
+      var fremd = bestOffen && !ichBestelle, nachBest = c.bestell_stand === "bestellt";
+      h += '<span class="lbl">Meine Karte</span><div class="segs2">';
+      [["hab", "Hab Karte"], ["bestell", "Ich bestelle"], ["mit", "Mitbestellen"], ["selbst", "Kauf selbst"]].forEach(function (o) {
+        var on = o[0] === "bestell" ? ichBestelle : (!ichBestelle && m.karte === o[0]);
+        var aus = (o[0] === "bestell" && (fremd || nachBest)) || (o[0] === "mit" && nachBest && m.karte !== "mit");
+        var txt = o[0] === "bestell" && fremd ? esc(c.besteller) + " bestellt" : o[1];
+        h += '<button type="button" class="seg' + (on ? " on" : "") + '" data-act="' + (aus ? "" : "karte") + '" data-v="' + o[0] + '" aria-pressed="' + on + '"' + (aus ? " disabled" : "") + ">" + txt + "</button>";
       });
       h += "</div>";
       if (m.karte === "hab") {
@@ -802,8 +819,8 @@ function viewDetail(c) {
   h += '<section class="stack" style="gap:8px"><span class="over">' + (past ? "Waren dabei" : "Wer geht mit") + "</span>";
   if (!leute.length) h += '<span class="hint">Noch niemand – bisher nur ein Tipp.</span>';
   leute.forEach(function (p) {
-    h += '<div class="person"><span class="chip st-' + p.status + '">' + esc(p.kuerzel) + '</span><span style="flex:1;font-size:0.9375rem">' +
-      (p.kuerzel === ME ? "ich · " : "") + esc(past ? "war dabei" : (p.status === "nein" ? info(p) : STL[p.status] + " · " + info(p))) + "</span></div>";
+    h += '<div class="person"><span class="chip st-' + stc(p.status) + '">' + esc(p.kuerzel) + '</span><span style="flex:1;font-size:0.9375rem">' +
+      (p.kuerzel === ME ? "ich · " : "") + esc(past ? "war dabei" : (p.status === "nein" ? info(p) : STL[p.status] + " · " + info(p, c))) + "</span></div>";
   });
   h += "</section>";
 
@@ -1033,7 +1050,7 @@ function viewForm(c) {
     '<label class="fld"><span class="lbl">Notiz</span><input name="notiz" maxlength="300" placeholder="z. B. bestuhlt, Abschiedstour" value="' + esc(v.notiz || "") + '"></label>';
   if (neu) {
     h += '<span class="lbl">Ich selbst</span><div class="segs" id="ich">';
-    [["fix", "Fix"], ["geplant", "Geplant"], ["eventuell", "Vielleicht"], ["tipp", "Nur Tipp"]].forEach(function (o, i) {
+    [["fix", "Ja"], ["eventuell", "Vielleicht"], ["tipp", "Nur Tipp"]].forEach(function (o, i) {
       h += '<button type="button" class="seg' + (i === 0 ? " on" : "") + '" data-act="ich" data-v="' + o[0] + '">' + o[1] + "</button>";
     });
     h += '</div><span class="hint">Links zu Tickets, Anfahrt und Setlists entstehen automatisch.</span>';
@@ -1259,7 +1276,7 @@ var A = {
     api("bestellt", { konzert_id: view.id, preis: p && p.value.trim() ? p.value.trim() : null, extra: view.extra || 0 }).then(function () { view.extra = 0; render(); toast("Eingetragen. " + (c ? c.band : "") + ": alle haben ihre Karte."); }, fehler);
   },
   nichtbekommen: function () {
-    if (!confirm("Keine Karten bekommen? Alle auf der Liste stehen dann wieder auf „Geplant“.")) return;
+    if (!confirm("Keine Karten bekommen? Alle auf der Liste bekommen Bescheid, ihre Karte steht wieder auf offen.")) return;
     api("nicht_bekommen", { konzert_id: view.id }).then(render, fehler);
   },
   melden: function (d) {
@@ -1306,7 +1323,17 @@ var A = {
       if (d.v === "nein" && neu.frei) toast("Schade! Deine Karte steht jetzt oben in der Liste als frei.\nWer sie will, tippt „Nehm ich“.");
     }, fehler);
   },
-  karte: function (d) { var c = konzert(view.id); teilnahme(c, { karte: d.v, frei: d.v === "hab" ? (mein(c).frei || 0) : 0 }).then(render, fehler); },
+  karte: function (d) {
+    var c = konzert(view.id), ichBestelle = c.besteller === ME && c.bestell_stand === "offen";
+    if (d.v === "bestell") { if (!ichBestelle) { view.bestellForm = true; render(); } return; }
+    var weiter = function () { return teilnahme(konzert(view.id), { karte: d.v, frei: d.v === "hab" ? (mein(c).frei || 0) : 0 }); };
+    if (ichBestelle) {
+      if (!confirm("Sammelbestellung abgeben? Die anderen müssen dann selbst kaufen oder jemand anderes bestellt.")) return;
+      api("bestellen_weg", { konzert_id: view.id }).then(weiter).then(render, fehler); return;
+    }
+    view.bestellForm = false;
+    weiter().then(render, fehler);
+  },
   anzahl: function (d) {
     var c = konzert(view.id), m = mein(c), n = Math.max(1, Math.min(20, m.karten + Number(d.v)));
     teilnahme(c, { karten: n, frei: Math.min(m.frei, n) }).then(render, fehler);
