@@ -180,7 +180,7 @@ function meldePush(action, p) {
   var typ = null, kid = null;
   // Korrekturen an vergangenen Konzerten melden wir niemandem
   var alt = p && p.konzert_id && DATA ? konzert(p.konzert_id) : null;
-  if (alt && alt.datum < heute()) return;
+  if (alt && !kommt(alt, heute())) return;
   if (action === "konzert_speichern" && p.konzert && !p.konzert.id) typ = "neu";
   else if (action === "teilnahme" && (p.status === "nein" || p.frei > 0)) { typ = "absage"; kid = p.konzert_id; }
   else if (action === "notiz_neu") { typ = "notiz"; kid = p.konzert_id; }
@@ -297,11 +297,14 @@ function trifft(c, q) {
   return w.every(function (x) { return txt.indexOf(x) >= 0; });
 }
 // „Nur meine“: Konzerte, bei denen ich dabei bin (Fix, Geplant, Vielleicht – nicht „nein“)
+// Verschoben, Termin offen (29.11.): gilt immer als kommend, steht oben, rutscht nie nach „Waren wir“
+function kommt(c, t) { return !!c.termin_offen || c.datum >= t; }
 function sichtbar(c) { if (!view.nurMeine) return true; var m = mein(c); return !!(m && m.status && m.status !== "nein"); }
 function listeInhalt() {
   var t = heute(), h = "";
-  var up = DATA.konzerte.filter(function (c) { return c.datum >= t && sichtbar(c); });
-  var past = DATA.konzerte.filter(function (c) { return c.datum < t && sichtbar(c); }).reverse();
+  var up = DATA.konzerte.filter(function (c) { return kommt(c, t) && sichtbar(c); });
+  up = up.filter(function (c) { return c.termin_offen; }).concat(up.filter(function (c) { return !c.termin_offen; }));
+  var past = DATA.konzerte.filter(function (c) { return !kommt(c, t) && sichtbar(c); }).reverse();
   if (view.q) {
     // Suche über alles (kommend + vergangen); ältere werden dafür einmal nachgeladen
     var tr = up.filter(function (c) { return trifft(c, view.q); }).concat(past.filter(function (c) { return trifft(c, view.q); }));
@@ -424,10 +427,10 @@ function mischen(j) {
   (j.archiv || []).forEach(function (c) { ARCHIV[c.id] = c; });
   if (j.archiv) ARCHIV_DA = true;
   var fenster = {};
-  neu.forEach(function (c) { if (c.datum < ab) ARCHIV[c.id] = c; else fenster[c.id] = true; });
+  neu.forEach(function (c) { if (c.datum < ab && !c.termin_offen) ARCHIV[c.id] = c; else fenster[c.id] = true; });
   // Ein Konzert, das gelöscht wurde oder sein Datum geändert hat, nicht doppelt zeigen
   Object.keys(ARCHIV).forEach(function (id) { if (fenster[id] || ARCHIV[id].datum >= ab) delete ARCHIV[id]; });
-  var alle = neu.filter(function (c) { return c.datum >= ab; }).concat(Object.keys(ARCHIV).map(function (id) { return ARCHIV[id]; }));
+  var alle = neu.filter(function (c) { return c.datum >= ab || c.termin_offen; }).concat(Object.keys(ARCHIV).map(function (id) { return ARCHIV[id]; }));
   alle.sort(function (a, b) { return (a.datum + (a.beginn || "")).localeCompare(b.datum + (b.beginn || "")); });
   var seen = {};
   alle = alle.filter(function (c) { if (seen[c.id]) return false; seen[c.id] = true; return true; });
@@ -465,7 +468,7 @@ function statBox() {
 // Datum (+ Ort) suchen; gefunden → Link wird am Konzert gemerkt und führt direkt zur Setlist.
 var SL_GESUCHT = {};
 function setlistFinden(c) {
-  if (!c || c.setlist_url || c.datum >= heute() || SL_GESUCHT[c.id]) return;
+  if (!c || c.setlist_url || kommt(c, heute()) || SL_GESUCHT[c.id]) return;
   SL_GESUCHT[c.id] = true;
   api("setlist_suchen", { id: c.id }, true).then(function (j) {
     if (j.info && j.info.url && view.screen === "detail" && view.id === c.id) render();
@@ -580,7 +583,7 @@ function gesSpeichern() { store("gesehen", JSON.stringify(GES)); }
 function neinListe(c) { return c.leute.filter(function (p) { return p.status === "nein"; }).map(function (p) { return p.kuerzel; }); }
 function neues(c) {
   var g = gesLaden(), r = { neu: false, ab: [] };
-  if (c.datum < heute()) return r;
+  if (!kommt(c, heute())) return r;
   if (!(c.id in g)) { if (c.erstellt_von && c.erstellt_von !== ME) { r.neu = true; return r; } }
   var alt = g[c.id] || [];
   r.ab = neinListe(c).filter(function (k) { return k !== ME && alt.indexOf(k) < 0; });
@@ -625,8 +628,9 @@ function viewPin() {
 
 function viewListe() {
   var t = heute();
-  var up = DATA.konzerte.filter(function (c) { return c.datum >= t && sichtbar(c); });
-  var past = DATA.konzerte.filter(function (c) { return c.datum < t && sichtbar(c); }).reverse();
+  var up = DATA.konzerte.filter(function (c) { return kommt(c, t) && sichtbar(c); });
+  up = up.filter(function (c) { return c.termin_offen; }).concat(up.filter(function (c) { return !c.termin_offen; }));
+  var past = DATA.konzerte.filter(function (c) { return !kommt(c, t) && sichtbar(c); }).reverse();
   var h = '<header class="top"><div><h1 class="brand">Konzerte</h1><div class="sub brand">in der großen Stadt</div></div>' +
     '<button class="secondary" type="button" data-act="meins" aria-label="Mein Bereich: Abrechnung und Statistik (' + esc(ME) + ')">' + esc(ME) + ' ▾</button></header><div class="stack">';
   // D1: höchstens EIN Hinweis-Streifen über der Liste – Vorrang: Karte frei › Neu › Abrechnung
@@ -719,23 +723,25 @@ function bestellBlock(c, m) {
 }
 
 function rowHtml(c, t) {
-  var f = fmt(c.datum), today = c.datum === t, act = sortLeute(c.leute.filter(function (p) { return p.status !== "nein"; }));
+  var f = fmt(c.datum), today = c.datum === t && !c.termin_offen, act = sortLeute(c.leute.filter(function (p) { return p.status !== "nein"; }));
   var fr = sumFrei(c), badges = "";
   var nn = neues(c);
   if (nn.neu) badges += '<span class="badge b-neu">Neu' + (c.erstellt_von ? " von " + esc(c.erstellt_von) : "") + "</span>";
   nn.ab.forEach(function (k) { badges += '<span class="badge b-neu">' + esc(k) + " sagt ab</span>"; });
-  if (today) badges += '<span class="badge b-today">Heute</span>';
-  if (!act.length && c.datum >= t) badges += '<span class="badge b-tipp">Tipp – wer hat Lust?</span>';
+  if (c.termin_offen) badges += '<span class="badge b-sold">Verschoben · Termin offen</span>';
+  if (today && !c.termin_offen) badges += '<span class="badge b-today">Heute</span>';
+  if (!act.length && kommt(c, t)) badges += '<span class="badge b-tipp">Tipp – wer hat Lust?</span>';
   if (c.ausverkauft) badges += '<span class="badge b-sold">Ausverkauft</span>';
-  if (c.besteller && c.bestell_stand === "offen" && c.datum >= t) badges += '<span class="badge b-frei">' + esc(c.besteller) + " bestellt · " + bestellZahl(c) + "</span>";
-  if ((!c.besteller || c.bestell_stand === "nicht") && c.datum >= t && bestellListe(c).length) badges += '<span class="badge b-tipp">Wer bestellt? · ' + bestellListe(c).length + "</span>";
-  if (fr > 0 && c.datum >= t) badges += '<span class="badge b-frei">' + plural(fr, "Karte", "Karten") + ' frei</span>';
+  if (c.besteller && c.bestell_stand === "offen" && kommt(c, t)) badges += '<span class="badge b-frei">' + esc(c.besteller) + " bestellt · " + bestellZahl(c) + "</span>";
+  if ((!c.besteller || c.bestell_stand === "nicht") && kommt(c, t) && bestellListe(c).length) badges += '<span class="badge b-tipp">Wer bestellt? · ' + bestellListe(c).length + "</span>";
+  if (fr > 0 && kommt(c, t)) badges += '<span class="badge b-frei">' + plural(fr, "Karte", "Karten") + ' frei</span>';
   if (c.notizen && c.notizen.length) badges += '<span class="badge b-tipp">' + plural(c.notizen.length, "Notiz", "Notizen") + "</span>";
-  var ich = mein(c), warDabei = c.datum < t && ich && (ich.status === "fix" || ich.status === "geplant");
+  var ich = mein(c), warDabei = !kommt(c, t) && ich && (ich.status === "fix" || ich.status === "geplant");
   if (warDabei) badges = '<span class="stamp">WAR DABEI</span>' + badges;
   var chips = act.map(function (p) { return '<span class="chip st-' + stc(p.status) + '">' + esc(p.kuerzel) + (p.karten > 1 ? " ×" + p.karten : "") + "</span>"; }).join("");
   return '<button type="button" class="row' + (today ? " today" : "") + (nn.neu || nn.ab.length ? " neu" : "") + (BREIT.matches && view.id === c.id && view.screen !== "list" ? " sel" : "") + '" data-act="open" data-id="' + c.id + '">' +
-    '<span class="date" aria-hidden="true"><small>' + f.wd + "</small><b>" + f.day + "</b><small>" + f.mon + (f.year !== new Date().getFullYear() ? " " + String(f.year).slice(2) : "") + "</small></span>" +
+    (c.termin_offen ? '<span class="date" aria-hidden="true"><small>neu</small><b>?</b><small>Termin</small></span>'
+      : '<span class="date" aria-hidden="true"><small>' + f.wd + "</small><b>" + f.day + "</b><small>" + f.mon + (f.year !== new Date().getFullYear() ? " " + String(f.year).slice(2) : "") + "</small></span>") +
     '<span class="rmain">' + (badges ? '<span class="chips">' + badges + "</span>" : "") +
     '<span class="band">' + esc(c.band) + '</span><span class="meta">' + esc([c.ort, c.beginn, c.preis].filter(Boolean).join(" · ")) + "</span>" +
     (c.notiz ? '<span class="meta" style="font-style:italic">' + esc(c.notiz) + "</span>" : "") +
@@ -744,7 +750,7 @@ function rowHtml(c, t) {
 }
 
 function viewDetail(c) {
-  var t = heute(), past = c.datum < t, m = mein(c);
+  var t = heute(), past = !kommt(c, t), m = mein(c);
   var act = c.leute.filter(function (p) { return p.status === "fix" || p.status === "geplant"; });
   var vl = c.leute.filter(function (p) { return p.status === "eventuell"; }).length;
   var karten = act.reduce(function (a, p) { return a + p.karten; }, 0);
@@ -755,7 +761,8 @@ function viewDetail(c) {
 
   var fd0 = fmt(c.datum);
   h += '<div class="stack" style="gap:10px"><h2>' + esc(c.band) + "</h2>" +
-    '<div class="stub"><span><b>' + fd0.wd + " " + fd0.day + ". " + fd0.mon + " " + fd0.year + "</b></span>" +
+    (c.termin_offen ? '<div class="stub"><span><b>Verschoben · neuer Termin offen</b></span><span>ursprünglich ' + fd0.day + ". " + fd0.mon + " " + fd0.year + "</span>"
+      : '<div class="stub"><span><b>' + fd0.wd + " " + fd0.day + ". " + fd0.mon + " " + fd0.year + "</b></span>") +
     (c.beginn ? "<span>" + esc(c.beginn) + " Uhr</span>" : "") + (c.ort ? "<span>" + esc(c.ort) + "</span>" : "") + (c.preis ? "<span>" + esc(c.preis) + "</span>" : "") + "</div>" +
     (c.ausverkauft ? '<span class="chips"><span class="badge b-sold">Ausverkauft</span></span>' : "");
   if (c.vorverkauf) { var v = fmt(c.vorverkauf); h += '<span style="font-size:0.9375rem;font-weight:600">Vorverkauf ab ' + v.day + ". " + v.mon + " " + v.year + "</span>"; }
@@ -847,7 +854,7 @@ function viewDetail(c) {
   // Direkt zur Setlist (dort auch „Ich war da“ bzw. vormerken) – sonst Suche nach Band und Datum
   L.push(c.setlist_url ? ["Setlist", c.setlist_url] : ["Setlists suchen", "https://www.setlist.fm/search?query=" + enc(c.band + " " + c.datum.slice(0, 4))]);
   L.push(["Reinhören (" + DIENSTE[dienst()][0].replace(" Music", "") + ")", DIENSTE[dienst()][1](c.band)]);
-  if (!past) L.push(["Kalender", FN + "?ics=" + c.id + "&k=" + KEY]);
+  if (!past && !c.termin_offen) L.push(["Kalender", FN + "?ics=" + c.id + "&k=" + KEY]);
   h += '<section class="stack" style="gap:8px"><span class="over">Links</span><div class="links">';
   L.forEach(function (l) {
     // setlist.fm im echten Safari öffnen (dort ist man angemeldet und kann „I was there“ setzen)
@@ -1059,6 +1066,8 @@ function viewForm(c) {
     h += '</div><span class="hint">Links zu Tickets, Anfahrt und Setlists entstehen automatisch.</span>';
   } else {
     h += '<label class="check"><input name="ausverkauft" type="checkbox"' + (v.ausverkauft ? " checked" : "") + "> Ausverkauft</label>" +
+      '<label class="check"><input name="termin_offen" type="checkbox"' + (v.termin_offen ? " checked" : "") + "> Verschoben – neuer Termin offen</label>" +
+      '<span class="hint">Neuer Termin: Datum oben ändern und den Haken herausnehmen.</span>' +
       '<button class="danger" type="button" data-act="loeschen">Konzert löschen</button>';
   }
   h += '</form><div class="bar"><div><button class="primary" type="button" data-act="speichern">' + (neu ? "Konzert speichern" : "Änderungen speichern") + "</button></div></div>";
@@ -1228,7 +1237,7 @@ var A = {
     }, 2500);
   },
   neuspringen: function () {
-    var t = heute(), c = DATA.konzerte.filter(function (x) { if (x.datum < t) return false; var n = neues(x); return n.neu || n.ab.length; })[0];
+    var t = heute(), c = DATA.konzerte.filter(function (x) { if (!kommt(x, t)) return false; var n = neues(x); return n.neu || n.ab.length; })[0];
     if (c) gehe("detail", c.id); else render();
   },
   warnicht: function () {
@@ -1370,7 +1379,9 @@ var A = {
     if (link && !/^https:\/\//i.test(link)) { toast("Der Ticket-Link muss mit https:// beginnen."); return; }
     var neu = view.screen === "form" && !view.id;
     var on = document.querySelector("#ich .seg.on");
-    var k = { id: view.id || undefined, band: g("band"), datum: g("datum"), beginn: g("beginn"), ort: g("ort"), preis: g("preis"), vorverkauf: g("vorverkauf"), ticket_link: link, notiz: g("notiz"), ausverkauft: !!(f.elements.ausverkauft && f.elements.ausverkauft.checked) };
+    var k = { id: view.id || undefined, band: g("band"), datum: g("datum"), beginn: g("beginn"), ort: g("ort"), preis: g("preis"), vorverkauf: g("vorverkauf"), ticket_link: link, notiz: g("notiz"), ausverkauft: !!(f.elements.ausverkauft && f.elements.ausverkauft.checked),
+      termin_offen: !!(f.elements.termin_offen && f.elements.termin_offen.checked) };
+    var vorher = view.id ? konzert(view.id) : null, warOffen = !!(vorher && vorher.termin_offen);
     var dop = neu ? doppelt(k) : null;
     if (dop) {
       var fd = fmt(dop.datum);
@@ -1379,6 +1390,8 @@ var A = {
     api("konzert_speichern", { konzert: k, wer: ME, ich_status: on ? on.getAttribute("data-v") : "" }).then(function (j) {
       view.screen = "detail"; view.id = j.id || view.id; render(); window.scrollTo(0, 0);
       if (neu) toast("Gespeichert.\nJetzt unten „An die Gruppe schicken“ – dann wissen alle Bescheid.");
+      // Verschoben / neuer Termin: alle bekommen Bescheid
+      if (!neu && warOffen !== k.termin_offen) pushApi("ereignis", { typ: k.termin_offen ? "verschoben" : "termin", konzert_id: view.id }).catch(function () {});
     }, fehler);
   },
   loeschen: function () {
