@@ -220,7 +220,7 @@
     app.querySelectorAll("[data-tab]").forEach(function (b) { b.onclick = function () { S.tab = b.dataset.tab; renderShell(); }; });
     if (S.tab === "regal" && window.MOPRRegal) {
       $(".toolbar").style.display = "none"; $("#main").style.display = "none"; $("#werk").hidden = false;
-      MOPRRegal.render($("#werk"), { sb: sb, locations: S.locations, esc: esc, collator: collator });
+      MOPRRegal.render($("#werk"), { sb: sb, locations: S.locations, items: S.items, esc: esc, collator: collator });
       return;
     }
     var t;
