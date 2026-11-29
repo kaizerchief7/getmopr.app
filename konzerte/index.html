@@ -1217,10 +1217,15 @@ var A = {
     if (!(ios && app)) { window.open(url, "_blank", "noopener"); return; }
     // Home-Bildschirm-App auf dem iPhone: Links öffnen sonst in einem Fenster ohne Safari-Anmeldung.
     // „x-safari-https://“ öffnet Safari selbst; klappt das nicht, normal öffnen.
-    var weg = false, h = function () { if (document.visibilityState === "hidden") weg = true; };
-    document.addEventListener("visibilitychange", h);
+    // 29.11.: Safari braucht manchmal länger als 0,9 s – dann ging zusätzlich das App-Fenster auf
+    // (beim Zurückkommen musste man es wegklicken). Jetzt: jedes Zeichen von „App verlassen“ zählt, 2,5 s Zeit.
+    var weg = false, h = function () { if (document.visibilityState === "hidden") weg = true; }, b = function () { weg = true; };
+    document.addEventListener("visibilitychange", h); window.addEventListener("pagehide", b); window.addEventListener("blur", b);
     location.href = "x-safari-" + url;
-    setTimeout(function () { document.removeEventListener("visibilitychange", h); if (!weg) window.open(url, "_blank", "noopener"); }, 900);
+    setTimeout(function () {
+      document.removeEventListener("visibilitychange", h); window.removeEventListener("pagehide", b); window.removeEventListener("blur", b);
+      if (!weg && document.visibilityState === "visible") window.open(url, "_blank", "noopener");
+    }, 2500);
   },
   neuspringen: function () {
     var t = heute(), c = DATA.konzerte.filter(function (x) { if (x.datum < t) return false; var n = neues(x); return n.neu || n.ab.length; })[0];
