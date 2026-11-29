@@ -85,7 +85,7 @@ h1.brand{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:2.125rem;
 .row{position:relative;display:flex;gap:12px;width:100%;padding:12px 12px 12px 0;text-align:left;background:var(--surface);border:0;border-radius:12px;cursor:pointer;color:var(--ink)}
 .row::before,.row::after{content:"";position:absolute;left:calc(4.25rem - 7px);width:14px;height:14px;border-radius:50%;background:var(--bg)}
 .row::before{top:-7px}.row::after{bottom:-7px}
-.stamp{position:absolute;right:10px;top:10px;padding:2px 6px;border:2px solid var(--petrol);border-radius:4px;color:var(--petrol);font-family:ArchivoXC,"Arial Narrow",sans-serif;font-size:0.9375rem;letter-spacing:.06em;transform:rotate(-6deg);opacity:.6;pointer-events:none}
+.stamp{display:inline-flex;align-items:center;min-height:24px;padding:0 6px;border:2px solid var(--petrol);border-radius:4px;color:var(--petrol);font-family:ArchivoXC,"Arial Narrow",sans-serif;font-size:0.9375rem;letter-spacing:.06em;transform:rotate(-6deg);opacity:.6;pointer-events:none}
 .neuinfo[data-act]{cursor:pointer}
 .date{flex:none;width:4.25rem;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border-right:2px dashed var(--line)}
 .date small{font-size:0.9375rem;font-weight:600;color:var(--muted);white-space:nowrap}
@@ -142,6 +142,8 @@ body.busy #app{opacity:.6;pointer-events:none}
 details.mehr{border-top:1px solid var(--line);padding-top:8px}details.mehr summary{min-height:44px;display:flex;align-items:center;color:var(--muted);font-weight:600;cursor:pointer;list-style:none}details.mehr summary::-webkit-details-marker{display:none}
 .stub{display:flex;flex-wrap:wrap;gap:4px 14px;padding:10px 0;border-top:2px dashed var(--line);border-bottom:2px dashed var(--line);font-size:1rem}
 .stub b{font-family:ArchivoXC,"Arial Narrow",sans-serif;font-size:1.125rem;font-weight:600}
+.gedaechtnis{display:flex;align-items:center;gap:10px;align-self:flex-start;padding:8px 14px;background:#C8B9A3;color:var(--ink);border-radius:4px;font-family:ArchivoXC,"Arial Narrow",sans-serif;font-size:1.125rem;letter-spacing:.03em;transform:rotate(-1deg);box-shadow:0 1px 2px rgba(43,26,18,.25)}
+.gedaechtnis b{font-weight:600;text-transform:uppercase;letter-spacing:.06em}
 .formknoepfe{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .stat{padding:12px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
@@ -316,6 +318,10 @@ function listeInhalt() {
   Object.keys(srv).forEach(function (y) { jahre[y] = (jahre[y] || 0) + srv[y]; });
   var liste = Object.keys(jahre).sort().reverse();
   if (!liste.length) return '<p class="hint">Noch nichts hier.</p>';
+  // Gruppen-Gedächtnis: Kraftkarton-Etikett (dauerhaft → Papier erlaubt)
+  var gesamt = liste.reduce(function (a, y) { return a + jahre[y]; }, 0);
+  h += '<div class="gedaechtnis"><span class="rec" aria-hidden="true"></span><span><b>' + (view.nurMeine ? "Ich" : "Wir zusammen") + "</b> · " +
+    plural(gesamt, "Konzert", "Konzerte") + " seit " + liste[liste.length - 1] + "</span></div>";
   if (!view.offen) { view.offen = {}; view.offen[liste[0]] = true; }
   liste.forEach(function (y) {
     var auf = !!view.offen[y];
@@ -672,6 +678,7 @@ function rowHtml(c, t) {
   if (fr > 0 && c.datum >= t) badges += '<span class="badge b-frei">' + plural(fr, "Karte", "Karten") + ' frei</span>';
   if (c.notizen && c.notizen.length) badges += '<span class="badge b-tipp">' + plural(c.notizen.length, "Notiz", "Notizen") + "</span>";
   var ich = mein(c), warDabei = c.datum < t && ich && (ich.status === "fix" || ich.status === "geplant");
+  if (warDabei) badges = '<span class="stamp">WAR DABEI</span>' + badges;
   var chips = act.map(function (p) { return '<span class="chip st-' + p.status + '">' + esc(p.kuerzel) + (p.karten > 1 ? " ×" + p.karten : "") + "</span>"; }).join("");
   return '<button type="button" class="row' + (today ? " today" : "") + (nn.neu || nn.ab.length ? " neu" : "") + (BREIT.matches && view.id === c.id && view.screen !== "list" ? " sel" : "") + '" data-act="open" data-id="' + c.id + '">' +
     '<span class="date" aria-hidden="true"><small>' + f.wd + "</small><b>" + f.day + "</b><small>" + f.mon + (f.year !== new Date().getFullYear() ? " " + String(f.year).slice(2) : "") + "</small></span>" +
@@ -679,7 +686,7 @@ function rowHtml(c, t) {
     '<span class="band">' + esc(c.band) + '</span><span class="meta">' + esc([c.ort, c.beginn, c.preis].filter(Boolean).join(" · ")) + "</span>" +
     (c.notiz ? '<span class="meta" style="font-style:italic">' + esc(c.notiz) + "</span>" : "") +
     (chips ? '<span class="chips" style="margin-top:2px">' + chips + "</span>" : "") + "</span>" +
-    (warDabei ? '<span class="stamp" aria-hidden="true">WAR DABEI</span>' : "") + "</button>";
+    "</button>";
 }
 
 function viewDetail(c) {
