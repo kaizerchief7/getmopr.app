@@ -144,6 +144,7 @@ details.mehr{border-top:1px solid var(--line);padding-top:8px}details.mehr summa
 .stub b{font-family:ArchivoXC,"Arial Narrow",sans-serif;font-size:1.125rem;font-weight:600}
 .gedaechtnis{display:flex;align-items:center;gap:10px;align-self:flex-start;padding:8px 14px;background:#C8B9A3;color:var(--ink);border-radius:4px;font-family:ArchivoXC,"Arial Narrow",sans-serif;font-size:1.125rem;letter-spacing:.03em;transform:rotate(-1deg);box-shadow:0 1px 2px rgba(43,26,18,.25)}
 .gedaechtnis b{font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.dunkel{background:var(--ink)!important;color:var(--bg)!important}
 .formknoepfe{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .stat{padding:12px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
@@ -181,6 +182,9 @@ function meldePush(action, p) {
   if (action === "konzert_speichern" && p.konzert && !p.konzert.id) typ = "neu";
   else if (action === "teilnahme" && (p.status === "nein" || p.frei > 0)) { typ = "absage"; kid = p.konzert_id; }
   else if (action === "notiz_neu") { typ = "notiz"; kid = p.konzert_id; }
+  else if (action === "bestellen") { typ = "bestellung"; kid = p.konzert_id; }
+  else if (action === "bestellt") { typ = "bestellt"; kid = p.konzert_id; }
+  else if (action === "nicht_bekommen") { typ = "nicht"; kid = p.konzert_id; }
   if (typ) pushApi("ereignis", { typ: typ, konzert_id: kid }).catch(function () {});
 }
 function unb64u(s) {
@@ -513,7 +517,7 @@ function abrechnungDaten() {
 }
 function info(p) {
   if (p.status === "nein") return p.frei > 0 ? "kann nicht · gibt " + plural(p.frei, "Karte", "Karten") + " ab" : "kann nicht";
-  var t = { hab: "hat Karte", selbst: "kauft selbst", mit: "bitte mitkaufen" }[p.karte] || "Karte noch offen";
+  var t = { hab: "hat Karte", selbst: "kauft selbst", mit: "bitte mitbestellen" }[p.karte] || "Karte noch offen";
   if (p.karte === "hab" && p.karten > 1) t = "hat " + p.karten + " Karten";
   else if (p.karten > 1) t += " · " + p.karten + " Personen";
   if (p.gekauft_von) t += " · gekauft von " + p.gekauft_von + (p.betrag != null ? " (" + eur(p.betrag) + (p.bezahlt ? ", bezahlt" : ", offen") + ")" : "");
@@ -666,6 +670,43 @@ function viewListe() {
   return h;
 }
 
+// Sammelbestellung: Karten für alle, die mitbestellen (+ eine für den Besteller)
+function bestellListe(c) { return c.leute.filter(function (p) { return p.karte === "mit" && (p.status === "fix" || p.status === "geplant") && p.kuerzel !== c.besteller; }); }
+function bestellZahl(c) { return bestellListe(c).reduce(function (a, p) { return a + Math.max(1, p.karten); }, 0) + 1; }
+function bestellBlock(c, m) {
+  var h = "", liste = bestellListe(c), ichBest = c.besteller === ME;
+  var namen = liste.map(function (p) { return p.kuerzel + (p.karten > 1 ? " ×" + p.karten : ""); });
+  var frist = c.bestell_frist ? fmt(c.bestell_frist) : null;
+  if (!c.besteller || c.bestell_stand === "nicht") {
+    if (c.bestell_stand === "nicht") h += '<span class="hint">' + esc(c.besteller) + " hat keine Karten bekommen.</span>";
+    if (view.bestellForm) {
+      h += '<div class="free" style="flex-direction:column;align-items:stretch;gap:10px"><b>Sammelbestellung übernehmen</b>' +
+        '<span class="hint">Alle, die „Mitbestellen“ wählen, bekommen eine Mitteilung und stehen auf deiner Liste.</span>' +
+        '<label class="fld"><span class="lbl">Mitbestellen bis (optional)</span><input id="bestellfrist" type="date"></label>' +
+        '<div style="display:flex;gap:8px"><button class="primary dunkel" type="button" data-act="bestellen" style="flex:1">Ich bestelle</button>' +
+        '<button class="mini" type="button" data-act="bestellabbruch">Abbrechen</button></div></div>';
+    } else h += '<button class="secondary" type="button" data-act="bestellstart">Ich bestelle für alle …</button>';
+    return h;
+  }
+  if (c.bestell_stand === "bestellt") {
+    return '<span style="font-size:1rem;font-weight:700">✓ ' + esc(c.besteller) + " hat bestellt</span>";
+  }
+  // offen
+  h += '<div class="free" style="flex-direction:column;align-items:stretch;gap:8px"><span><b>Sammelbestellung: ' + esc(c.besteller) + "</b>" +
+    (frist ? " · mitbestellen bis " + frist.wd + " " + frist.day + ". " + frist.mon : "") + "</span>" +
+    "<span>" + (liste.length ? bestellZahl(c) + " Karten – " + esc([c.besteller].concat(namen).join(", ")) : "Noch niemand will mitbestellen.") + "</span>";
+  if (ichBest) {
+    var ex = view.extra || 0;
+    h += '<div style="display:flex;gap:10px;align-items:flex-end"><label class="fld" style="flex:1"><span class="lbl">Preis je Karte</span><input id="bestellpreis" inputmode="decimal" placeholder="z. B. 34,90" value="' + esc(preisZahl(c.preis) != null ? String(preisZahl(c.preis)).replace(".", ",") : "") + '"></label></div>' +
+      '<div class="steprow"><span>Karten extra (werden „frei“)</span><button class="step" type="button" data-act="bestellextra" data-v="-1" aria-label="Eine weniger">−</button><b>' + ex + '</b><button class="step" type="button" data-act="bestellextra" data-v="1" aria-label="Eine mehr">+</button></div>' +
+      '<button class="primary dunkel" type="button" data-act="bestelltok">Bestellt – ' + (bestellZahl(c) + ex) + " Karten</button>" +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="mini" type="button" data-act="nichtbekommen">Nicht bekommen</button><button class="mini" type="button" data-act="bestellweg">Doch nicht bestellen</button></div>';
+  } else if (!m || m.karte !== "mit") {
+    h += '<span class="hint">Mit dabei? Unten bei „Meine Karte“ auf <b>Mitbestellen</b> tippen.</span>';
+  } else h += '<span class="hint">Du stehst auf der Liste. ' + esc(c.besteller) + " meldet sich, wenn bestellt ist.</span>";
+  return h + "</div>";
+}
+
 function rowHtml(c, t) {
   var f = fmt(c.datum), today = c.datum === t, act = sortLeute(c.leute.filter(function (p) { return p.status !== "nein"; }));
   var fr = sumFrei(c), badges = "";
@@ -675,6 +716,7 @@ function rowHtml(c, t) {
   if (today) badges += '<span class="badge b-today">Heute</span>';
   if (!act.length && c.datum >= t) badges += '<span class="badge b-tipp">Tipp – wer hat Lust?</span>';
   if (c.ausverkauft) badges += '<span class="badge b-sold">Ausverkauft</span>';
+  if (c.besteller && c.bestell_stand === "offen" && c.datum >= t) badges += '<span class="badge b-frei">' + esc(c.besteller) + " bestellt · " + bestellZahl(c) + "</span>";
   if (fr > 0 && c.datum >= t) badges += '<span class="badge b-frei">' + plural(fr, "Karte", "Karten") + ' frei</span>';
   if (c.notizen && c.notizen.length) badges += '<span class="badge b-tipp">' + plural(c.notizen.length, "Notiz", "Notizen") + "</span>";
   var ich = mein(c), warDabei = c.datum < t && ich && (ich.status === "fix" || ich.status === "geplant");
@@ -711,7 +753,7 @@ function viewDetail(c) {
   var sum = past ? (act.length ? act.length + (act.length > 1 ? " waren dabei" : " war dabei") : "Niemand von uns war dabei")
     : (act.length || vl ? act.length + " dabei · " + plural(karten, "Karte", "Karten") + " · " + vl + " vielleicht" : "Noch niemand eingetragen");
   h += '<div style="display:flex;flex-direction:column;gap:2px;margin-top:-8px"><span style="font-size:1rem;font-weight:700">' + sum + "</span>" +
-    (!past && mit.length ? '<span class="meta">Mitkaufen für: ' + esc(mit.join(", ")) + "</span>" : "") +
+    (!past && mit.length ? '<span class="meta">Mitbestellen für: ' + esc(mit.join(", ")) + "</span>" : "") +
     (!past && fr ? '<span class="chips"><span class="badge b-frei">' + plural(fr, "Karte", "Karten") + " frei</span></span>" : "") + "</div>";
   // K3: Teilen gehört nach oben
   if (!past) h += '<button class="primary" type="button" data-act="teilen" data-id="' + c.id + '">An die Gruppe schicken</button>';
@@ -730,7 +772,7 @@ function viewDetail(c) {
     if (!m) h += '<span class="hint">Du bist noch nicht eingetragen. Tipp oben, wie sicher du dabei bist.</span>';
     if (m && m.status !== "nein") {
       h += '<span class="lbl">Meine Karte</span><div class="segs">';
-      [["hab", "Hab Karte"], ["selbst", "Kauf selbst"], ["mit", "Mitkaufen"]].forEach(function (o) {
+      [["hab", "Hab Karte"], ["selbst", "Kauf selbst"], ["mit", "Mitbestellen"]].forEach(function (o) {
         h += '<button type="button" class="seg' + (m.karte === o[0] ? " on" : "") + '" data-act="karte" data-v="' + o[0] + '" aria-pressed="' + (m.karte === o[0]) + '">' + o[1] + "</button>";
       });
       h += "</div>";
@@ -745,7 +787,8 @@ function viewDetail(c) {
     }
     // K5: Hinweis bei freien Karten
     if (m && m.frei > 0) h += '<span class="hint">Personalisierte Karte? Namensänderung beim Ticketanbieter prüfen.</span>';
-    h += '<button class="secondary" type="button" data-act="kauf">Ich habe Karten gekauft …</button>';
+    h += bestellBlock(c, m);
+    h += '<button class="secondary" type="button" data-act="kauf">Ich habe Karten einzeln gekauft …</button>';
     h += "</section>";
   } else {
     // Vergangen: jeder korrigiert nur sich selbst (war dabei / nicht dabei)
@@ -1012,6 +1055,7 @@ function toast(msg) {
 // Zurück zur Liste = wieder an die Stelle, an der man war (Handy; am Desktop bleibt die Liste ohnehin stehen)
 function zurListe() { window.scrollTo(0, view.listY || 0); }
 function gehe(screen, id) {
+  view.bestellForm = false; view.extra = 0;
   var vorher = view.screen;
   if (vorher === "list" && screen !== "list") view.listY = window.scrollY;
   view.screen = screen; view.id = id || null; render();
@@ -1200,6 +1244,23 @@ var A = {
       if (!fuer.length) { toast("Kauf zurückgenommen."); return; }
       toast(andere.length ? "Eingetragen. " + andere.join(", ") + (andere.length > 1 ? " sehen" : " sieht") + " jetzt, was zu zahlen ist.\nAbhaken unter „Meins“." : "Eingetragen.");
     }, fehler);
+  },
+  bestellstart: function () { view.bestellForm = true; render(); },
+  bestellabbruch: function () { view.bestellForm = false; render(); },
+  bestellen: function () {
+    var f = document.getElementById("bestellfrist");
+    api("bestellen", { konzert_id: view.id, frist: f && f.value ? f.value : null }).then(function () { view.bestellForm = false; render(); toast("Du bestellst. Die anderen bekommen Bescheid."); }, function (e) { if (e.status === 409) { api("laden").then(render); toast("Jemand anderes bestellt schon."); } else fehler(e); });
+  },
+  bestellweg: function () { api("bestellen_weg", { konzert_id: view.id }).then(render, fehler); },
+  bestellextra: function (d) { view.extra = Math.max(0, Math.min(20, (view.extra || 0) + Number(d.v))); render(); },
+  bestelltok: function () {
+    var c = konzert(view.id), p = document.getElementById("bestellpreis");
+    if (!confirm("Bestellt melden? Alle auf der Liste bekommen ihre Karte und den Betrag in der Abrechnung.")) return;
+    api("bestellt", { konzert_id: view.id, preis: p && p.value.trim() ? p.value.trim() : null, extra: view.extra || 0 }).then(function () { view.extra = 0; render(); toast("Eingetragen. " + (c ? c.band : "") + ": alle haben ihre Karte."); }, fehler);
+  },
+  nichtbekommen: function () {
+    if (!confirm("Keine Karten bekommen? Alle auf der Liste stehen dann wieder auf „Geplant“.")) return;
+    api("nicht_bekommen", { konzert_id: view.id }).then(render, fehler);
   },
   melden: function (d) {
     var c = konzert(d.id), p = c.leute.filter(function (x) { return x.kuerzel === ME; })[0];
