@@ -204,3 +204,9 @@ footer.legal { padding: 6px 22px; font-size: 12px; color: var(--muted); border-t
 .werk .seg button.on { background: var(--mustard); color: #2B1A12; }
 .werk .klein { font-size: 15px; }
 .werk .btn.primary { margin-top: 4px; }
+.werk-zeile input[type=number] { width: 84px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 7px 8px; }
+.werk-inline { margin: 0; }
+.werk-mass { display: flex; gap: 10px; }
+.werk-mass input { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 8px 10px; }
+.werk-fach select { margin-bottom: 8px; }
+.werk-fach label { margin-top: 4px; }
