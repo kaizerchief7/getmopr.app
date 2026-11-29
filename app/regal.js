@@ -320,12 +320,25 @@
     img.src = url;
   }
 
+  // Schutz echter Sammlungen (29.11.): Das Raster wird nie kleiner, als Fächer mit Platten es brauchen –
+  // sonst verschwinden volle Fächer in der App aus der Ansicht (#185).
+  function belegteFaecher() {
+    var z = {}; (C.items || []).forEach(function (i) { if (i.location_id) z[i.location_id] = (z[i.location_id] || 0) + 1; });
+    return Object.values(C.locations).filter(function (x) { return x.parent_id === R.id && z[x.id]; })
+      .map(function (x) { return { ort: x, platten: z[x.id] }; });
+  }
+  function raster() {
+    var b = belegteFaecher(), rows = R.a.reihen.length, cols = Math.max.apply(null, R.a.reihen.map(function (x) { return x.faecher.length; }));
+    b.forEach(function (x) { rows = Math.max(rows, x.ort.grid_row || 0); cols = Math.max(cols, x.ort.grid_col || 0); });
+    return { grid_rows: Math.min(26, rows), grid_cols: Math.min(30, cols) };
+  }
+
   async function speichern() {
     if (!R.id) return;
     var max = Math.max.apply(null, R.a.reihen.map(function (r) { return r.faecher.length; }));
     var k = R.a.reihen.map(function (r) { return r.faecher.filter(function (f) { return f.passt === "lp"; }).map(function (f) { return kap(r, f); }).filter(Boolean); });
     var alle = [].concat.apply([], k), cap = alle.length ? Math.round(alle.reduce(function (s, x) { return s + x; }, 0) / alle.length) : null;
-    var upd = { aufbau: R.a, oberflaeche: R.ob, grid_rows: R.a.reihen.length, grid_cols: Math.min(30, max) };
+    var upd = Object.assign({ aufbau: R.a, oberflaeche: R.ob }, raster());
     if (cap) upd.capacity = cap;
     var r = await C.sb.from("locations").update(upd).eq("id", R.id).select("id");
     if (!r.error && (!r.data || !r.data.length)) r.error = { message: "nichts gespeichert (keine Berechtigung?)" };
@@ -356,7 +369,11 @@
     var zaehl = {}; (C.items || []).forEach(function (i) { if (i.location_id) zaehl[i.location_id] = (zaehl[i.location_id] || 0) + 1; });
     var rest = kinder.filter(function (x) { return !soll[String(x.name).toUpperCase()]; })
       .map(function (x) { return x.name + (zaehl[x.id] ? " (" + zaehl[x.id] + " Platten)" : " (leer)"); });
+    var belegt = {}; belegteFaecher().forEach(function (x) { belegt[x.ort.id] = x.platten; });
+    var wandern = aendern.filter(function (a) { var o = C.locations[a.id]; return belegt[a.id] && (o.grid_row !== a.felder.grid_row || o.grid_col !== a.felder.grid_col); })
+      .map(function (a) { return C.locations[a.id].name + " (" + belegt[a.id] + " Platten)"; });
     var text = neu.length + " Fächer neu anlegen, " + aendern.length + " bestehende neu einsortieren." +
+      (wandern.length ? "\n\nAchtung – diese Fächer mit Platten bekommen einen anderen Platz in der Zeichnung (die Platten bleiben im Fach gleichen Namens):\n" + wandern.join(", ") : "") +
       (rest.length ? "\n\nBleiben unverändert stehen (kommen im Aufbau nicht vor):\n" + rest.join(", ") : "") + "\n\nNichts wird gelöscht. Weiter?";
     if (!confirm(text)) return;
     R.busy = true; render();
@@ -366,7 +383,7 @@
         if (ins.error) throw ins.error;
         ins.data.forEach(function (x) { C.locations[x.id] = x; });
       }
-      var g = { grid_rows: R.a.reihen.length, grid_cols: Math.min(30, Math.max.apply(null, R.a.reihen.map(function (x) { return x.faecher.length; }))) };
+      var g = raster();
       var gu = await C.sb.from("locations").update(g).eq("id", R.id);
       if (gu.error) throw gu.error;
       Object.assign(C.locations[R.id], g);
