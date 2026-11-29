@@ -211,3 +211,6 @@ footer.legal { padding: 6px 22px; font-size: 12px; color: var(--muted); border-t
 .werk-fach select { margin-bottom: 8px; }
 .werk-fach label { margin-top: 4px; }
 .werk-anl { background: var(--raised); border-left: 3px solid var(--mustard); padding: 8px 10px; margin-bottom: 10px; font-size: 15px; }
+.werk-mehr summary { cursor: pointer; color: var(--muted); font-size: 15px; margin: 4px 0; }
+.werk-mehr .btn { margin-top: 6px; }
+.werk-fach .btn.weiter { width: 100%; margin-top: 2px; border: 2px solid var(--mustard); font-weight: 600; }

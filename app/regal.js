@@ -9,7 +9,7 @@
   var MASS = { lp: 0.45, "10": 0.4, "7": 0.25, cd: 1.0, mc: 1.7 };
   var PASST = { lp: "LP (12″)", "10": "10″", "7": "7″ Single", cd: "CD", mc: "Kassette", nichts: "nichts (Deko, Bücher …)" };
   // Reihenfolge fest (Zahlen-Schlüssel wie "10" sortiert JavaScript sonst nach vorn)
-  var FORMATE = ["lp", "10", "7", "cd", "mc"], WAHL = FORMATE.concat("nichts");
+  var FORMATE = ["lp", "10", "7", "cd", "mc"], WAHL = FORMATE;
   // übliche lichte Fachhöhe je Format (cm), wenn noch nicht gemessen
   var STD_H = { lp: 34, "10": 29, "7": 21, cd: 15, mc: 13 };
   var EINHEIT = { lp: "LPs", "10": "10″", "7": "Singles", cd: "CDs", mc: "Kassetten" };
@@ -45,14 +45,17 @@
   // ältere/KI-Aufbauten: „passt“ aus lp ableiten, lp für die App mitführen
   function normal() {
     R.a.reihen.forEach(function (r) { r.faecher.forEach(function (f) {
-      if (!PASST[f.passt]) f.passt = f.lp === false ? "nichts" : "lp";
-      f.lp = f.passt === "lp";
+      // 29.11. (Georges): je Fach ein Haken „Platten hier“ – „nichts“ ist kein Format mehr
+      if (f.platten === undefined) f.platten = !(f.passt === "nichts" || (!f.passt && f.lp === false));
+      if (!MASS[f.passt]) f.passt = "lp";
+      f.lp = f.platten && f.passt === "lp";
     }); });
   }
   function summe(arr, k) { return arr.reduce(function (s, x) { return s + x[k]; }, 0); }
   // Gemessene Reihe: „breite“ ist cm. Sonst Anteil an der Gesamtbreite.
   function fachCm(r, f) { return r.gemessen ? f.breite : (R.a.breite_cm || 0) * f.breite / summe(r.faecher, "breite"); }
-  function kap(r, f) { return f.art === "offen" && MASS[f.passt] ? Math.max(0, Math.floor((fachCm(r, f) - 1.8) / MASS[f.passt])) : 0; }
+  // Kapazität zählt nur mit Haken „Platten hier“ – auch hinter Türen und in Schubladen
+  function kap(r, f) { return f.platten !== false && MASS[f.passt] ? Math.max(0, Math.floor((fachCm(r, f) - 1.8) / MASS[f.passt])) : 0; }
   function faktorH() {
     var g = R.a.reihen.filter(function (r) { return r.hoehe_cm; });
     return g.length ? g.reduce(function (s, r) { return s + r.hoehe_cm / r.hoehe; }, 0) / g.length : null;
@@ -60,7 +63,7 @@
   // Ungemessene Reihe: übliche Höhe ihres Formats (offenes Fach), sonst Anteil × Maßstab der gemessenen Reihen
   function hoeheCm(r) {
     var k = faktorH(); if (r.hoehe_cm) return r.hoehe_cm; if (!k) return null;
-    var f = r.faecher.filter(function (x) { return x.art === "offen" && STD_H[x.passt]; })[0];
+    var f = r.faecher.filter(function (x) { return x.platten !== false && STD_H[x.passt]; })[0];
     return f ? STD_H[f.passt] : r.hoehe * k;
   }
   function breiteNeu() {
@@ -99,7 +102,7 @@
         if (f.art === "offen") {
           s += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + F.innen + '"/>' +
             '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="6" fill="' + F.schatten + '"/>';
-          if (MASS[f.passt]) s += '<rect x="' + (x + 4) + '" y="' + (y + h * 0.18) + '" width="' + Math.max(0, w - 8) + '" height="' + (h * 0.82) + '" fill="url(#ruecken)"/>';
+          if (f.platten !== false) s += '<rect x="' + (x + 4) + '" y="' + (y + h * 0.18) + '" width="' + Math.max(0, w - 8) + '" height="' + (h * 0.82) + '" fill="url(#ruecken)"/>';
           else s += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + F.holz + '" fill-opacity=".35"/>';
         } else {
           s += '<rect x="' + (x + 1) + '" y="' + (y + 1) + '" width="' + (w - 2) + '" height="' + (h - 2) + '" fill="' + F.holz + '" stroke="' + F.kante + '"/>';
@@ -129,9 +132,19 @@
   // ---------- Oberfläche ----------
   function render() {
     var liste = regale(), l = C.locations[R.id], sel = R.sel ? R.a.reihen[R.sel[0]].faecher[R.sel[1]] : null;
-    var opts = liste.map(function (x) { return '<option value="' + C.esc(x.id) + '"' + (x.id === R.id ? " selected" : "") + ">" + C.esc(x.name) + "</option>"; }).join("");
+    function raum(x) { var p = C.locations[x.parent_id]; return p ? p.name : ""; }
+    var opts = '<option value=""' + (R.id ? "" : " selected") + ">Regal wählen …</option>" + liste.map(function (x) {
+      return '<option value="' + C.esc(x.id) + '"' + (x.id === R.id ? " selected" : "") + ">" + C.esc(x.name) + (x.kuerzel ? " (" + C.esc(x.kuerzel) + ")" : "") + (raum(x) ? " · " + C.esc(raum(x)) : "") + "</option>"; }).join("");
+    if (!R.id) {
+      box.innerHTML = '<div class="werk"><div class="werk-kopf"><div><label for="rg">Welches Regal baust du nach?</label><select id="rg">' + opts + "</select></div></div>" +
+        '<p class="muted" style="margin-top:16px">Erst das Regal wählen, das in deinem Zimmer steht. Ein neues Regal legst du in der App an (Lager › +).</p></div>';
+      $("#rg").onchange = function () { if (this.value) { laden(this.value); render(); } };
+      return;
+    }
     var h = '<div class="werk">' +
-      '<div class="werk-kopf"><div><label for="rg">Regal</label><select id="rg">' + (opts || "<option>Noch kein Regal</option>") + "</select></div>" +
+      '<div class="werk-kopf"><div><label for="rg">Regal (Ort)</label><select id="rg">' + opts + "</select></div>" +
+      '<div><label for="nm">Name im Zimmer</label><input id="nm" type="text" maxlength="80" value="' + C.esc(l ? l.name : "") + '"></div>' +
+      '<div><label for="md">Modell</label><input id="md" type="text" maxlength="60" placeholder="z. B. Tylko Type02" value="' + C.esc(R.a.modell || "") + '"></div>' +
       '<div><label>Oberfläche</label><div class="seg" id="ob">' + ["weiss", "schwarz", "nussbaum"].map(function (o) {
         return '<button data-ob="' + o + '" class="' + (R.ob === o ? "on" : "") + '">' + { weiss: "Weiß", schwarz: "Schwarz", nussbaum: "Nussbaum" }[o] + "</button>";
       }).join("") + "</div></div>" +
@@ -157,34 +170,45 @@
     box.innerHTML = h;
     binden();
   }
+  // 29.11. (Georges): unten links beginnen · Höhe + Breite · „Ganze Reihe so“ · Fach für Fach nach rechts feinschleifen
   function fachPanel(f) {
-    var ri = R.sel[0], fi = R.sel[1], r = R.a.reihen[ri], h = hoeheCm(r), k = kap(r, f);
-    var n = R.a.reihen.length, anl = R.anl ? '<div class="werk-anl"><b>Aufbauanleitung · Reihe ' + reiheName(ri) + "</b> (" + (n - ri) + " von " + n + ", von unten)<br>" +
-      '<span class="muted">1. Erstes Fach messen · 2. „Ganze Reihe so“ · 3. Abweichungen einzeln (Fach anklicken)</span></div>' : "";
-    return '<div class="werk-fach">' + anl +
-      // 29.11. (Georges, Tylko): Anzahl je Reihe eintippen – verlässlicher als jede Bilderkennung
+    var ri = R.sel[0], fi = R.sel[1], r = R.a.reihen[ri], h = hoeheCm(r), k = kap(r, f), n = R.a.reihen.length, letzt = fi === r.faecher.length - 1;
+    var kopf = R.anl ? '<div class="werk-anl"><b>Reihe ' + reiheName(ri) + "</b> · " + (n - ri) + " von " + n + " (von unten) · Fach " + (fi + 1) + " von " + r.faecher.length + "<br>" +
+      '<span class="muted">' + (fi === 0 ? "Anzahl, Höhe und Breite eintragen, dann „Ganze Reihe so“." : "Nur abweichende Fächer ändern – was links davon liegt, bleibt.") + "</span></div>" : "";
+    var weiter = R.anl ? (!letzt ? '<button class="btn weiter" id="naechstes">Nächstes Fach →</button>'
+      : ri > 0 ? '<button class="btn weiter" id="anl-weiter">Weiter: Reihe ' + reiheName(ri - 1) + " ↑</button>"
+      : '<button class="btn weiter" id="anl-fertig">Fertig: Maßstab übernehmen</button>') : "";
+    return '<div class="werk-fach">' + kopf +
       '<div class="werk-zeile"><label for="anz" class="werk-inline">Fächer in Reihe ' + reiheName(ri) + '</label><input id="anz" type="number" min="1" max="30" step="1" value="' + r.faecher.length + '"></div>' +
       "<h3>Fach " + reiheName(ri) + (fi + 1) + "</h3>" +
-      '<div class="seg" id="art">' + Object.keys(ART).map(function (x) { return '<button data-art="' + x + '" class="' + (f.art === x ? "on" : "") + '">' + ART[x] + "</button>"; }).join("") + "</div>" +
-      '<label for="passt">Was passt hinein</label><select id="passt">' + WAHL.map(function (x) {
-        return '<option value="' + x + '"' + (f.passt === x ? " selected" : "") + ">" + PASST[x] + "</option>"; }).join("") + "</select>" +
-      // 29.11. (Georges): Fach einmal messen, „Ganze Reihe so“ – fertig
       '<div class="werk-mass"><div><label for="fcm">Breite cm</label><input id="fcm" type="number" min="5" max="300" step="0.5" value="' + (Math.round(fachCm(r, f) * 10) / 10) + '"></div>' +
-      '<div><label for="hcm">Höhe cm</label><input id="hcm" type="number" min="3" max="200" step="0.5" placeholder="?" value="' + (h ? Math.round(h * 10) / 10 : "") + '"></div></div>' +
+      '<div><label for="hcm">Höhe cm (Reihe)</label><input id="hcm" type="number" min="3" max="200" step="0.5" placeholder="?" value="' + (h ? Math.round(h * 10) / 10 : "") + '"></div></div>' +
+      '<div class="seg" id="art">' + Object.keys(ART).map(function (x) { return '<button data-art="' + x + '" class="' + (f.art === x ? "on" : "") + '">' + ART[x] + "</button>"; }).join("") + "</div>" +
+      '<label class="werk-check"><input type="checkbox" id="pl"' + (f.platten !== false ? " checked" : "") + "> Platten hier (sonst zählt der Platz nicht)</label>" +
+      (f.platten !== false ? '<select id="passt" aria-label="Format">' + WAHL.map(function (x) {
+        return '<option value="' + x + '"' + (f.passt === x ? " selected" : "") + ">" + PASST[x] + "</option>"; }).join("") + "</select>" : "") +
       (k ? '<p class="muted" style="margin:0">≈ ' + k + " " + EINHEIT[f.passt] + "</p>" : "") +
-      '<button class="btn" id="alle" title="Art, Format und Breite für alle Fächer der Reihe ' + reiheName(ri) + ' übernehmen">Ganze Reihe so</button>' +
-      '<div class="werk-zeile"><button class="btn" id="teilen">Teilen</button>' +
-      (fi < r.faecher.length - 1 ? '<button class="btn" id="verbinden" title="Trennwand rechts entfernen">Mit rechtem verbinden</button>' : "") +
+      (letzt ? "" : '<button class="btn" id="alle" title="Breite, Art und Haken für dieses und alle Fächer rechts davon">' + (fi === 0 ? "Ganze Reihe so" : "Ab hier nach rechts so") + "</button>") +
+      weiter +
+      '<details class="werk-mehr"><summary>Mehr</summary><div class="werk-zeile"><button class="btn" id="teilen">Teilen</button>' +
+      (!letzt ? '<button class="btn" id="verbinden" title="Trennwand rechts entfernen">Mit rechtem verbinden</button>' : "") +
       (r.faecher.length > 1 ? '<button class="btn" id="weg">Fach löschen</button>' : "") + "</div>" +
-      (R.anl ? '<div class="werk-zeile">' + (ri > 0 ? '<button class="btn" id="anl-weiter">Weiter: Reihe ' + reiheName(ri - 1) + " ↑</button>" : '<button class="btn" id="anl-fertig">Fertig: Maßstab übernehmen</button>') +
-        '<button class="btn" id="anl-ende">Anleitung beenden</button></div>' : "") + "</div>";
+      (R.anl ? '<button class="btn" id="anl-ende">Anleitung beenden</button>' : "") + "</details></div>";
   }
 
   function geaendert() { R.geaendert = true; render(); }
   function $(s) { return box.querySelector(s); }
   function binden() {
     var rg = $("#rg");
-    if (rg) rg.onchange = function () { if (R.geaendert && !confirm("Änderungen verwerfen?")) { rg.value = R.id; return; } laden(rg.value); render(); };
+    if (rg) rg.onchange = function () { if (R.geaendert && !confirm("Änderungen verwerfen?")) { rg.value = R.id; return; } if (rg.value) laden(rg.value); else R.id = null; render(); };
+    $("#md").onchange = function () { R.a.modell = $("#md").value.trim().slice(0, 60) || undefined; geaendert(); };
+    $("#nm").onchange = async function () {
+      var v = $("#nm").value.trim(); if (!v || v === C.locations[R.id].name) return;
+      var u = await C.sb.from("locations").update({ name: v }).eq("id", R.id).select("id");
+      if (u.error || !u.data || !u.data.length) { R.fehler = "Umbenennen hat nicht geklappt."; }
+      else { C.locations[R.id].name = v; R.fehler = "✓ Umbenannt in „" + v + "“."; }
+      render();
+    };
     box.querySelectorAll("#ob button").forEach(function (b) { b.onclick = function () { R.ob = b.dataset.ob; geaendert(); }; });
     $("#bcm").onchange = function () { var v = Number($("#bcm").value); if (v >= 20 && v <= 600) { R.a.breite_cm = v; geaendert(); } };
     $("#foto").onclick = function () { $("#datei").click(); };
@@ -211,7 +235,9 @@
       R.sel = [R.sel[0], Math.min(R.sel[1], n - 1)];
       geaendert();
     };
-    $("#passt").onchange = function () {
+    $("#pl").onchange = function () { f.platten = $("#pl").checked; f.lp = f.platten && f.passt === "lp"; geaendert(); };
+    if ($("#naechstes")) $("#naechstes").onclick = function () { R.sel = [R.sel[0], R.sel[1] + 1]; render(); };
+    if ($("#passt")) $("#passt").onchange = function () {
       f.passt = $("#passt").value; f.lp = f.passt === "lp";
       // 29.11. (Georges): Format wählen ändert die Höhe der Reihe, solange sie nicht gemessen ist
       if (!r.hoehe_cm && STD_H[f.passt]) { r.hoehe_cm = STD_H[f.passt]; r.hoehe_geschaetzt = true; }
@@ -228,19 +254,24 @@
       // Vorschlag „was passt“ nach Höhe – nur für offene Fächer, die noch auf LP stehen
       var b = bestesFormat(v);
       // beim ersten Messen auch „nichts“ (KI: LP passt nicht) – danach bleibt, was der Nutzer gewählt hat
-      r.faecher.forEach(function (x) { if (x.art === "offen" && (x.passt === "lp" && b !== "lp" || erstes && x.passt === "nichts")) { x.passt = b; x.lp = b === "lp"; } });
+      r.faecher.forEach(function (x) {
+        if (b === "nichts") { if (erstes) { x.platten = false; x.lp = false; } return; }
+        if (x.passt === "lp" && b !== "lp" || erstes) { x.passt = b; if (erstes) x.platten = true; x.lp = x.platten && b === "lp"; }
+      });
       geaendert();
     };
-    $("#teilen").onclick = function () { if (r.faecher.length >= 30) return; f.breite /= 2; r.faecher.splice(R.sel[1] + 1, 0, { breite: f.breite, art: f.art, passt: f.passt, lp: f.lp }); geaendert(); };
+    $("#teilen").onclick = function () { if (r.faecher.length >= 30) return; f.breite /= 2; r.faecher.splice(R.sel[1] + 1, 0, { breite: f.breite, art: f.art, passt: f.passt, platten: f.platten, lp: f.lp }); geaendert(); };
     if ($("#verbinden")) $("#verbinden").onclick = function () { var n = r.faecher[R.sel[1] + 1]; f.breite += n.breite; r.faecher.splice(R.sel[1] + 1, 1); geaendert(); };
     if ($("#anl-weiter")) $("#anl-weiter").onclick = function () { R.sel = [R.sel[0] - 1, 0]; render(); };
     if ($("#anl-fertig")) $("#anl-fertig").onclick = function () { breiteNeu(); R.anl = false; R.sel = null; R.geaendert = true; render(); };
     if ($("#anl-ende")) $("#anl-ende").onclick = function () { R.anl = false; render(); };
     if ($("#weg")) $("#weg").onclick = function () { r.faecher.splice(R.sel[1], 1); R.sel = null; geaendert(); };
-    $("#alle").onclick = function () {
+    if ($("#alle")) $("#alle").onclick = function () {
       var cm = Math.round(fachCm(r, f) * 10) / 10;
-      r.faecher.forEach(function (x) { x.art = f.art; x.passt = f.passt; x.lp = f.lp; x.breite = cm; });
-      r.gemessen = true; breiteNeu(); geaendert();
+      messen(r);
+      // nur dieses Fach und alles rechts davon – links Feingeschliffenes bleibt
+      r.faecher.forEach(function (x, i) { if (i >= R.sel[1]) { x.art = f.art; x.passt = f.passt; x.platten = f.platten; x.lp = f.lp; x.breite = cm; } });
+      breiteNeu(); geaendert();
     };
   }
 
@@ -297,13 +328,13 @@
     var upd = { aufbau: R.a, oberflaeche: R.ob, grid_rows: R.a.reihen.length, grid_cols: Math.min(30, max) };
     if (cap) upd.capacity = cap;
     var r = await C.sb.from("locations").update(upd).eq("id", R.id).select("id");
+    if (!r.error && (!r.data || !r.data.length)) r.error = { message: "nichts gespeichert (keine Berechtigung?)" };
     if (r.error) {
       R.fehler = /aufbau|oberflaeche|column/i.test(r.error.message) ? "Speichern geht erst nach dem Datenbank-Update (angesagt 29.11.)." : "Speichern fehlgeschlagen: " + r.error.message;
       render(); return;
     }
     Object.assign(C.locations[R.id], upd);
-    R.geaendert = false; R.fehler = ""; render();
-    C.toast && C.toast("Aufbau gespeichert.");
+    R.geaendert = false; R.fehler = "✓ Aufbau gespeichert. Jetzt „Fächer übernehmen …“ – dann steht das Regal im Lager der App."; render();
   }
 
   // Schritt 1 (29.11., Go Georges): aus dem gespeicherten Aufbau echte Fächer anlegen – gleiche Namen wie die App
@@ -315,7 +346,7 @@
     var neu = [], aendern = [], soll = {}, order = 0;
     R.a.reihen.forEach(function (r, ri) { r.faecher.forEach(function (f, fi) {
       order++;
-      if (f.passt === "nichts") return;
+      if (f.platten === false) return;
       var name = reiheName(ri) + (fi + 1), k = kap(r, f) || null, alt = nachName[name];
       soll[name] = true;
       var felder = { grid_row: ri + 1, grid_col: fi + 1, sort_order: order, capacity: k ? Math.min(10000, k) : null };
@@ -335,22 +366,28 @@
         if (ins.error) throw ins.error;
         ins.data.forEach(function (x) { C.locations[x.id] = x; });
       }
+      var g = { grid_rows: R.a.reihen.length, grid_cols: Math.min(30, Math.max.apply(null, R.a.reihen.map(function (x) { return x.faecher.length; }))) };
+      var gu = await C.sb.from("locations").update(g).eq("id", R.id);
+      if (gu.error) throw gu.error;
+      Object.assign(C.locations[R.id], g);
       for (var i = 0; i < aendern.length; i++) {
         var u = await C.sb.from("locations").update(aendern[i].felder).eq("id", aendern[i].id);
         if (u.error) throw u.error;
         Object.assign(C.locations[aendern[i].id], aendern[i].felder);
       }
-      R.fehler = "Fächer übernommen: " + neu.length + " neu, " + aendern.length + " angepasst.";
+      R.fehler = "✓ Fertig: " + neu.length + " Fächer neu, " + aendern.length + " angepasst. Das Regal steht jetzt im Lager – in der App einmal aktualisieren.";
     } catch (e) {
       R.fehler = "Übernehmen fehlgeschlagen: " + (e.message || e) + " – bereits Angelegtes bleibt.";
     }
     R.busy = false; render();
   }
 
+  window.addEventListener("beforeunload", function (e) { if (R && R.geaendert) { e.preventDefault(); e.returnValue = ""; } });
+
   window.MOPRRegal = {
     render: function (container, ctx) {
       box = container; C = ctx;
-      if (!R) { R = {}; var l = regale()[0]; if (l) laden(l.id); else { R.a = neu(4, 4); R.ob = "weiss"; } }
+      if (!R) { R = { id: null }; }
       render();
     }
   };
