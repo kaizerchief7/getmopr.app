@@ -178,3 +178,29 @@ footer.legal { padding: 6px 22px; font-size: 12px; color: var(--muted); border-t
 .kiste-info .k-t { font-family: "Archivo XC"; font-weight: 800; font-size: 24px; line-height: 1.1; }
 .kiste-info .k-a { font-family: "Archivo Condensed"; font-weight: 600; color: var(--muted); font-size: 16px; }
 @media (prefers-reduced-motion: reduce) { .kcover.kippt, .kcover.kommt, .kiste-buehne.anschlag .kcover { animation: none; } }
+
+/* Regal-Werkstatt (#137, 29.11.) */
+.werk { padding: 18px 24px 40px; }
+.werk-kopf { display: flex; gap: 18px; align-items: flex-end; flex-wrap: wrap; }
+.werk-kopf > div { min-width: 140px; }
+.werk-kopf select { min-width: 220px; }
+.werk-kopf input[type=number] { width: 110px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 9px 10px; }
+.werk-fehler { color: var(--mustard); margin: 12px 0 0; }
+.werk-main { display: flex; gap: 22px; align-items: flex-start; margin-top: 18px; }
+.werk-bild { flex: 0 0 300px; }
+.werk-bild img { width: 100%; border-radius: var(--r-sm); border: 1px solid var(--line); }
+.werk-regal { flex: 1 1 auto; min-width: 420px; max-width: 820px; }
+.regal-svg { width: 100%; height: auto; display: block; user-select: none; }
+.regal-svg .hit { cursor: pointer; }
+.regal-svg .wand { cursor: col-resize; }
+.regal-svg .fname { font: 700 15px "Archivo XC", sans-serif; opacity: .7; pointer-events: none; }
+.regal-svg .fkap { font: 600 15px "Archivo Condensed", sans-serif; opacity: .75; pointer-events: none; }
+.werk-seite { flex: 0 0 260px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.werk-summe b { font: 800 30px "Archivo XC", sans-serif; color: var(--mustard); }
+.werk-zeile { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.werk-fach h3 { margin: 0 0 8px; font: 700 20px "Archivo XC", sans-serif; }
+.werk-fach .seg { margin-bottom: 8px; }
+.werk-check { display: flex; gap: 8px; align-items: center; text-transform: none; font: 15px Archivo, sans-serif; color: var(--ink); letter-spacing: 0; }
+.werk .seg button.on { background: var(--mustard); color: #2B1A12; }
+.werk .klein { font-size: 15px; }
+.werk .btn.primary { margin-top: 4px; }
