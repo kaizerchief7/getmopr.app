@@ -19,7 +19,7 @@
 
   var S = {
     user: null, items: [], locations: {}, tags: {}, releases: {}, inbox: "Neuzugänge",
-    view: load("view") || "table", q: "", sort: { key: "artist", dir: 1 },
+    view: load("view") || "table", tab: "sammlung", q: "", sort: { key: "artist", dir: 1 },
     filter: { place: "", genre: "", style: "", size: "", tag: "" }, selected: null,
     login: { step: "mail", email: "", busy: false, error: "" }
   };
@@ -150,7 +150,9 @@
       if (r.data.length < page) break;
       from += page;
     }
-    var locs = await sb.from("locations").select("id, parent_id, name, kind, sort_order, grid_row, grid_col");
+    // Regal-Werkstatt (#137): Aufbau-Felder mitladen; vor dem DB-Update (29.11.) ohne sie
+    var locs = await sb.from("locations").select("id, parent_id, name, kind, sort_order, grid_row, grid_col, grid_rows, grid_cols, capacity, aufbau, oberflaeche");
+    if (locs.error) locs = await sb.from("locations").select("id, parent_id, name, kind, sort_order, grid_row, grid_col, grid_rows, grid_cols, capacity");
     // Name der Neuzugänge (#207) – je Nutzer, Standard „Neuzugänge“
     var ein = await sb.from("nutzer_einstellungen").select("eingang_name").maybeSingle();
     S.inbox = (ein.data && ein.data.eingang_name) || "Neuzugänge";
@@ -184,7 +186,8 @@
     app.innerHTML =
       '<div class="shell">' +
       '<header class="top"><span class="logo">M<span class="o"></span>PR</span>' +
-      '<nav class="tabs"><button class="tab on">Sammlung</button><button class="tab" disabled title="kommt">Lager</button>' +
+      '<nav class="tabs"><button class="tab' + (S.tab === "sammlung" ? " on" : "") + '" data-tab="sammlung">Sammlung</button>' +
+      '<button class="tab' + (S.tab === "regal" ? " on" : "") + '" data-tab="regal">Regal bauen</button><button class="tab" disabled title="kommt">Lager</button>' +
       '<button class="tab" disabled title="kommt">Wunschliste</button><button class="tab" disabled title="kommt">Plattenzimmer</button></nav>' +
       '<div class="who">' + esc(S.user.email || "") + ' <button class="btn" id="logout">Abmelden</button></div></header>' +
       '<div class="toolbar">' +
@@ -197,6 +200,7 @@
       '<div class="seg"><button data-view="table">Tabelle</button><button data-view="wall">Cover-Wand</button><button data-view="kiste">Kiste</button></div>' +
       '<span class="count" id="count"></span></div>' +
       '<div class="main nodetail" id="main"><div class="list" id="list"></div><aside class="detail" id="detail" hidden></aside></div>' +
+      '<div id="werk" hidden></div>' +
       // Pflichtsatz Discogs (#173), wörtlich wie in der App unter Einstellungen › Discogs
       '<footer class="legal">This application uses Discogs\' API but is not affiliated with, sponsored or endorsed by Discogs. \'Discogs\' is a trademark of Zink Media, LLC.</footer>' +
       "</div>";
@@ -213,6 +217,12 @@
     }
     fillStyles();
     $("#logout").onclick = function () { sb.auth.signOut(); };
+    app.querySelectorAll("[data-tab]").forEach(function (b) { b.onclick = function () { S.tab = b.dataset.tab; renderShell(); }; });
+    if (S.tab === "regal" && window.MOPRRegal) {
+      $(".toolbar").style.display = "none"; $("#main").style.display = "none"; $("#werk").hidden = false;
+      MOPRRegal.render($("#werk"), { sb: sb, locations: S.locations, esc: esc, collator: collator });
+      return;
+    }
     var t;
     $("#q").oninput = function (e) { clearTimeout(t); t = setTimeout(function () { S.q = e.target.value; renderList(); }, 150); };
     ["place", "genre", "style", "size", "tag"].forEach(function (k) {
