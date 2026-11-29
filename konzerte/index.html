@@ -30,7 +30,7 @@ a{color:var(--accent-text)}
 #app{max-width:560px;margin:0 auto;padding:0 18px calc(110px + env(safe-area-inset-bottom))}
 header.top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:calc(16px + env(safe-area-inset-top)) 0 12px}
 h1{margin:0;font-family:ArchivoXC,"Arial Narrow",sans-serif;font-weight:600;font-size:2rem;line-height:1.188;letter-spacing:.01em}
-h2{margin:0;font-family:ArchivoXC,"Arial Narrow",sans-serif;font-weight:600;font-size:1.875rem;line-height:1.133}
+h2{margin:0;font-family:ArchivoXC,"Arial Narrow",sans-serif;font-weight:600;font-size:2.5rem;line-height:1.05;letter-spacing:.005em}
 .sub{font-size:0.875rem;color:var(--muted)}
 h1.brand{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:2.125rem;line-height:1.176;letter-spacing:0}
 .sub.brand{font-size:0.9375rem;font-weight:600;color:var(--muted);margin-top:-2px}
@@ -42,24 +42,25 @@ h1.brand{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:2.125rem;
 .notiz p{margin:0;flex:1;min-width:0;font-size:0.9375rem;line-height:1.4;overflow-wrap:anywhere}
 .notiz small{display:block;font-size:0.8125rem;color:var(--muted);margin-top:2px}
 .pinin{width:100%;min-height:56px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);font-size:1.75rem;letter-spacing:.5em;text-align:center}
-.over{font-family:ArchivoXC,"Arial Narrow",sans-serif;font-weight:600;font-size:0.8125rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.lbl{font-size:0.8125rem;font-weight:600;color:var(--muted)}
+.over{font-family:ArchivoXC,"Arial Narrow",sans-serif;font-weight:600;font-size:0.9375rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.lbl{font-size:0.9375rem;font-weight:600;color:var(--muted)}
 .stack{display:flex;flex-direction:column;gap:12px}
-.chip{display:inline-flex;align-items:center;justify-content:center;min-height:26px;padding:0 9px;border-radius:999px;font-size:0.8125rem;font-weight:600;line-height:1;white-space:nowrap}
+.chip{display:inline-flex;align-items:center;justify-content:center;min-height:28px;padding:0 10px;border-radius:999px;font-size:0.9375rem;font-weight:600;line-height:1;white-space:nowrap}
 .st-fix{background:var(--senf);border:1px solid var(--senf)}
 .st-geplant{background:var(--petrol);border:1px solid var(--petrol);color:#F4EBD6}
 .st-eventuell{border:1.5px dashed var(--muted);color:var(--muted)}
 .st-nein{border:1px solid var(--line);color:var(--muted);text-decoration:line-through}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
-.badge{display:inline-flex;align-items:center;min-height:22px;padding:0 8px;border-radius:999px;font-size:0.8125rem;font-weight:700}
+.badge{display:inline-flex;align-items:center;min-height:24px;padding:0 8px;border-radius:999px;font-size:0.9375rem;font-weight:700}
 .b-today{background:var(--accent);color:var(--on-accent)}
-.b-frei{background:var(--surface);border:1.5px solid var(--accent);color:var(--accent-text)}
+.b-frei{background:var(--ink);color:var(--bg);border-radius:4px;font-family:ArchivoXC,"Arial Narrow",sans-serif;letter-spacing:.04em;text-transform:uppercase;transform:rotate(-2deg)}
 .b-tipp{border:1px solid var(--muted);color:var(--muted)}
 .b-sold{border:1px solid var(--error);color:var(--error)}
-.b-neu{background:var(--petrol);color:#F4EBD6;border-radius:4px;font-family:ArchivoXC,"Arial Narrow",sans-serif;font-size:0.8125rem;letter-spacing:.04em;text-transform:uppercase;transform:rotate(-2deg)}
-.neuinfo{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px;background:var(--surface);border:2px solid var(--petrol);border-radius:12px;font-size:0.9375rem}
+.b-neu{background:var(--petrol);color:#F4EBD6;border-radius:4px;font-family:ArchivoXC,"Arial Narrow",sans-serif;font-size:0.9375rem;letter-spacing:.04em;text-transform:uppercase;transform:rotate(-2deg)}
+.neuinfo{display:flex;gap:10px;align-items:center;justify-content:space-between;width:100%;min-height:48px;padding:8px 12px;background:var(--raised);border:0;border-radius:12px;font-size:1rem;text-align:left;color:var(--ink)}
+.neuinfo .mehr{color:var(--muted);font-size:0.9375rem;white-space:nowrap}
 .wahl{display:flex;flex-direction:column;gap:2px;width:100%;padding:10px 12px;text-align:left;background:var(--surface);border:1px solid var(--control-line);border-radius:12px;cursor:pointer;font-size:0.9375rem}
-.row.sel{border-color:var(--petrol);box-shadow:inset 5px 0 0 var(--petrol)}
+.row.sel{box-shadow:inset 5px 0 0 var(--petrol)}
 .legrow{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .suche{display:flex;gap:6px;align-items:center}.nurmeine{flex:none;min-height:44px;padding:0 12px;border:1px solid var(--control-line);border-radius:12px;background:var(--surface);color:var(--ink);font-size:0.9375rem;font-weight:600;cursor:pointer;white-space:nowrap}.nurmeine.on{background:var(--petrol);border-color:var(--petrol);color:#F4EBD6}.suche input{flex:1;min-width:0;min-height:44px;padding:0 12px;border:1px solid var(--control-line);border-radius:12px;background:var(--surface);font:inherit;font-size:1rem;color:var(--ink)}
 .jahr{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:44px;padding:0 4px;border:0;border-bottom:1px solid var(--line);background:transparent;font-family:ArchivoXC,"Arial Narrow",sans-serif;font-size:1.125rem;font-weight:600;color:var(--ink);cursor:pointer}
@@ -78,23 +79,26 @@ h1.brand{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:2.125rem;
   .addtop{display:inline-flex;align-items:center}
   .fab{display:none}
 }
-.seg{flex:1 1 0;min-height:44px;padding:4px 6px;border:1px solid var(--control-line);border-radius:12px;background:var(--surface);font-size:0.9375rem;font-weight:600;cursor:pointer}
+.seg{flex:1 1 0;min-height:48px;padding:4px 6px;border:1px solid var(--control-line);border-radius:12px;background:var(--surface);font-size:0.9375rem;font-weight:600;white-space:nowrap;cursor:pointer}
 .seg.on{background:var(--senf);border-color:var(--senf)}
 .segs{display:flex;gap:6px}
-.row{display:flex;gap:12px;width:100%;padding:12px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;cursor:pointer}
+.row{position:relative;display:flex;gap:12px;width:100%;padding:12px 12px 12px 0;text-align:left;background:var(--surface);border:0;border-radius:12px;cursor:pointer;color:var(--ink)}
+.row::before,.row::after{content:"";position:absolute;left:calc(4.25rem - 7px);width:14px;height:14px;border-radius:50%;background:var(--bg)}
+.row::before{top:-7px}.row::after{bottom:-7px}
+.stamp{position:absolute;right:10px;top:10px;padding:2px 6px;border:2px solid var(--petrol);border-radius:4px;color:var(--petrol);font-family:ArchivoXC,"Arial Narrow",sans-serif;font-size:0.9375rem;letter-spacing:.06em;transform:rotate(-6deg);opacity:.6;pointer-events:none}
 .neuinfo[data-act]{cursor:pointer}
-.date{flex:none;width:3.5rem;display:flex;flex-direction:column;align-items:center;text-align:center}
-.date small{font-size:0.8125rem;font-weight:600;color:var(--muted);white-space:nowrap}
+.date{flex:none;width:4.25rem;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border-right:2px dashed var(--line)}
+.date small{font-size:0.9375rem;font-weight:600;color:var(--muted);white-space:nowrap}
 .date b{font-family:ArchivoXC,"Arial Narrow",sans-serif;font-size:1.625rem;line-height:1.154;font-weight:600}
 .rmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
-.band{font-size:1.125rem;line-height:1.222;font-weight:700}
+.band{font-size:1.1875rem;line-height:1.21;font-weight:700}
 .meta{font-size:0.9375rem;color:var(--muted)}
 .bar{position:fixed;left:0;right:0;bottom:0;padding:12px 18px calc(16px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
 .bar>div{max-width:524px;margin:0 auto}
 .primary{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;border:0;border-radius:14px;background:var(--accent);color:var(--on-accent);font-family:ArchivoXC,"Arial Narrow",sans-serif;font-size:1.1875rem;font-weight:600;letter-spacing:.02em;cursor:pointer;text-decoration:none}
 .secondary{min-height:44px;padding:0 14px;border:1px solid var(--control-line);border-radius:12px;background:var(--surface);font-size:0.9375rem;font-weight:600;cursor:pointer}
 .take{flex:none;min-height:44px;padding:0 14px;border:0;border-radius:12px;background:var(--accent);color:var(--on-accent);font-size:0.9375rem;font-weight:700;cursor:pointer}
-.free{display:flex;gap:10px;align-items:center;padding:12px;background:var(--surface);border:2px solid var(--accent);border-radius:12px}
+.free{display:flex;gap:10px;align-items:center;padding:12px;background:var(--raised);border:0;border-radius:12px}
 .card{display:flex;flex-direction:column;gap:4px;padding:12px;background:var(--surface);border:1px solid var(--line);border-radius:12px;font-size:0.9375rem}
 .links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .lnk{display:flex;align-items:center;justify-content:center;min-height:48px;padding:4px 8px;border:1px solid var(--control-line);border-radius:12px;background:var(--surface);color:var(--ink);font-size:0.9375rem;font-weight:600;text-align:center;text-decoration:none;cursor:pointer}
@@ -133,7 +137,12 @@ body.busy #app{opacity:.6;pointer-events:none}
 .tick{flex:none;min-width:112px;max-width:140px;min-height:44px;padding:4px 10px;border:1px solid var(--control-line);border-radius:10px;background:var(--surface);font-size:0.9375rem;line-height:1.2;font-weight:700;text-align:center;cursor:pointer}
 .tick.fertig{border-color:transparent;background:transparent;color:var(--muted);cursor:default}
 .tick.on{background:var(--petrol);border-color:var(--petrol);color:#F4EBD6}
-.amt{border:0;background:none;padding:6px 0;font:inherit;font-weight:700;color:var(--accent-text);text-decoration:underline;cursor:pointer}
+.amt{min-height:36px;padding:0 10px;border:1px solid var(--control-line);border-radius:10px;background:var(--surface);font:inherit;font-weight:700;color:var(--ink);cursor:pointer}
+.mini{flex:none;min-height:36px;padding:0 10px;border:1px solid var(--control-line);border-radius:10px;background:var(--surface);color:var(--ink);font-size:0.9375rem;font-weight:600;cursor:pointer}
+details.mehr{border-top:1px solid var(--line);padding-top:8px}details.mehr summary{min-height:44px;display:flex;align-items:center;color:var(--muted);font-weight:600;cursor:pointer;list-style:none}details.mehr summary::-webkit-details-marker{display:none}
+.stub{display:flex;flex-wrap:wrap;gap:4px 14px;padding:10px 0;border-top:2px dashed var(--line);border-bottom:2px dashed var(--line);font-size:1rem}
+.stub b{font-family:ArchivoXC,"Arial Narrow",sans-serif;font-size:1.125rem;font-weight:600}
+.formknoepfe{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .stat{padding:12px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
 .stat b{display:block;font-family:ArchivoXC,"Arial Narrow",sans-serif;font-size:1.75rem;line-height:1.143}
@@ -351,7 +360,7 @@ function doppelt(k) {
 var WD = ["So","Mo","Di","Mi","Do","Fr","Sa"];
 var MON = ["Jan","Feb","Mär","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"];
 var ORD = { fix: 0, geplant: 1, eventuell: 2, nein: 3 };
-var STL = { fix: "Fix", geplant: "Geplant", eventuell: "Vielleicht", nein: "Kann nicht" };
+var STL = { fix: "Fix", geplant: "Geplant", eventuell: "Vielleicht", nein: "Nein" };
 
 var KEY = null, ME = null, PIN = null, DATA = null;
 var view = { screen: "list", id: null, tab: "kommend" };
@@ -602,39 +611,36 @@ function viewListe() {
   var past = DATA.konzerte.filter(function (c) { return c.datum < t && sichtbar(c); }).reverse();
   var h = '<header class="top"><div><h1 class="brand">Konzerte</h1><div class="sub brand">in der großen Stadt</div></div>' +
     '<button class="secondary" type="button" data-act="meins" aria-label="Mein Bereich: Abrechnung und Statistik (' + esc(ME) + ')">' + esc(ME) + ' ▾</button></header><div class="stack">';
-  var ab = abrechnungDaten();
-  if (ab.bekomme > 0 || ab.schulde > 0) {
-    h += '<button type="button" class="row" data-act="meins" style="flex-direction:column;gap:2px"><span class="over">Abrechnung offen</span><span style="font-size:0.9375rem">' +
-      (ab.bekomme > 0 ? "Du bekommst <b>" + eur(ab.bekomme) + "</b>" : "") + (ab.bekomme > 0 && ab.schulde > 0 ? " · " : "") +
-      (ab.schulde > 0 ? "Du schuldest <b>" + eur(ab.schulde) + "</b>" : "") + "</span></button>";
+  // D1: höchstens EIN Hinweis-Streifen über der Liste – Vorrang: Karte frei › Neu › Abrechnung
+  var hinweise = [];
+  var free = [];
+  up.forEach(function (c) { c.leute.forEach(function (p) { if (p.frei > 0 && p.kuerzel !== ME) free.push({ c: c, p: p }); }); });
+  if (free.length) {
+    var f0 = free[0];
+    hinweise.push('<button type="button" class="neuinfo" data-act="open" data-id="' + f0.c.id + '"><span><b>Karte frei:</b> ' + esc(f0.c.band) + " (" + esc(f0.p.kuerzel) + ') <b aria-hidden="true">›</b></span>' +
+      (free.length > 1 ? '<span class="mehr">+' + (free.length - 1) + " weitere</span>" : "") + "</button>");
   }
-
   var nNeu = 0, nAb = 0;
   up.forEach(function (c) { var n = neues(c); if (n.neu) nNeu++; nAb += n.ab.length; });
   if (nNeu || nAb) {
-    // Ganzer Kasten antippbar: springt zum ersten neuen Konzert (dort gilt es dann als gesehen)
-    h += '<div class="neuinfo" role="button" tabindex="0" data-act="neuspringen"><span><b>Neu seit deinem letzten Besuch:</b> ' +
+    // Ganzer Streifen antippbar: springt zum ersten neuen Konzert (dort gilt es dann als gesehen)
+    hinweise.push('<div class="neuinfo" role="button" tabindex="0" data-act="neuspringen"><span><b>Neu:</b> ' +
       [nNeu ? plural(nNeu, "Konzert", "Konzerte") : "", nAb ? plural(nAb, "Absage", "Absagen") : ""].filter(Boolean).join(" · ") +
-      ' <b aria-hidden="true">›</b></span><button class="back" type="button" data-act="allesgesehen" style="flex:none;padding:0">Alle gesehen</button></div>';
+      ' <b aria-hidden="true">›</b></span><button class="mini" type="button" data-act="allesgesehen">Alle gesehen</button></div>');
   }
-
-  var free = [];
-  up.forEach(function (c) { c.leute.forEach(function (p) { if (p.frei > 0) free.push({ c: c, p: p }); }); });
-  if (free.length) {
-    h += '<span class="over">Karte frei</span>';
-    free.forEach(function (x) {
-      var mine = x.p.kuerzel === ME;
-      h += '<div class="free"><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">' +
-        '<button type="button" data-act="open" data-id="' + x.c.id + '" style="all:unset;cursor:pointer;font-size:1rem;font-weight:700">' + esc(x.c.band) + '</button>' +
-        '<span class="meta">' + esc(datumZeile(x.c, true)) + (x.c.ort ? " · " + esc(x.c.ort) : "") + '</span>' +
-        '<span style="font-size:0.875rem;font-weight:600">' + (mine ? "Deine Karte – wartet auf Abnehmer" : plural(x.p.frei, "Karte", "Karten") + " von " + esc(x.p.kuerzel)) + '</span></div>' +
-        (mine ? "" : '<button class="take" type="button" data-act="take" data-id="' + x.c.id + '" data-von="' + esc(x.p.kuerzel) + '">Nehm ich</button>') + '</div>';
-    });
+  var ab = abrechnungDaten();
+  if (ab.bekomme > 0 || ab.schulde > 0) {
+    hinweise.push('<button type="button" class="neuinfo" data-act="meins"><span><b>Abrechnung:</b> ' +
+      (ab.bekomme > 0 ? "du bekommst " + eur(ab.bekomme) : "") + (ab.bekomme > 0 && ab.schulde > 0 ? " · " : "") +
+      (ab.schulde > 0 ? "du schuldest " + eur(ab.schulde) : "") + ' <b aria-hidden="true">›</b></span></button>');
   }
+  if (hinweise.length) h += hinweise[0];
 
-  if (!load("tipp-weg") && !(navigator.standalone || matchMedia("(display-mode: standalone)").matches)) {
-    h += '<div class="card"><span><b>Tipp:</b> Wie eine App aufs Handy legen: im Browser auf <b>Teilen</b> (iPhone) bzw. <b>⋮</b> (Android) und <b>„Zum Home-Bildschirm“</b>.</span>' +
-      '<button class="back" type="button" data-act="tippweg" style="align-self:flex-start;padding:0">Verstanden</button></div>';
+  // Home-Bildschirm-Tipp erst ab dem 3. Besuch und nur, wenn sonst kein Hinweis steht
+  var besuche = Number(load("besuche") || 0);
+  if (!hinweise.length && besuche >= 3 && !load("tipp-weg") && !(navigator.standalone || matchMedia("(display-mode: standalone)").matches)) {
+    h += '<div class="neuinfo"><span><b>Tipp:</b> Im Browser auf <b>Teilen</b> › <b>„Zum Home-Bildschirm“</b> – dann wie eine App.</span>' +
+      '<button class="mini" type="button" data-act="tippweg">OK</button></div>';
   }
 
   h += '<div class="segs"><button type="button" class="seg' + (view.tab === "kommend" ? " on" : "") + '" data-act="tab" data-v="kommend">Kommende (' + up.length + ')</button>' +
@@ -645,7 +651,7 @@ function viewListe() {
     '<div class="legrow"><div class="chips" aria-hidden="true"><span class="chip st-fix">Fix</span><span class="chip st-geplant">Geplant</span><span class="chip st-eventuell">Vielleicht</span></div>' +
     '<button class="addtop" type="button" data-act="neu">+ Eintragen</button></div>';
 
-  h += '<div id="lst" class="stack">' + listeInhalt() + "</div>";
+  h += '<div id="lst" class="stack" style="gap:10px">' + listeInhalt() + "</div>";
 
   h += '</div><div class="foot"><button type="button" data-act="einladen">Link an Freunde schicken</button>' +
     '<button type="button" data-act="neuladen">Aktualisieren</button><a href="datenschutz.html" style="padding:10px 0;font-weight:600">Datenschutz</a></div>' +
@@ -665,13 +671,15 @@ function rowHtml(c, t) {
   if (c.ausverkauft) badges += '<span class="badge b-sold">Ausverkauft</span>';
   if (fr > 0 && c.datum >= t) badges += '<span class="badge b-frei">' + plural(fr, "Karte", "Karten") + ' frei</span>';
   if (c.notizen && c.notizen.length) badges += '<span class="badge b-tipp">' + plural(c.notizen.length, "Notiz", "Notizen") + "</span>";
+  var ich = mein(c), warDabei = c.datum < t && ich && (ich.status === "fix" || ich.status === "geplant");
   var chips = act.map(function (p) { return '<span class="chip st-' + p.status + '">' + esc(p.kuerzel) + (p.karten > 1 ? " ×" + p.karten : "") + "</span>"; }).join("");
   return '<button type="button" class="row' + (today ? " today" : "") + (nn.neu || nn.ab.length ? " neu" : "") + (BREIT.matches && view.id === c.id && view.screen !== "list" ? " sel" : "") + '" data-act="open" data-id="' + c.id + '">' +
     '<span class="date" aria-hidden="true"><small>' + f.wd + "</small><b>" + f.day + "</b><small>" + f.mon + (f.year !== new Date().getFullYear() ? " " + String(f.year).slice(2) : "") + "</small></span>" +
     '<span class="rmain">' + (badges ? '<span class="chips">' + badges + "</span>" : "") +
     '<span class="band">' + esc(c.band) + '</span><span class="meta">' + esc([c.ort, c.beginn, c.preis].filter(Boolean).join(" · ")) + "</span>" +
     (c.notiz ? '<span class="meta" style="font-style:italic">' + esc(c.notiz) + "</span>" : "") +
-    (chips ? '<span class="chips" style="margin-top:2px">' + chips + "</span>" : "") + "</span></button>";
+    (chips ? '<span class="chips" style="margin-top:2px">' + chips + "</span>" : "") + "</span>" +
+    (warDabei ? '<span class="stamp" aria-hidden="true">WAR DABEI</span>' : "") + "</button>";
 }
 
 function viewDetail(c) {
@@ -684,8 +692,10 @@ function viewDetail(c) {
   var h = '<div class="nav"><button class="back" type="button" data-act="liste">‹ Alle Konzerte</button>' +
     '<button class="back" type="button" data-act="bearbeiten">Bearbeiten</button></div><div class="stack" style="gap:18px">';
 
-  h += '<div class="stack" style="gap:6px"><span class="over">' + esc(datumZeile(c, false)) + "</span><h2>" + esc(c.band) + "</h2>" +
-    (c.ort || c.preis ? '<span style="font-size:1rem">' + esc([c.ort, c.preis].filter(Boolean).join(" · ")) + "</span>" : "") +
+  var fd0 = fmt(c.datum);
+  h += '<div class="stack" style="gap:10px"><h2>' + esc(c.band) + "</h2>" +
+    '<div class="stub"><span><b>' + fd0.wd + " " + fd0.day + ". " + fd0.mon + " " + fd0.year + "</b></span>" +
+    (c.beginn ? "<span>" + esc(c.beginn) + " Uhr</span>" : "") + (c.ort ? "<span>" + esc(c.ort) + "</span>" : "") + (c.preis ? "<span>" + esc(c.preis) + "</span>" : "") + "</div>" +
     (c.ausverkauft ? '<span class="chips"><span class="badge b-sold">Ausverkauft</span></span>' : "");
   if (c.vorverkauf) { var v = fmt(c.vorverkauf); h += '<span style="font-size:0.9375rem;font-weight:600">Vorverkauf ab ' + v.day + ". " + v.mon + " " + v.year + "</span>"; }
   if (c.notiz) h += '<span style="font-size:0.9375rem;color:var(--muted)">' + esc(c.notiz) + "</span>";
@@ -693,9 +703,11 @@ function viewDetail(c) {
 
   var sum = past ? (act.length ? act.length + (act.length > 1 ? " waren dabei" : " war dabei") : "Niemand von uns war dabei")
     : (act.length || vl ? act.length + " dabei · " + plural(karten, "Karte", "Karten") + " · " + vl + " vielleicht" : "Noch niemand eingetragen");
-  h += '<div class="card"><strong>' + sum + "</strong>" +
-    (!past && mit.length ? "<span>Bitte mitkaufen für: " + esc(mit.join(", ")) + "</span>" : "") +
-    (!past && fr ? '<span style="color:var(--accent-text);font-weight:700">' + plural(fr, "Karte", "Karten") + " frei</span>" : "") + "</div>";
+  h += '<div style="display:flex;flex-direction:column;gap:2px;margin-top:-8px"><span style="font-size:1rem;font-weight:700">' + sum + "</span>" +
+    (!past && mit.length ? '<span class="meta">Mitkaufen für: ' + esc(mit.join(", ")) + "</span>" : "") +
+    (!past && fr ? '<span class="chips"><span class="badge b-frei">' + plural(fr, "Karte", "Karten") + " frei</span></span>" : "") + "</div>";
+  // K3: Teilen gehört nach oben
+  if (!past) h += '<button class="primary" type="button" data-act="teilen" data-id="' + c.id + '">An die Gruppe schicken</button>';
 
   if (!past) {
     c.leute.filter(function (p) { return p.frei > 0 && p.kuerzel !== ME; }).forEach(function (p) {
@@ -711,7 +723,7 @@ function viewDetail(c) {
     if (!m) h += '<span class="hint">Du bist noch nicht eingetragen. Tipp oben, wie sicher du dabei bist.</span>';
     if (m && m.status !== "nein") {
       h += '<span class="lbl">Meine Karte</span><div class="segs">';
-      [["hab", "Hab Karte"], ["selbst", "Kauf selbst"], ["mit", "Bitte mitkaufen"]].forEach(function (o) {
+      [["hab", "Hab Karte"], ["selbst", "Kauf selbst"], ["mit", "Mitkaufen"]].forEach(function (o) {
         h += '<button type="button" class="seg' + (m.karte === o[0] ? " on" : "") + '" data-act="karte" data-v="' + o[0] + '" aria-pressed="' + (m.karte === o[0]) + '">' + o[1] + "</button>";
       });
       h += "</div>";
@@ -724,8 +736,9 @@ function viewDetail(c) {
       h += '<span style="font-size:0.9375rem;font-weight:600;color:var(--accent-text)">' + (m.frei > 0 ? (m.frei === 1 ? "Deine Karte steht" : "Deine " + m.frei + " Karten stehen") + " oben in der Liste als frei." : "Abgesagt.") + "</span>";
       if (m.karte === "hab") h += '<div class="steprow"><span>Freie Karten</span><button class="step" type="button" data-act="frei" data-v="-1" aria-label="Eine freie Karte weniger">−</button><b>' + m.frei + '</b><button class="step" type="button" data-act="frei" data-v="1" aria-label="Eine freie Karte mehr">+</button></div>';
     }
+    // K5: Hinweis bei freien Karten
+    if (m && m.frei > 0) h += '<span class="hint">Personalisierte Karte? Namensänderung beim Ticketanbieter prüfen.</span>';
     h += '<button class="secondary" type="button" data-act="kauf">Ich habe Karten gekauft …</button>';
-    if (m) h += '<button class="back" type="button" data-act="austragen" style="align-self:flex-start;padding:0">Mich ganz austragen</button>';
     h += "</section>";
   } else {
     // Vergangen: jeder korrigiert nur sich selbst (war dabei / nicht dabei)
@@ -749,7 +762,7 @@ function viewDetail(c) {
     var d = new Date(n.am);
     h += '<div class="notiz"><span class="chip st-fix">' + esc(n.kuerzel) + "</span><p>" + esc(n.text) +
       "<small>" + d.getDate() + ". " + MON[d.getMonth()] + ", " + pad(d.getHours()) + ":" + pad(d.getMinutes()) + "</small></p>" +
-      (n.kuerzel === ME ? '<button class="amt" type="button" data-act="notizweg" data-id="' + n.id + '" style="color:var(--muted);font-weight:600;flex:none">löschen</button>' : "") + "</div>";
+      (n.kuerzel === ME ? '<button class="mini" type="button" data-act="notizweg" data-id="' + n.id + '">Löschen</button>' : "") + "</div>";
   });
   h += '<div style="display:flex;gap:8px;align-items:flex-end"><label class="fld" style="flex:1"><span class="lbl">' + (past ? "Wie war’s? Oder sonst eine Notiz" : "Treffpunkt, Idee, Hinweis …") + '</span>' +
     '<input id="notizneu" maxlength="500" autocomplete="off" enterkeyhint="send"></label>' +
@@ -758,25 +771,23 @@ function viewDetail(c) {
   var q = ortSuche(c), L = [];
   if (!past) {
     var fd = fmt(c.datum);
-    if (c.ticket_link) L.push(["Tickets (Link)", c.ticket_link]);
-    L.push(["Tickets suchen", "https://www.google.com/search?q=" + enc([c.band, c.ort, pad(fd.day) + "." + c.datum.slice(5, 7) + "." + fd.year, "Tickets"].filter(Boolean).join(" "))]);
-    L.push(["Eventim", "https://www.eventim.de/search/?searchterm=" + enc(c.band)]);
-    L.push(["Ticketmaster", "https://www.ticketmaster.de/search?q=" + enc(c.band)]);
+    L.push(c.ticket_link ? ["Tickets", c.ticket_link] : ["Tickets suchen", "https://www.google.com/search?q=" + enc([c.band, c.ort, pad(fd.day) + "." + c.datum.slice(5, 7) + "." + fd.year, "Tickets"].filter(Boolean).join(" "))]);
   }
   L.push(["Anfahrt", "https://www.google.com/maps/search/?api=1&query=" + enc(q)]);
   // Direkt zur Setlist (dort auch „Ich war da“ bzw. vormerken) – sonst Suche nach Band und Datum
-  L.push(c.setlist_url ? ["Setlist (setlist.fm)", c.setlist_url] : ["Setlists suchen", "https://www.setlist.fm/search?query=" + enc(c.band + " " + c.datum.slice(0, 4))]);
+  L.push(c.setlist_url ? ["Setlist", c.setlist_url] : ["Setlists suchen", "https://www.setlist.fm/search?query=" + enc(c.band + " " + c.datum.slice(0, 4))]);
   L.push(["Reinhören (" + DIENSTE[dienst()][0].replace(" Music", "") + ")", DIENSTE[dienst()][1](c.band)]);
-  if (!past) L.push(["In Kalender", FN + "?ics=" + c.id + "&k=" + KEY]);
+  if (!past) L.push(["Kalender", FN + "?ics=" + c.id + "&k=" + KEY]);
   h += '<section class="stack" style="gap:8px"><span class="over">Links</span><div class="links">';
   L.forEach(function (l) {
     // setlist.fm im echten Safari öffnen (dort ist man angemeldet und kann „I was there“ setzen)
     var sl = /^https:\/\/www\.setlist\.fm\//.test(l[1]) ? ' data-act="safari" data-url="' + esc(l[1]) + '"' : "";
     h += '<a class="lnk" href="' + esc(l[1]) + '" target="_blank" rel="noopener noreferrer"' + sl + (l[0].indexOf("Reinhören") === 0 ? ' id="reinhoeren" data-band="' + esc(c.band) + '"' : "") + ">" + esc(l[0]) + "</a>";
   });
+  h += "</div></section>";
+  // D4: Seltenes/Zerstörendes unter „Mehr“
+  if (!past && m) h += '<details class="mehr"><summary>Mehr …</summary><button class="mini" type="button" data-act="austragen">Mich ganz austragen</button></details>';
   h += "</div>";
-  if (!past) h += '<button class="primary" type="button" data-act="teilen" data-id="' + c.id + '" style="margin-top:6px">An die Gruppe schicken</button>';
-  h += "</section></div>";
   return h;
 }
 
@@ -944,18 +955,18 @@ function viewKauf(c) {
 }
 
 function viewForm(c) {
-  var neu = !c, v = c || { band: "", datum: "", beginn: "20:00", ort: "", preis: "", ticket_link: "", vorverkauf: "", notiz: "", ausverkauft: false };
+  var neu = !c, v = c || { band: "", datum: "", beginn: "", ort: "", preis: "", ticket_link: "", vorverkauf: "", notiz: "", ausverkauft: false };
   var orte = [];
   DATA.konzerte.forEach(function (x) { if (x.ort && orte.indexOf(x.ort) < 0) orte.push(x.ort); });
   orte.sort(function (a, b) { return a.localeCompare(b, "de"); });
   var h = '<div class="nav"><button class="back" type="button" data-act="abbrechen" data-id="' + (c ? c.id : "") + '">‹ Abbrechen</button>' +
     '<span style="font-family:ArchivoXC,sans-serif;font-size:1.125rem;font-weight:600;padding-right:10px">' + (neu ? "Neues Konzert" : "Konzert bearbeiten") + '</span></div><form id="f" class="stack" style="gap:14px" onsubmit="return false">' +
-    '<div class="stack" style="gap:6px"><div class="links">' +
-    '<button type="button" class="lnk" style="min-height:44px" data-act="einfuegen">Link einfügen</button>' +
-    '<button type="button" class="lnk" style="min-height:44px" data-act="bildwahl">Foto / Screenshot</button>' +
-    '<button type="button" class="lnk" style="min-height:44px" data-act="formsuche">Im Netz suchen ↗</button></div>' +
+    '<div class="stack" style="gap:6px"><div class="formknoepfe">' +
+    '<button type="button" class="lnk" style="min-height:48px" data-act="einfuegen">Link</button>' +
+    '<button type="button" class="lnk" style="min-height:48px" data-act="bildwahl">Foto</button>' +
+    '<button type="button" class="lnk" style="min-height:48px" data-act="formsuche">Suche ↗</button></div>' +
     '<input id="bildquelle" type="file" accept="image/*" hidden>' +
-    '<span class="hint">Link einfügen (z. B. aus Rausgegangen, danach kurz auf „Einsetzen“ tippen) oder einen Screenshot bzw. ein Foto vom Plakat wählen – alles füllt sich. Bei Eventim klappt der Screenshot am besten. Oder unten selbst eintragen.</span>' +
+    '<details class="hint"><summary style="cursor:pointer;min-height:32px">Wie geht das? ›</summary>Link: in Rausgegangen o. ä. „Link kopieren“, hier tippen und kurz auf „Einsetzen“. Foto: Screenshot oder Plakat wählen – bei Eventim klappt das am besten. Alles füllt sich, sonst unten selbst eintragen.</details>' +
     '<div id="linkfeld" hidden style="display:flex;gap:8px;align-items:flex-end"><label class="fld" style="flex:1"><span class="lbl">Link hier einsetzen</span>' +
     '<input id="linkquelle" type="url" inputmode="url" autocomplete="off" placeholder="https://…"></label>' +
     '<button class="secondary" type="button" data-act="linklesen">Übernehmen</button></div><div id="linkwahl" class="stack" style="gap:6px"></div></div>' +
@@ -1244,7 +1255,7 @@ var A = {
   },
   teilen: function (d) {
     var c = konzert(d.id), f = fmt(c.datum);
-    teilen(c.band + " – " + f.wd + " " + f.day + ". " + f.mon + (c.beginn ? ", " + c.beginn + " Uhr" : "") + (c.ort ? ", " + c.ort : "") + ". Wer ist dabei?", gruppenLink());
+    teilen(c.band + " – " + f.wd + " " + f.day + ". " + f.mon + (c.beginn ? ", " + c.beginn + " Uhr" : "") + (c.ort ? ", " + c.ort : "") + ". Wer ist dabei?", gruppenLink() + "&c=" + c.id);
   },
   ich: function (d, el) {
     Array.prototype.forEach.call(document.querySelectorAll("#ich .seg"), function (b) { b.classList.toggle("on", b === el); });
@@ -1289,12 +1300,17 @@ document.addEventListener("paste", function (e) {
 
 function start() {
   KEY = leseSchluessel(); ME = load("me"); PIN = load("pin"); view.nurMeine = load("nurmeine") === "1";
+  store("besuche", String(Number(load("besuche") || 0) + 1));
   render();
   if (!KEY || FN.indexOf("PROJEKT") >= 0) return;
   api("laden").then(function () {
     if (ME && !DATA.freunde.some(function (f) { return f.kuerzel === ME; })) { ME = null; store("me", null); }
     if (ME && PIN && DATA.ich !== ME) { PIN = null; store("pin", null); }
-    render();
+    // K3: Direkt-Link aufs Konzert (…#k=…&c=<id>)
+    var cm = location.hash.match(/[&#]c=([0-9a-f-]{36})/i);
+    if (cm && ME && konzert(cm[1])) { view.listY = 0; gehe("detail", cm[1]); }
+    else render();
+    if (cm) { try { history.replaceState(history.state, "", location.pathname + "#k=" + KEY); } catch (e) {} }
     setlistAuto();
   }, function (e) {
     if (e.status === 401) { fehler(e); return; }
