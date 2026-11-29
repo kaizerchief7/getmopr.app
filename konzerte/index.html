@@ -371,7 +371,7 @@ function doppelt(k) {
 
 var WD = ["So","Mo","Di","Mi","Do","Fr","Sa"];
 var MON = ["Jan","Feb","Mär","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"];
-// 29.11.: „Geplant“ fällt weg – alte Einträge zählen als „Ja“ (ob mit Karte, zeigt die Karten-Zeile)
+// 29.11.: „Geplant“ fällt weg – kommende alte Einträge werden beim Laden umgedeutet (s. unten), vergangene zählen als „war dabei“
 var ORD = { fix: 0, geplant: 0, eventuell: 2, nein: 3 };
 var STL = { fix: "Ja", geplant: "Ja", eventuell: "Vielleicht", nein: "Nein" };
 function stc(st) { return st === "geplant" ? "fix" : st; }
@@ -431,6 +431,9 @@ function mischen(j) {
   alle.sort(function (a, b) { return (a.datum + (a.beginn || "")).localeCompare(b.datum + (b.beginn || "")); });
   var seen = {};
   alle = alle.filter(function (c) { if (seen[c.id]) return false; seen[c.id] = true; return true; });
+  // 29.11.: „Geplant“ gibt es nicht mehr. Kommende alte Einträge: mit Karten-Angabe → Ja, sonst → Vielleicht
+  var t0 = heute();
+  alle.forEach(function (c) { if (c.datum >= t0) c.leute.forEach(function (p) { if (p.status === "geplant") p.status = p.karte ? "fix" : "eventuell"; }); });
   DATA = { freunde: j.freunde || [], konzerte: alle, ich: j.ich || null, ab: ab, aeltere: j.aeltere || 0, jahre: j.jahre || (DATA && DATA.jahre) || {} };
 }
 function fehler(e) {
