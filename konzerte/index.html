@@ -51,8 +51,8 @@ h1.brand{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:2.125rem;
 .st-eventuell{border:1.5px dashed var(--muted);color:var(--muted)}
 .st-nein{border:1px solid var(--line);color:var(--muted);text-decoration:line-through}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
-.rside{flex:none;max-width:7.5rem;display:flex;flex-direction:column;align-items:flex-end;gap:6px;text-align:right}
-.rside .badge{min-height:22px;padding:2px 8px;font-size:0.8125rem;line-height:1.2;border-radius:11px}
+.rside{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:6px;text-align:right}
+.rside .badge{min-height:22px;padding:2px 8px;font-size:0.8125rem;line-height:1.2;border-radius:11px;white-space:nowrap}
 .chips.leute{display:grid;grid-template-columns:repeat(3,max-content);gap:6px;margin-top:2px}
 .badge{display:inline-flex;align-items:center;min-height:24px;padding:0 8px;border-radius:999px;font-size:0.9375rem;font-weight:700}
 .b-today{background:var(--accent);color:var(--on-accent)}
@@ -752,7 +752,7 @@ function rowHtml(c, t) {
   if (nn.neu) badges += '<span class="badge b-neu">Neu' + (c.erstellt_von ? " von " + esc(c.erstellt_von) : "") + "</span>";
   nn.ab.forEach(function (k) { badges += '<span class="badge b-neu">' + esc(k) + " sagt ab</span>"; });
   if (today && !c.termin_offen) badges += '<span class="badge b-today">Heute</span>';
-  if (!act.length && kommt(c, t)) badges += '<span class="badge b-tipp">Tipp – wer hat Lust?</span>';
+  if (!act.length && kommt(c, t)) badges += '<span class="badge b-tipp">Wer hat Lust?</span>';
   if (c.ausverkauft) badges += '<span class="badge b-sold">Ausverkauft</span>';
   if (c.besteller && c.bestell_stand === "offen" && kommt(c, t)) badges += '<span class="badge b-frei">' + esc(c.besteller) + " bestellt · " + bestellZahl(c) + "</span>";
   if ((!c.besteller || c.bestell_stand === "nicht") && kommt(c, t) && bestellListe(c).length) badges += '<span class="badge b-tipp">Wer bestellt? · ' + bestellListe(c).length + "</span>";
