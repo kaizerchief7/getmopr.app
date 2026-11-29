@@ -95,6 +95,7 @@ h1.brand{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:2.125rem;
 .rmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
 .band{font-size:1.1875rem;line-height:1.21;font-weight:700}
 .meta{font-size:0.9375rem;color:var(--muted)}
+.meta.verschoben{color:var(--error);font-weight:600}
 .bar{position:fixed;left:0;right:0;bottom:0;padding:12px 18px calc(16px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
 .bar>div{max-width:524px;margin:0 auto}
 .primary{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;border:0;border-radius:14px;background:var(--accent);color:var(--on-accent);font-family:ArchivoXC,"Arial Narrow",sans-serif;font-size:1.1875rem;font-weight:600;letter-spacing:.02em;cursor:pointer;text-decoration:none}
@@ -303,7 +304,8 @@ function sichtbar(c) { if (!view.nurMeine) return true; var m = mein(c); return 
 function listeInhalt() {
   var t = heute(), h = "";
   var up = DATA.konzerte.filter(function (c) { return kommt(c, t) && sichtbar(c); });
-  up = up.filter(function (c) { return c.termin_offen; }).concat(up.filter(function (c) { return !c.termin_offen; }));
+  // Reihenfolge (Georges 29.11.): „Heute“ zuerst, dann Verschoben, dann der Rest nach Datum
+  up = up.filter(function (c) { return !c.termin_offen && c.datum === t; }).concat(up.filter(function (c) { return c.termin_offen; }), up.filter(function (c) { return !c.termin_offen && c.datum !== t; }));
   var past = DATA.konzerte.filter(function (c) { return !kommt(c, t) && sichtbar(c); }).reverse();
   if (view.q) {
     // Suche über alles (kommend + vergangen); ältere werden dafür einmal nachgeladen
@@ -629,7 +631,8 @@ function viewPin() {
 function viewListe() {
   var t = heute();
   var up = DATA.konzerte.filter(function (c) { return kommt(c, t) && sichtbar(c); });
-  up = up.filter(function (c) { return c.termin_offen; }).concat(up.filter(function (c) { return !c.termin_offen; }));
+  // Reihenfolge (Georges 29.11.): „Heute“ zuerst, dann Verschoben, dann der Rest nach Datum
+  up = up.filter(function (c) { return !c.termin_offen && c.datum === t; }).concat(up.filter(function (c) { return c.termin_offen; }), up.filter(function (c) { return !c.termin_offen && c.datum !== t; }));
   var past = DATA.konzerte.filter(function (c) { return !kommt(c, t) && sichtbar(c); }).reverse();
   var h = '<header class="top"><div><h1 class="brand">Konzerte</h1><div class="sub brand">in der großen Stadt</div></div>' +
     '<button class="secondary" type="button" data-act="meins" aria-label="Mein Bereich: Abrechnung und Statistik (' + esc(ME) + ')">' + esc(ME) + ' ▾</button></header><div class="stack">';
@@ -728,7 +731,6 @@ function rowHtml(c, t) {
   var nn = neues(c);
   if (nn.neu) badges += '<span class="badge b-neu">Neu' + (c.erstellt_von ? " von " + esc(c.erstellt_von) : "") + "</span>";
   nn.ab.forEach(function (k) { badges += '<span class="badge b-neu">' + esc(k) + " sagt ab</span>"; });
-  if (c.termin_offen) badges += '<span class="badge b-sold">Verschoben · Termin offen</span>';
   if (today && !c.termin_offen) badges += '<span class="badge b-today">Heute</span>';
   if (!act.length && kommt(c, t)) badges += '<span class="badge b-tipp">Tipp – wer hat Lust?</span>';
   if (c.ausverkauft) badges += '<span class="badge b-sold">Ausverkauft</span>';
@@ -744,6 +746,7 @@ function rowHtml(c, t) {
       : '<span class="date" aria-hidden="true"><small>' + f.wd + "</small><b>" + f.day + "</b><small>" + f.mon + (f.year !== new Date().getFullYear() ? " " + String(f.year).slice(2) : "") + "</small></span>") +
     '<span class="rmain">' + (badges ? '<span class="chips">' + badges + "</span>" : "") +
     '<span class="band">' + esc(c.band) + '</span><span class="meta">' + esc([c.ort, c.beginn, c.preis].filter(Boolean).join(" · ")) + "</span>" +
+    (c.termin_offen ? '<span class="meta verschoben">Verschoben · Termin offen</span>' : "") +
     (c.notiz ? '<span class="meta" style="font-style:italic">' + esc(c.notiz) + "</span>" : "") +
     (chips ? '<span class="chips" style="margin-top:2px">' + chips + "</span>" : "") + "</span>" +
     "</button>";
