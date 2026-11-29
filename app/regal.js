@@ -92,7 +92,7 @@
       '<div><label>Oberfläche</label><div class="seg" id="ob">' + ["weiss", "schwarz", "nussbaum"].map(function (o) {
         return '<button data-ob="' + o + '" class="' + (R.ob === o ? "on" : "") + '">' + { weiss: "Weiß", schwarz: "Schwarz", nussbaum: "Nussbaum" }[o] + "</button>";
       }).join("") + "</div></div>" +
-      '<div><label for="bcm">Innenbreite cm</label><input id="bcm" type="number" min="20" max="600" step="1" value="' + (R.a.breite_cm || "") + '"></div>' +
+      '<div><label for="bcm">Gesamt innen cm</label><input id="bcm" type="number" min="20" max="600" step="1" value="' + (R.a.breite_cm || "") + '"></div>' +
       '<div class="werk-foto"><label>Foto</label><button class="btn" id="foto">' + (R.busy ? "Erkenne …" : "Foto hochladen") + '</button><input type="file" id="datei" accept="image/*" hidden></div>' +
       "</div>" +
       (R.fehler ? '<p class="werk-fehler">' + C.esc(R.fehler) + "</p>" : "") +
@@ -115,7 +115,9 @@
     return '<div class="werk-fach"><h3>Fach ' + reiheName(ri) + (fi + 1) + "</h3>" +
       '<div class="seg" id="art">' + Object.keys(ART).map(function (k) { return '<button data-art="' + k + '" class="' + (f.art === k ? "on" : "") + '">' + ART[k] + "</button>"; }).join("") + "</div>" +
       '<label class="werk-check"><input type="checkbox" id="lp"' + (f.lp ? " checked" : "") + "> LP passt hinein</label>" +
-      '<p class="muted">≈ ' + Math.round(fachCm(r, f)) + " cm breit" + (kap(r, f) ? " · ≈ " + kap(r, f) + " LPs" : "") + "</p>" +
+      // 29.11. (Georges): Breite direkt am Fach messen – das ganze Regal skaliert mit
+      '<div class="werk-zeile"><label for="fcm" class="werk-inline">Innen</label><input id="fcm" type="number" min="5" max="300" step="0.5" value="' + (Math.round(fachCm(r, f) * 10) / 10) + '"><span class="muted">cm</span></div>' + (kap(r, f) ? '<p class="muted" style="margin:0">≈ ' + kap(r, f) + " LPs</p>" : "") +
+      '<button class="btn" id="gleich">Alle Fächer gleich breit</button>' +
       '<div class="werk-zeile"><button class="btn" id="teilen">Teilen</button>' +
       (fi < r.faecher.length - 1 ? '<button class="btn" id="verbinden">Mit rechtem verbinden</button>' : "") + "</div>" +
       '<div class="werk-zeile"><span class="muted">Reihe ' + reiheName(ri) + ' Höhe</span><button class="btn" id="h-minus">−</button><button class="btn" id="h-plus">+</button>' +
@@ -146,6 +148,19 @@
     if ($("#verbinden")) $("#verbinden").onclick = function () { var n = r.faecher[R.sel[1] + 1]; f.breite += n.breite; r.faecher.splice(R.sel[1] + 1, 1); geaendert(); };
     $("#h-minus").onclick = function () { r.hoehe = Math.max(0.25, Math.round((r.hoehe - 0.25) * 100) / 100); geaendert(); };
     $("#h-plus").onclick = function () { r.hoehe = Math.min(4, Math.round((r.hoehe + 0.25) * 100) / 100); geaendert(); };
+    $("#fcm").onchange = function () {
+      var v = Number($("#fcm").value);
+      if (!(v >= 5 && v <= 300)) return;
+      R.a.breite_cm = Math.round(v * summe(r.faecher, "breite") / f.breite * 10) / 10;
+      geaendert();
+    };
+    $("#gleich").onclick = function () {
+      // jede Reihe: Fächer gleich breit; Maß dieses Fachs gilt dann für die Reihen mit gleicher Fachzahl
+      var cm = fachCm(r, f);
+      R.a.reihen.forEach(function (x) { x.faecher.forEach(function (y) { y.breite = 1; }); });
+      R.a.breite_cm = Math.round(cm * r.faecher.length * 10) / 10;
+      geaendert();
+    };
     $("#alle").onclick = function () { r.faecher.forEach(function (x) { x.art = f.art; x.lp = f.lp; }); geaendert(); };
   }
 
