@@ -83,6 +83,8 @@ h1.brand{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:2.125rem;
 .seg.on{background:var(--senf);border-color:var(--senf)}
 .segs{display:flex;gap:6px}
 .segs2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.kaufort{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.kaufort select{width:100%;min-height:46px;padding:0 10px;border:1px solid var(--control-line);border-radius:12px;background:var(--surface);font-size:1rem}
 .seg:disabled{opacity:.45;cursor:default}
 .row{position:relative;display:flex;gap:12px;width:100%;padding:12px 12px 12px 0;text-align:left;background:var(--surface);border:0;border-radius:12px;cursor:pointer;color:var(--ink)}
 .row::before,.row::after{content:"";position:absolute;left:calc(4.25rem - 7px);width:14px;height:14px;border-radius:50%;background:var(--bg)}
@@ -183,7 +185,7 @@ function meldePush(action, p) {
   var alt = p && p.konzert_id && DATA ? konzert(p.konzert_id) : null;
   if (alt && !kommt(alt, heute())) return;
   if (action === "konzert_speichern" && p.konzert && !p.konzert.id) typ = "neu";
-  else if (action === "teilnahme" && (p.status === "nein" || p.frei > 0)) { typ = "absage"; kid = p.konzert_id; }
+  else if (action === "teilnahme" && !("kauf_bei" in p) && (p.status === "nein" || p.frei > 0)) { typ = "absage"; kid = p.konzert_id; }
   else if (action === "notiz_neu") { typ = "notiz"; kid = p.konzert_id; }
   else if (action === "bestellen") { typ = "bestellung"; kid = p.konzert_id; }
   else if (action === "bestellt") { typ = "bestellt"; kid = p.konzert_id; }
@@ -527,6 +529,19 @@ function abrechnungDaten() {
   liste.forEach(function (x) { summeB += x.offenB; summeS += x.offenS; });
   return { liste: liste, bekomme: summeB, schulde: summeS };
 }
+// Ticket-Ort (29.11.): wo gekauft, in welcher Form – nur in der Konzertansicht
+var KAUF_BEI = [["dice", "DICE"], ["eventim", "Eventim"], ["ticketmaster", "Ticketmaster"], ["rausgegangen", "Rausgegangen"], ["ticketswap", "TicketSwap"], ["kasse", "Abendkasse/Laden"], ["sonstiges", "Sonstiges"]];
+var KAUF_FORM = [["app", "App"], ["wallet", "Wallet"], ["pdf", "PDF/Mail"], ["papier", "Papier"]];
+function kaufName(liste, v) { var x = liste.filter(function (o) { return o[0] === v; })[0]; return x ? x[1] : ""; }
+function kaufText(p) { return [kaufName(KAUF_BEI, p.kauf_bei), kaufName(KAUF_FORM, p.kauf_form)].filter(Boolean).join(" · "); }
+function kaufWahl(id, liste, leer, wert, chg) {
+  if (!chg && view.merk && view.merk[id] != null) wert = view.merk[id]; // bleibt beim Neuzeichnen (+/−, Antippen) erhalten
+  return '<select id="' + id + '" data-chg="' + (chg || "merk") + '"' + '><option value="">' + leer + "</option>" +
+    liste.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === wert ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select>";
+}
+function kaufFelder(pre, bei, form, chg) {
+  return '<div class="kaufort">' + kaufWahl(pre + "bei", KAUF_BEI, "Gekauft bei …", bei, chg) + kaufWahl(pre + "form", KAUF_FORM, "Form …", form, chg) + "</div>";
+}
 function info(p, c) {
   if (p.status === "nein") return p.frei > 0 ? "kann nicht · gibt " + plural(p.frei, "Karte", "Karten") + " ab" : "kann nicht";
   var t = { hab: "hat Karte", selbst: "kauft selbst", mit: "will mitbestellen" }[p.karte] || "Karte noch offen";
@@ -536,6 +551,7 @@ function info(p, c) {
   if (p.gekauft_von) t += " · gekauft von " + p.gekauft_von + (p.betrag != null ? " (" + eur(p.betrag) + (p.bezahlt ? ", bezahlt" : ", offen") + ")" : "");
   else if (p.von) t += " (von " + p.von + ")";
   if (p.frei > 0) t += " · " + p.frei + " frei";
+  if (p.karte === "hab" && kaufText(p)) t += " · " + kaufText(p);
   return t;
 }
 
@@ -716,6 +732,7 @@ function bestellBlock(c, m) {
   if (ichBest) {
     var ex = view.extra || 0;
     h += '<div style="display:flex;gap:10px;align-items:flex-end"><label class="fld" style="flex:1"><span class="lbl">Preis je Karte</span><input id="bestellpreis" inputmode="decimal" placeholder="z. B. 34,90" value="' + esc(preisZahl(c.preis) != null ? String(preisZahl(c.preis)).replace(".", ",") : "") + '"></label></div>' +
+      kaufFelder("bestell", "", "") +
       '<div class="steprow"><span>Karten extra (werden „frei“)</span><button class="step" type="button" data-act="bestellextra" data-v="-1" aria-label="Eine weniger">−</button><b>' + ex + '</b><button class="step" type="button" data-act="bestellextra" data-v="1" aria-label="Eine mehr">+</button></div>' +
       '<button class="primary dunkel" type="button" data-act="bestelltok">Bestellt – ' + (bestellZahl(c) + ex) + " Karten</button>" +
       '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="mini" type="button" data-act="nichtbekommen">Nicht bekommen</button><button class="mini" type="button" data-act="bestellweg">Doch nicht bestellen</button></div>';
@@ -807,6 +824,8 @@ function viewDetail(c) {
       });
       h += "</div>";
       if (m.karte === "hab") {
+        if (m.gekauft_von) h += '<span class="hint">Deine Karte liegt bei <b>' + esc(m.gekauft_von) + "</b>" + (kaufText(m) ? " · " + esc(kaufText(m)) : "") + "</span>";
+        else h += kaufFelder("mein", m.kauf_bei || "", m.kauf_form || "", "kaufort");
         h += '<div class="steprow"><span>Karten insgesamt</span><button class="step" type="button" data-act="anzahl" data-v="-1" aria-label="Eine Karte weniger">−</button><b>' + m.karten + '</b><button class="step" type="button" data-act="anzahl" data-v="1" aria-label="Eine Karte mehr">+</button></div>' +
           '<div class="steprow"><span>Davon frei für andere</span><button class="step" type="button" data-act="frei" data-v="-1" aria-label="Eine freie Karte weniger">−</button><b>' + m.frei + '</b><button class="step" type="button" data-act="frei" data-v="1" aria-label="Eine freie Karte mehr">+</button></div>';
       }
@@ -920,6 +939,13 @@ document.addEventListener("focusout", function (e) {
 document.addEventListener("keydown", function (e) {
   if (e.key === "Enter" && e.target && e.target.id === "notizneu" && !busy) { e.preventDefault(); A.notizneu(); }
 });
+document.addEventListener("change", function (e) {
+  var art = e.target && e.target.getAttribute && e.target.getAttribute("data-chg");
+  if (art === "merk") { view.merk = view.merk || {}; view.merk[e.target.id] = e.target.value; return; }
+  if (art !== "kaufort") return;
+  var c = konzert(view.id);
+  if (c) teilnahme(c, { kauf_bei: document.getElementById("meinbei").value || null, kauf_form: document.getElementById("meinform").value || null }).then(render, fehler);
+});
 document.addEventListener("input", function (e) { if (e.target && e.target.name === "band") bandVorschlaege(e.target.value); });
 
 var DIENSTE = {
@@ -1027,7 +1053,8 @@ function viewKauf(c) {
       (p && p.karten > 1 && p.status !== "nein" ? '<small style="display:block;font-size:0.75rem;font-family:Archivo,sans-serif">×' + p.karten + "</small>" : "") + "</button>";
   });
   var pz = preisZahl(c.preis);
-  h += '</div><label class="fld"><span class="lbl">Preis pro Karte in €</span><input id="kaufpreis" inputmode="decimal" placeholder="z. B. 34,50" value="' + (pz != null ? pz.toFixed(2).replace(".", ",") : "") + '"></label>' +
+  var mk = im[ME] || {};
+  h += '</div>' + kaufFelder("einzeln", mk.kauf_bei || "", mk.kauf_form || "") + '<label class="fld"><span class="lbl">Preis pro Karte in €</span><input id="kaufpreis" inputmode="decimal" placeholder="z. B. 34,50" value="' + (pz != null ? pz.toFixed(2).replace(".", ",") : "") + '"></label>' +
     (schonGekauft ? '<span class="hint"><b>Schon eingetragen.</b> Wen du abwählst, dessen Kauf wird zurückgenommen.</span>' : "") +
     '<span class="hint">Wer mehrere Karten hat (z. B. ×4), zahlt entsprechend mehr. Danach siehst du unter „Meins“, wer dir was schuldet, und hakst ab, sobald bezahlt und die Karte übergeben ist – beide Seiten haben einen Haken.</span></div>' +
     '<div class="bar"><div><button class="primary" type="button" data-act="kaufspeichern">Speichern</button></div></div>';
@@ -1087,7 +1114,7 @@ function toast(msg) {
 // Zurück zur Liste = wieder an die Stelle, an der man war (Handy; am Desktop bleibt die Liste ohnehin stehen)
 function zurListe() { window.scrollTo(0, view.listY || 0); }
 function gehe(screen, id) {
-  view.bestellForm = false; view.extra = 0;
+  view.bestellForm = false; view.extra = 0; view.merk = {};
   var vorher = view.screen;
   if (vorher === "list" && screen !== "list") view.listY = window.scrollY;
   view.screen = screen; view.id = id || null; render();
@@ -1268,14 +1295,14 @@ var A = {
     api("kauf_zurueck", { konzert_id: d.id, kuerzel: d.k, kaeufer: ME }).then(function () { render(); toast("Zurückgenommen."); }, fehler);
   },
   alle: function () { view.alle = !view.alle; render(); },
-  kauf: function () { view.kauf = null; view.screen = "kauf"; render(); window.scrollTo(0, 0); },
+  kauf: function () { view.kauf = null; view.merk = {}; view.screen = "kauf"; render(); window.scrollTo(0, 0); },
   kaufwer: function (d) { var s = view.kauf.fuer; if (s[d.k]) delete s[d.k]; else s[d.k] = true; render(); },
   kaufspeichern: function () {
     var fuer = Object.keys(view.kauf.fuer), roh = (document.getElementById("kaufpreis").value || "").trim().replace(",", ".");
     var schon = konzert(view.kauf.id).leute.some(function (p) { return p.gekauft_von === ME; });
     if (!fuer.length && !schon) { toast("Bitte antippen, für wen du gekauft hast."); return; }
     if (roh && !/^\d+(\.\d{1,2})?$/.test(roh)) { toast("Preis bitte als Zahl, z. B. 34,50."); return; }
-    api("gekauft", { konzert_id: view.kauf.id, kaeufer: ME, fuer: fuer, preis: roh || null }).then(function () {
+    api("gekauft", { konzert_id: view.kauf.id, kaeufer: ME, fuer: fuer, preis: roh || null, kauf_bei: (document.getElementById("einzelnbei") || {}).value || null, kauf_form: (document.getElementById("einzelnform") || {}).value || null }).then(function () {
       var andere = fuer.filter(function (k) { return k !== ME; });
       view.screen = "detail"; view.id = view.kauf.id; render(); window.scrollTo(0, 0);
       if (!fuer.length) { toast("Kauf zurückgenommen."); return; }
@@ -1293,7 +1320,7 @@ var A = {
   bestelltok: function () {
     var c = konzert(view.id), p = document.getElementById("bestellpreis");
     if (!confirm("Bestellt melden? Alle auf der Liste bekommen ihre Karte und den Betrag in der Abrechnung.")) return;
-    api("bestellt", { konzert_id: view.id, preis: p && p.value.trim() ? p.value.trim() : null, extra: view.extra || 0 }).then(function () { view.extra = 0; render(); toast("Eingetragen. " + (c ? c.band : "") + ": alle haben ihre Karte."); }, fehler);
+    api("bestellt", { konzert_id: view.id, preis: p && p.value.trim() ? p.value.trim() : null, extra: view.extra || 0, kauf_bei: (document.getElementById("bestellbei") || {}).value || null, kauf_form: (document.getElementById("bestellform") || {}).value || null }).then(function () { view.extra = 0; render(); toast("Eingetragen. " + (c ? c.band : "") + ": alle haben ihre Karte."); }, fehler);
   },
   nichtbekommen: function () {
     if (!confirm("Keine Karten bekommen? Alle auf der Liste bekommen Bescheid, ihre Karte steht wieder auf offen.")) return;
