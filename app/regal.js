@@ -161,7 +161,10 @@
     var ri = R.sel[0], fi = R.sel[1], r = R.a.reihen[ri], h = hoeheCm(r), k = kap(r, f);
     var n = R.a.reihen.length, anl = R.anl ? '<div class="werk-anl"><b>Aufbauanleitung · Reihe ' + reiheName(ri) + "</b> (" + (n - ri) + " von " + n + ", von unten)<br>" +
       '<span class="muted">1. Erstes Fach messen · 2. „Ganze Reihe so“ · 3. Abweichungen einzeln (Fach anklicken)</span></div>' : "";
-    return '<div class="werk-fach">' + anl + "<h3>Fach " + reiheName(ri) + (fi + 1) + "</h3>" +
+    return '<div class="werk-fach">' + anl +
+      // 29.11. (Georges, Tylko): Anzahl je Reihe eintippen – verlässlicher als jede Bilderkennung
+      '<div class="werk-zeile"><label for="anz" class="werk-inline">Fächer in Reihe ' + reiheName(ri) + '</label><input id="anz" type="number" min="1" max="30" step="1" value="' + r.faecher.length + '"></div>' +
+      "<h3>Fach " + reiheName(ri) + (fi + 1) + "</h3>" +
       '<div class="seg" id="art">' + Object.keys(ART).map(function (x) { return '<button data-art="' + x + '" class="' + (f.art === x ? "on" : "") + '">' + ART[x] + "</button>"; }).join("") + "</div>" +
       '<label for="passt">Was passt hinein</label><select id="passt">' + WAHL.map(function (x) {
         return '<option value="' + x + '"' + (f.passt === x ? " selected" : "") + ">" + PASST[x] + "</option>"; }).join("") + "</select>" +
@@ -171,7 +174,7 @@
       (k ? '<p class="muted" style="margin:0">≈ ' + k + " " + EINHEIT[f.passt] + "</p>" : "") +
       '<button class="btn" id="alle" title="Art, Format und Breite für alle Fächer der Reihe ' + reiheName(ri) + ' übernehmen">Ganze Reihe so</button>' +
       '<div class="werk-zeile"><button class="btn" id="teilen">Teilen</button>' +
-      (fi < r.faecher.length - 1 ? '<button class="btn" id="verbinden">Mit rechtem verbinden</button>' : "") +
+      (fi < r.faecher.length - 1 ? '<button class="btn" id="verbinden" title="Trennwand rechts entfernen">Mit rechtem verbinden</button>' : "") +
       (r.faecher.length > 1 ? '<button class="btn" id="weg">Fach löschen</button>' : "") + "</div>" +
       (R.anl ? '<div class="werk-zeile">' + (ri > 0 ? '<button class="btn" id="anl-weiter">Weiter: Reihe ' + reiheName(ri - 1) + " ↑</button>" : '<button class="btn" id="anl-fertig">Fertig: Maßstab übernehmen</button>') +
         '<button class="btn" id="anl-ende">Anleitung beenden</button></div>' : "") + "</div>";
@@ -198,6 +201,16 @@
     if (!R.sel) return;
     var r = R.a.reihen[R.sel[0]], f = r.faecher[R.sel[1]];
     box.querySelectorAll("#art button").forEach(function (b) { b.onclick = function () { f.art = b.dataset.art; geaendert(); }; });
+    $("#anz").onchange = function () {
+      var n = Math.round(Number($("#anz").value)); if (!(n >= 1 && n <= 30) || n === r.faecher.length) return;
+      var summeAlt = summe(r.faecher, "breite"), vorlage = r.faecher[r.faecher.length - 1];
+      while (r.faecher.length > n) r.faecher.pop();
+      while (r.faecher.length < n) r.faecher.push({ art: vorlage.art, passt: vorlage.passt, lp: vorlage.lp, breite: 1 });
+      // gleich breit aufteilen; gemessene Reihe behält ihre Gesamtbreite
+      r.faecher.forEach(function (x) { x.breite = r.gemessen ? Math.round(summeAlt / n * 10) / 10 : 1; });
+      R.sel = [R.sel[0], Math.min(R.sel[1], n - 1)];
+      geaendert();
+    };
     $("#passt").onchange = function () {
       f.passt = $("#passt").value; f.lp = f.passt === "lp";
       // 29.11. (Georges): Format wählen ändert die Höhe der Reihe, solange sie nicht gemessen ist
