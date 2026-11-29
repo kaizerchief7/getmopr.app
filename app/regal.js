@@ -66,6 +66,9 @@
     r.faecher.forEach(function (f, i) { f.breite = Math.round(cm[i] * 10) / 10; });
     r.gemessen = true;
   }
+  // Breite, auf die eine Reihe gezeichnet wird: gemessene Reihen von links im echten Maßstab (29.11. Georges:
+  // „immer von vorne rechnen“) – ist sie schmaler als das Regal, bleibt rechts Rand stehen
+  function spanne(r) { var s = summe(r.faecher, "breite"); return r.gemessen && R.a.breite_cm > s ? R.a.breite_cm : s; }
   function bestesFormat(h) { return h >= 32 ? "lp" : h >= 27 ? "10" : h >= 19 ? "7" : h >= 13 ? "cd" : h >= 11 ? "mc" : "nichts"; }
   function reiheName(i) { return String.fromCharCode(65 + i); }
 
@@ -81,7 +84,7 @@
       '<rect x="6" y="10" width="' + (W - 4) + '" height="' + H + '" rx="4" fill="' + F.schatten + '"/>' +
       '<rect x="0" y="0" width="' + W + '" height="' + H + '" rx="4" fill="' + F.holz + '" stroke="' + F.kante + '"/>';
     a.reihen.forEach(function (r, ri) {
-      var h = innenH * hv[ri] / hs, bs = summe(r.faecher, "breite"), x = RAND, innenW = W - 2 * RAND - (r.faecher.length - 1) * WAND;
+      var h = innenH * hv[ri] / hs, bs = spanne(r), x = RAND, innenW = W - 2 * RAND - (r.faecher.length - 1) * WAND;
       r.faecher.forEach(function (f, fi) {
         var w = innenW * f.breite / bs, sel = R.sel && R.sel[0] === ri && R.sel[1] === fi, k = kap(r, f);
         gesamt += k;
@@ -156,7 +159,8 @@
       (k ? '<p class="muted" style="margin:0">≈ ' + k + " " + EINHEIT[f.passt] + "</p>" : "") +
       '<button class="btn" id="alle" title="Art, Format und Breite für alle Fächer der Reihe ' + reiheName(ri) + ' übernehmen">Ganze Reihe so</button>' +
       '<div class="werk-zeile"><button class="btn" id="teilen">Teilen</button>' +
-      (fi < r.faecher.length - 1 ? '<button class="btn" id="verbinden">Mit rechtem verbinden</button>' : "") + "</div></div>";
+      (fi < r.faecher.length - 1 ? '<button class="btn" id="verbinden">Mit rechtem verbinden</button>' : "") +
+      (r.faecher.length > 1 ? '<button class="btn" id="weg">Fach löschen</button>' : "") + "</div></div>";
   }
 
   function geaendert() { R.geaendert = true; render(); }
@@ -194,6 +198,7 @@
     };
     $("#teilen").onclick = function () { if (r.faecher.length >= 30) return; f.breite /= 2; r.faecher.splice(R.sel[1] + 1, 0, { breite: f.breite, art: f.art, passt: f.passt, lp: f.lp }); geaendert(); };
     if ($("#verbinden")) $("#verbinden").onclick = function () { var n = r.faecher[R.sel[1] + 1]; f.breite += n.breite; r.faecher.splice(R.sel[1] + 1, 1); geaendert(); };
+    if ($("#weg")) $("#weg").onclick = function () { r.faecher.splice(R.sel[1], 1); R.sel = null; geaendert(); };
     $("#alle").onclick = function () {
       var cm = Math.round(fachCm(r, f) * 10) / 10;
       r.faecher.forEach(function (x) { x.art = f.art; x.passt = f.passt; x.lp = f.lp; x.breite = cm; });
@@ -205,7 +210,7 @@
   function ziehen(e, ri, fi) {
     e.preventDefault(); e.stopPropagation();
     var el = $("#regal svg"), rect = el.getBoundingClientRect(), skala = W / rect.width;
-    var r = R.a.reihen[ri], bs = summe(r.faecher, "breite"), innenW = W - 2 * RAND - (r.faecher.length - 1) * WAND;
+    var r = R.a.reihen[ri], bs = spanne(r), innenW = W - 2 * RAND - (r.faecher.length - 1) * WAND;
     var L = r.faecher[fi], Rf = r.faecher[fi + 1], start = e.clientX, l0 = L.breite, r0 = Rf.breite, min = bs * 30 / innenW;
     function mv(ev) {
       var d = (ev.clientX - start) * skala * bs / innenW;
