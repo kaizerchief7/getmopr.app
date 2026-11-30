@@ -52,12 +52,20 @@ h1.brand{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:2.125rem;
 .st-eventuell{border:1.5px dashed var(--muted);color:var(--muted)}
 .st-nein{border:1px solid var(--line);color:var(--muted);text-decoration:line-through}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
-.rside{float:right;display:flex;flex-direction:column;align-items:flex-end;gap:6px;margin:0 0 4px 10px;text-align:right}
+.rside{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;padding-top:9px;border-top:1.5px dashed var(--line)}
 .rside .badge{min-height:22px;padding:2px 8px;font-size:0.8125rem;line-height:1.2;border-radius:11px;white-space:nowrap}
-.chips.leute{display:grid;grid-template-columns:repeat(3,3.5rem);grid-auto-flow:row dense;gap:6px;margin-top:2px}
+.chips.leute{display:grid;grid-template-columns:repeat(auto-fill,3.5rem);grid-auto-flow:row dense;gap:6px;margin-top:2px}
 .chips.leute .chip{padding:0 6px}
 .chips.leute .chip.mehr{grid-column:span 2}
 .badge{display:inline-flex;align-items:center;min-height:24px;padding:0 8px;border-radius:999px;font-size:0.9375rem;font-weight:700}
+/* Sticker-Schema (Georges 30.11.): alles wie nachträglich aufs Plakat geklebt – gleiche Form, Farbe = Bedeutung.
+   Schwarz = du kannst/sollst handeln (Karten frei, Wer bestellt?, bestellt, Wer hat Lust?) · Petrol = neu/geändert · Orange = Heute · Rot = Ausverkauft · Kraftkarton = Info (Festival, Notiz) */
+.rside .badge,.chips .badge.st{border:0;border-radius:3px;font-family:ArchivoXC,"Arial Narrow",sans-serif;letter-spacing:.04em;text-transform:uppercase;box-shadow:0 1px 2px rgba(43,26,18,.25);transform:rotate(-2deg)}
+.rside .badge:nth-child(even){transform:rotate(1.5deg)}
+.rside .b-tipp{background:#C8B9A3;color:var(--ink)}
+.rside .b-sold,.chips .b-sold{background:var(--surface);color:var(--error);border:1.5px solid var(--error)}
+.rside .b-today{background:var(--accent);color:var(--on-accent)}
+.rside .b-tat{background:var(--ink);color:var(--bg)}
 .b-today{background:var(--accent);color:var(--on-accent)}
 .b-frei{background:var(--ink);color:var(--bg);border-radius:4px;font-family:ArchivoXC,"Arial Narrow",sans-serif;letter-spacing:.04em;text-transform:uppercase;transform:rotate(-2deg)}
 .b-tipp{border:1px solid var(--muted);color:var(--muted)}
@@ -822,10 +830,10 @@ function rowHtml(c, t) {
   nn.ab.forEach(function (k) { badges += '<span class="badge b-neu">' + esc(k) + " sagt ab</span>"; });
   if (c.festival) badges += '<span class="badge b-tipp">Festival</span>';
   if (today && !c.termin_offen) badges += '<span class="badge b-today">Heute</span>';
-  if (!act.length && kommt(c, t)) badges += '<span class="badge b-tipp">Wer hat Lust?</span>';
+  if (!act.length && kommt(c, t)) badges += '<span class="badge b-tat">Wer hat Lust?</span>';
   if (c.ausverkauft) badges += '<span class="badge b-sold">Ausverkauft</span>';
   if (c.besteller && c.bestell_stand === "offen" && kommt(c, t)) badges += '<span class="badge b-frei">' + esc(c.besteller) + " bestellt · " + bestellZahl(c) + "</span>";
-  if ((!c.besteller || c.bestell_stand === "nicht") && kommt(c, t) && bestellListe(c).length) badges += '<span class="badge b-tipp">Wer bestellt? · ' + bestellListe(c).length + "</span>";
+  if ((!c.besteller || c.bestell_stand === "nicht") && kommt(c, t) && bestellListe(c).length) badges += '<span class="badge b-tat">Wer bestellt?</span>';
   if (fr > 0 && kommt(c, t)) badges += '<span class="badge b-frei">' + plural(fr, "Karte", "Karten") + ' frei</span>';
   if (c.notizen && c.notizen.length) badges += '<span class="badge b-tipp">' + plural(c.notizen.length, "Notiz", "Notizen") + "</span>";
   var ich = mein(c), warDabei = !kommt(c, t) && ich && (ich.status === "fix" || ich.status === "geplant");
@@ -838,11 +846,13 @@ function rowHtml(c, t) {
       : '<span class="date" aria-hidden="true"><small>' + f.wd + "</small>" + (c.festival && c.bis && c.bis !== c.datum ? '<b class="rng">' + f.day + "–" + fmt(c.bis).day + "</b>" : "<b>" + f.day + "</b>") + "<small>" + f.mon + (f.year !== new Date().getFullYear() ? " " + String(f.year).slice(2) : "") + "</small></span>") +
     // Liste (Georges 29.11.): Sticker rechts untereinander, Preis nur noch im Konzert, Mitgeher: 3 gleich breite Plätze je Zeile, Mehrfach-Kürzel = 2 Plätze
     // Sticker fließen rechts oben, Text läuft darunter wieder über die volle Breite (Georges 30.11.: PiL-Zeile „unförmig“); Notiz in der Liste einzeilig
-    '<span class="rmain">' + (badges ? '<span class="rside">' + badges + "</span>" : "") +
+    // Georges 30.11. abends: Band · Ort/Uhrzeit · (Notiz) · Kürzel – Sticker ganz unten hinter einer Perforation; Änderungen wachsen nach unten
+    '<span class="rmain">' +
     '<span class="band">' + esc(c.band) + '</span><span class="meta">' + esc(c.ort || "") + (c.beginn ? (c.ort ? " " : "") + '<span class="nw">' + (c.ort ? "· " : "") + esc(c.beginn) + "</span>" : "") + "</span>" +
     (c.termin_offen ? '<span class="meta verschoben">Verschoben · Termin offen</span>' : "") +
     (c.notiz ? '<span class="meta lnotiz" style="font-style:italic">' + esc(c.notiz) + "</span>" : "") +
-    (chips ? '<span class="chips leute">' + chips + "</span>" : "") + "</span>" +
+    (chips ? '<span class="chips leute">' + chips + "</span>" : "") +
+    (badges ? '<span class="rside">' + badges + "</span>" : "") + "</span>" +
     "</button>";
 }
 
