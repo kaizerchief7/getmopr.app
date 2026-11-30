@@ -137,11 +137,12 @@ h1.brand{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:2.125rem;
 .whogrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .whogrid button{min-height:64px;border:1px solid var(--line);border-radius:14px;background:var(--surface);font-family:ArchivoXC,"Arial Narrow",sans-serif;font-size:1.5rem;font-weight:600;cursor:pointer}
 .whogrid button.on{background:var(--senf);border-color:var(--senf)}
-.toast{position:fixed;left:12px;right:12px;bottom:calc(92px + env(safe-area-inset-bottom));max-width:536px;margin:0 auto;display:flex;gap:10px;align-items:flex-start;padding:14px;background:var(--petrol);color:#F4EBD6;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.25);z-index:5}
+.toast{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));max-width:536px;margin:0 auto;display:flex;gap:10px;align-items:center;padding:10px 14px;background:var(--petrol);color:#F4EBD6;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.25);z-index:5}
 .toast[hidden]{display:none}
 #linkfeld[hidden]{display:none!important}
 .toast span{flex:1;font-size:0.9375rem;line-height:1.4;white-space:pre-line}
-.toast button{flex:none;min-width:44px;min-height:44px;border:0;border-radius:10px;background:var(--senf);font-weight:700;cursor:pointer}
+.toast button{display:none;flex:none;min-width:36px;min-height:36px;border:0;border-radius:18px;background:transparent;color:inherit;font-size:1rem;cursor:pointer}
+.toast.fehler button{display:block}
 .foot{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:28px;font-size:0.9375rem}
 .foot button{border:0;background:none;padding:10px 0;color:var(--accent-text);font-size:0.9375rem;font-weight:600;text-decoration:underline;cursor:pointer}
 .hint{font-size:0.875rem;color:var(--muted)}
@@ -162,6 +163,8 @@ body.busy #app{opacity:.6;pointer-events:none}
 .punkte summary::-webkit-details-marker{display:none}
 .punkte .mini{position:absolute;right:0;top:100%;white-space:nowrap;z-index:5;font-family:Archivo,sans-serif}
 .luz .fld{min-width:0}
+.luzr{display:flex;gap:8px;align-items:flex-end;min-width:0}
+.luweg{flex:none;width:48px;min-height:48px;border:1px solid var(--accent);border-radius:12px;background:var(--surface);color:var(--accent-text);font-size:1.125rem;font-weight:700;cursor:pointer}
 .luz input{min-width:0;width:100%}
 .luz{display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid var(--line)}
 .luzeile{display:flex;align-items:center;gap:10px;min-height:44px;font-size:0.9375rem}
@@ -190,7 +193,7 @@ details.mehr{border-top:1px solid var(--line);padding-top:8px}details.mehr summa
 </head>
 <body>
 <div id="app"><div class="msg">Lade …</div></div>
-<div id="toast" class="toast" role="status" hidden><span></span><button type="button" data-act="toastweg">OK</button></div>
+<div id="toast" class="toast" role="status" hidden data-act="toastweg"><span></span><button type="button" aria-label="Schließen">✕</button></div>
 <script>
 "use strict";
 // Supabase-Projekt „recordstore“ – Adresse der Serverfunktion (öffentlich, kein Geheimnis)
@@ -473,8 +476,8 @@ function mischen(j) {
 function fehler(e) {
   if (e && e.status === 401) { store("k", null); KEY = null; render(); return; }
   if (e && e.code === "pin") { PIN = null; store("pin", null); view.screen = "wer"; render(); window.scrollTo(0, 0); toast(e.message + "."); return; }
-  if (e && e.code === "belegt") { toast(e.message + ".\nBitte nur für die anderen speichern."); return; }
-  toast((e && e.message ? e.message : "Hat nicht geklappt") + ".\nBitte nochmal versuchen.");
+  if (e && e.code === "belegt") { toast(e.message + ". Bitte nur für die anderen speichern.", true); return; }
+  toast((e && e.message ? e.message : "Hat nicht geklappt") + ". Bitte nochmal versuchen.", true);
 }
 
 // ---------------------------------------------------------------- Statistik (rechnet der Server – auch über ältere Konzerte, ohne alles zu laden)
@@ -538,11 +541,12 @@ function sortLeute(arr) { return arr.slice().sort(function (a, b) { return ORD[a
 function ortSuche(c) { return c.ort ? (/unterhaching|garching|freising|dachau|erding/i.test(c.ort) ? c.ort : c.ort + " München") : "München"; }
 // Line-up (Georges 30.11.): Festival = Klammer mit Bands je Tag; Konzert = Hauptband + optionale Vorbands
 function bandZeile(b, fest) {
-  return '<div class="luz"><label class="fld"><span class="lbl">' + (fest ? "Band" : "Vorband") + '</span><input data-lu="band" maxlength="120" autocomplete="off" value="' + esc(b.band || "") + '"></label>' +
-    '<div style="display:flex;gap:8px;align-items:flex-end">' +
-    (fest ? '<label class="fld" style="flex:3 1 0"><span class="lbl">Tag</span><input data-lu="tag" type="date" value="' + esc(b.tag || "") + '"></label>' : "") +
-    '<label class="fld" style="flex:2 1 0"><span class="lbl">Beginn</span><input data-lu="beginn" type="time" value="' + esc(b.beginn || "") + '"></label>' +
-    '<button class="mini" type="button" data-act="luweg" aria-label="Band entfernen" style="min-height:48px;min-width:48px">✕</button></div></div>';
+  // Zeile 1: Band (+ Stage beim Festival) + Entfernen; Zeile 2: Tag (Festival) + Beginn – nichts läuft seitlich raus (Georges 30.11.)
+  return '<div class="luz"><div class="luzr"><label class="fld" style="flex:3 1 0"><span class="lbl">' + (fest ? "Band" : "Vorband") + '</span><input data-lu="band" maxlength="120" autocomplete="off" value="' + esc(b.band || "") + '"></label>' +
+    (fest ? '<label class="fld" style="flex:2 1 0"><span class="lbl">Stage</span><input data-lu="buehne" maxlength="40" autocomplete="off" value="' + esc(b.buehne || "") + '"></label>' : "") +
+    '<button class="luweg" type="button" data-act="luweg" aria-label="Band entfernen">✕</button></div>' +
+    '<div class="luzr">' + (fest ? '<label class="fld" style="flex:1 1 0"><span class="lbl">Tag</span><input data-lu="tag" type="date" value="' + esc(b.tag || "") + '"></label>' : "") +
+    '<label class="fld" style="flex:1 1 0"><span class="lbl">Beginn</span><input data-lu="beginn" type="time" value="' + esc(b.beginn || "") + '"></label>' + (fest ? "" : '<span style="flex:1 1 0"></span>') + "</div></div>";
 }
 function lineupHtml(c, past) {
   var bands = c.bands || [];
@@ -553,7 +557,7 @@ function lineupHtml(c, past) {
   zeilen.forEach(function (b) {
     if (c.festival && b.tag !== tag) { tag = b.tag; var f = fmt(tag); h += '<span class="lbl" style="margin-top:6px">' + f.wd + " " + f.day + ". " + f.mon + "</span>"; }
     var vorbei = b.tag < t, url = b.setlist_url || (vorbei ? "https://www.setlist.fm/search?query=" + enc(b.band + " " + b.tag.slice(0, 4)) : "");
-    h += '<div class="luzeile"><span class="meta zeit">' + esc(b.beginn || "") + '</span><span class="luband' + (b.haupt ? " haupt" : "") + '">' + esc(b.band) + "</span>" +
+    h += '<div class="luzeile"><span class="meta zeit">' + esc(b.beginn || "") + '</span><span class="luband' + (b.haupt ? " haupt" : "") + '">' + esc(b.band) + (b.buehne ? ' <span class="meta">· ' + esc(b.buehne) + "</span>" : "") + "</span>" +
       (url && !b.haupt ? '<a class="mini" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" data-act="safari" data-url="' + esc(url) + '">' + (b.setlist_url ? "Setlist" : "Suchen") + "</a>" : "") + "</div>";
   });
   return h + "</section>";
@@ -1099,28 +1103,57 @@ function viewSetlist() {
 }
 
 function viewKauf(c) {
-  var vor = {}; vor[ME] = true;
-  var schonGekauft = c.leute.some(function (p) { return p.gekauft_von === ME; });
-  c.leute.forEach(function (p) { if (p.gekauft_von === ME || (!schonGekauft && p.karte === "mit")) vor[p.kuerzel] = true; });
-  if (!view.kauf || view.kauf.id !== c.id) view.kauf = { id: c.id, fuer: vor };
-  var sel = view.kauf.fuer, im = {};
+  // Kauf-Fenster (Georges 30.11.): Leute antippen, je Person ×n (Person + Begleitung ohne App), übrige Karten (frei) bleiben beim Käufer
+  var im = {};
   c.leute.forEach(function (p) { im[p.kuerzel] = p; });
+  var mk = im[ME] || {};
+  if (!view.kauf || view.kauf.id !== c.id) {
+    var vor = {}, schonG = c.leute.some(function (p) { return p.gekauft_von === ME; });
+    vor[ME] = mk.status && mk.status !== "nein" ? Math.max(1, (mk.karten || 1) - (mk.karte === "hab" ? mk.frei || 0 : 0)) : 1;
+    c.leute.forEach(function (p) { if (p.status !== "nein" && (p.gekauft_von === ME || (!schonG && p.karte === "mit"))) vor[p.kuerzel] = Math.max(1, p.karten || 1); });
+    var pz0 = preisZahl(c.preis);
+    view.kauf = { id: c.id, fuer: vor, frei: mk.karte === "hab" ? mk.frei || 0 : 0, preis: pz0 != null ? pz0.toFixed(2).replace(".", ",") : "", bei: mk.kauf_bei || "", form: mk.kauf_form || "" };
+  }
+  var K = view.kauf, sel = K.fuer;
+  var schonGekauft = c.leute.some(function (p) { return p.gekauft_von === ME; });
   var h = '<div class="nav"><button class="back" type="button" data-act="open" data-id="' + c.id + '">‹ Abbrechen</button>' +
     '<span style="font-family:ArchivoXC,sans-serif;font-size:1.125rem;font-weight:600;padding-right:10px">Karten gekauft</span></div>' +
     '<div class="stack" style="gap:16px"><div><span class="over">' + esc(datumZeile(c, false)) + "</span><h2>" + esc(c.band) + "</h2></div>" +
-    '<span class="lbl">Für wen hast du Karten gekauft? (dich selbst mit antippen)</span><div class="pick">';
+    '<span class="lbl">Für wen? (dich selbst mit antippen)</span><div class="pick">';
   DATA.freunde.forEach(function (f) {
-    var p = im[f.kuerzel];
-    h += '<button type="button" class="' + (sel[f.kuerzel] ? "on" : "") + '" data-act="kaufwer" data-k="' + esc(f.kuerzel) + '" aria-pressed="' + !!sel[f.kuerzel] + '">' + esc(f.kuerzel) +
-      (p && p.karten > 1 && p.status !== "nein" ? '<small style="display:block;font-size:0.75rem;font-family:Archivo,sans-serif">×' + p.karten + "</small>" : "") + "</button>";
+    var n = sel[f.kuerzel];
+    h += '<button type="button" class="' + (n ? "on" : "") + '" data-act="kaufwer" data-k="' + esc(f.kuerzel) + '" aria-pressed="' + !!n + '">' + esc(f.kuerzel) +
+      (n > 1 ? '<small style="display:block;font-size:0.75rem;font-family:Archivo,sans-serif">×' + n + "</small>" : "") + "</button>";
   });
-  var pz = preisZahl(c.preis);
-  var mk = im[ME] || {};
-  h += '</div>' + kaufFelder("einzeln", mk.kauf_bei || "", mk.kauf_form || "") + '<label class="fld"><span class="lbl">Preis pro Karte in €</span><input id="kaufpreis" inputmode="decimal" placeholder="z. B. 34,50" value="' + (pz != null ? pz.toFixed(2).replace(".", ",") : "") + '"></label>' +
-    (schonGekauft ? '<span class="hint"><b>Schon eingetragen.</b> Wen du abwählst, dessen Kauf wird zurückgenommen.</span>' : "") +
-    '<span class="hint">Wer mehrere Karten hat (z. B. ×4), zahlt entsprechend mehr. Danach siehst du unter „Meins“, wer dir was schuldet, und hakst ab, sobald bezahlt und die Karte übergeben ist – beide Seiten haben einen Haken.</span></div>' +
+  h += "</div>";
+  var gewaehlt = DATA.freunde.filter(function (f) { return sel[f.kuerzel]; });
+  if (gewaehlt.length) {
+    h += '<div class="stack" style="gap:4px">';
+    gewaehlt.forEach(function (f) {
+      var n = sel[f.kuerzel];
+      h += '<div class="steprow"><span><b>' + esc(f.kuerzel) + "</b>" + (n > 1 ? ' <span class="meta">+' + (n - 1) + " Begleitung</span>" : "") + '</span><button class="step" type="button" data-act="kaufn" data-k="' + esc(f.kuerzel) + '" data-v="-1" aria-label="Eine Karte weniger für ' + esc(f.kuerzel) + '">−</button><b>' + n + '</b><button class="step" type="button" data-act="kaufn" data-k="' + esc(f.kuerzel) + '" data-v="1" aria-label="Eine Karte mehr für ' + esc(f.kuerzel) + '">+</button></div>';
+    });
+    h += '<div class="steprow"><span>Übrige Karten (frei)</span><button class="step" type="button" data-act="kauffrei" data-v="-1" aria-label="Eine freie Karte weniger">−</button><b>' + K.frei + '</b><button class="step" type="button" data-act="kauffrei" data-v="1" aria-label="Eine freie Karte mehr">+</button></div></div>';
+  }
+  h += kaufFelder("einzeln", K.bei, K.form) + '<label class="fld"><span class="lbl">Preis pro Karte in €</span><input id="kaufpreis" inputmode="decimal" placeholder="z. B. 34,50" value="' + esc(K.preis) + '" oninput="kaufSumme()"></label>' +
+    '<span id="kaufsumme" style="font-weight:700">' + kaufSummeText() + "</span>" +
+    (schonGekauft ? '<span class="hint">Schon eingetragen. Wen du abwählst, dessen Kauf wird zurückgenommen.</span>' : "") + "</div>" +
     '<div class="bar"><div><button class="primary" type="button" data-act="kaufspeichern">Speichern</button></div></div>';
   return h;
+}
+function kaufSummeText() {
+  var K = view.kauf; if (!K) return "";
+  var n = K.frei; Object.keys(K.fuer).forEach(function (k) { n += K.fuer[k]; });
+  var el = document.getElementById("kaufpreis"), roh = (el ? el.value : K.preis || "").trim().replace(",", "."), p = /^\d+(\.\d{1,2})?$/.test(roh) ? Number(roh) : null;
+  return n ? plural(n, "Karte", "Karten") + (p != null ? " · " + eur(p * n) : "") : "";
+}
+function kaufSumme() { var s = document.getElementById("kaufsumme"); if (s) s.textContent = kaufSummeText(); }
+function kaufMerken() {
+  var K = view.kauf, g = function (id) { var e = document.getElementById(id); return e ? e.value : null; };
+  if (!K) return;
+  if (g("kaufpreis") != null) K.preis = g("kaufpreis");
+  if (g("einzelnbei") != null) K.bei = g("einzelnbei");
+  if (g("einzelnform") != null) K.form = g("einzelnform");
 }
 
 function viewForm(c) {
@@ -1174,10 +1207,12 @@ function viewForm(c) {
 
 // ---------------------------------------------------------------- Aktionen
 var toastTimer = null;
-function toast(msg) {
+// Meldung (Georges 30.11.): kurz, schmal unten, verschwindet nach 4 s; Fehler bleiben stehen (✕)
+function toast(msg, bleibt) {
   var el = document.getElementById("toast");
   el.querySelector("span").textContent = msg; el.hidden = false;
-  clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.hidden = true; }, 9000);
+  el.classList.toggle("fehler", !!bleibt);
+  clearTimeout(toastTimer); if (!bleibt) toastTimer = setTimeout(function () { el.hidden = true; }, 4000);
 }
 // Zurück zur Liste = wieder an die Stelle, an der man war (Handy; am Desktop bleibt die Liste ohnehin stehen)
 function zurListe() { window.scrollTo(0, view.listY || 0); }
@@ -1365,17 +1400,25 @@ var A = {
   alle: function () { view.alle = !view.alle; render(); },
   begl: function () { view.begl = true; render(); },
   kauf: function () { view.kauf = null; view.merk = {}; view.screen = "kauf"; render(); window.scrollTo(0, 0); },
-  kaufwer: function (d) { var s = view.kauf.fuer; if (s[d.k]) delete s[d.k]; else s[d.k] = true; render(); },
+  kaufwer: function (d) {
+    kaufMerken();
+    var s = view.kauf.fuer, p = (konzert(view.kauf.id).leute.filter(function (x) { return x.kuerzel === d.k; })[0]) || {};
+    if (s[d.k]) delete s[d.k]; else s[d.k] = p.status && p.status !== "nein" && d.k !== ME ? Math.max(1, p.karten || 1) : 1;
+    render();
+  },
+  kaufn: function (d) { kaufMerken(); var s = view.kauf.fuer; s[d.k] = Math.max(1, Math.min(20, (s[d.k] || 1) + Number(d.v))); render(); },
+  kauffrei: function (d) { kaufMerken(); view.kauf.frei = Math.max(0, Math.min(20, view.kauf.frei + Number(d.v))); render(); },
   kaufspeichern: function () {
     var fuer = Object.keys(view.kauf.fuer), roh = (document.getElementById("kaufpreis").value || "").trim().replace(",", ".");
+    if (view.kauf.frei > 0 && !view.kauf.fuer[ME]) { toast("Freie Karten liegen bei dir – bitte dich mit antippen.", true); return; }
     var schon = konzert(view.kauf.id).leute.some(function (p) { return p.gekauft_von === ME; });
     if (!fuer.length && !schon) { toast("Bitte antippen, für wen du gekauft hast."); return; }
     if (roh && !/^\d+(\.\d{1,2})?$/.test(roh)) { toast("Preis bitte als Zahl, z. B. 34,50."); return; }
-    api("gekauft", { konzert_id: view.kauf.id, kaeufer: ME, fuer: fuer, preis: roh || null, kauf_bei: (document.getElementById("einzelnbei") || {}).value || null, kauf_form: (document.getElementById("einzelnform") || {}).value || null }).then(function () {
+    api("gekauft", { konzert_id: view.kauf.id, kaeufer: ME, fuer: fuer, karten: view.kauf.fuer, frei: view.kauf.fuer[ME] ? view.kauf.frei : null, preis: roh || null, kauf_bei: (document.getElementById("einzelnbei") || {}).value || null, kauf_form: (document.getElementById("einzelnform") || {}).value || null }).then(function () {
       var andere = fuer.filter(function (k) { return k !== ME; });
       view.screen = "detail"; view.id = view.kauf.id; render(); window.scrollTo(0, 0);
       if (!fuer.length) { toast("Kauf zurückgenommen."); return; }
-      toast(andere.length ? "Eingetragen. " + andere.join(", ") + (andere.length > 1 ? " sehen" : " sieht") + " jetzt, was zu zahlen ist.\nAbhaken unter „Meins“." : "Eingetragen.");
+      toast(andere.length ? "Eingetragen · Abrechnung unter „Meins“" : "Eingetragen");
     }, fehler);
   },
   bestellstart: function () { view.bestellForm = true; render(); },
@@ -1492,7 +1535,7 @@ var A = {
     if (k.festival) { k.bis = g("bis") || null; k.beginn = ""; if (k.bis && k.bis < k.datum) { toast("„Bis“ liegt vor dem ersten Tag."); return; } }
     k.bands = [].map.call(document.querySelectorAll("#lineup .luz"), function (z) {
       var w = function (n) { var i = z.querySelector("[data-lu=" + n + "]"); return i ? i.value.trim() : ""; };
-      return { band: w("band"), tag: w("tag") || null, beginn: w("beginn") || null };
+      return { band: w("band"), tag: w("tag") || null, beginn: w("beginn") || null, buehne: w("buehne") || null };
     }).filter(function (b) { return b.band; });
     var vorher = view.id ? konzert(view.id) : null, warOffen = !!(vorher && vorher.termin_offen);
     var dop = neu ? doppelt(k) : null;
