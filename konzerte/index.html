@@ -147,9 +147,13 @@ h1.brand{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:2.125rem;
 .hint{font-size:0.875rem;color:var(--muted)}
 .danger{border:0;background:none;color:var(--error);font-size:0.9375rem;font-weight:600;padding:12px 0;text-decoration:underline;cursor:pointer;align-self:flex-start}
 body.busy #app{opacity:.6;pointer-events:none}
-.money{display:flex;align-items:center;gap:10px;min-height:44px;font-size:0.9375rem}
+.money{display:flex;align-items:center;gap:10px;min-height:44px;font-size:0.9375rem;padding-top:8px;border-top:1px solid var(--line)}
+.money .betrag{display:block;font-weight:700;margin-top:2px}
+.money .klein{display:block;margin-top:4px;font-size:0.875rem}
+.money .klein button{padding:0;border:0;background:none;font:inherit;color:var(--muted);text-decoration:underline;cursor:pointer}
+.abkopf{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .money .what{flex:1;min-width:0}
-.tick{flex:none;min-width:112px;max-width:140px;min-height:44px;padding:4px 10px;border:1px solid var(--control-line);border-radius:10px;background:var(--surface);font-size:0.9375rem;line-height:1.2;font-weight:700;text-align:center;cursor:pointer}
+.tick{flex:none;width:132px;min-height:44px;padding:4px 10px;border:1px solid var(--control-line);border-radius:10px;background:var(--surface);font-size:0.9375rem;line-height:1.2;font-weight:700;text-align:center;cursor:pointer}
 .tick.fertig{border-color:transparent;background:transparent;color:var(--muted);cursor:default}
 .tick.on{background:var(--petrol);border-color:var(--petrol);color:#F4EBD6}
 .amt{min-height:36px;padding:0 10px;border:1px solid var(--control-line);border-radius:10px;background:var(--surface);font:inherit;font-weight:700;color:var(--ink);cursor:pointer}
@@ -556,8 +560,7 @@ function info(p, c) {
   if (p.status === "nein") return p.frei > 0 ? "kann nicht · gibt " + plural(p.frei, "Karte", "Karten") + " ab" : "kann nicht";
   var t = { hab: "hat Karte", selbst: "kauft selbst", mit: "will mitbestellen" }[p.karte] || "Karte noch offen";
   if (c && c.besteller === p.kuerzel && c.bestell_stand === "offen") t = "bestellt für alle";
-  if (p.karte === "hab" && p.karten > 1) t = "hat " + p.karten + " Karten";
-  else if (p.karten > 1) t += " · " + p.karten + " Personen";
+  if (p.karten > 1) t += " · +" + (p.karten - 1) + " Begleitung";
   if (p.gekauft_von) t += " · gekauft von " + p.gekauft_von + (p.betrag != null ? " (" + eur(p.betrag) + (p.bezahlt ? ", bezahlt" : ", offen") + ")" : "");
   else if (p.von) t += " (von " + p.von + ")";
   if (p.frei > 0) t += " · " + p.frei + " frei";
@@ -767,9 +770,9 @@ function rowHtml(c, t) {
   if (c.notizen && c.notizen.length) badges += '<span class="badge b-tipp">' + plural(c.notizen.length, "Notiz", "Notizen") + "</span>";
   var ich = mein(c), warDabei = !kommt(c, t) && ich && (ich.status === "fix" || ich.status === "geplant");
   if (warDabei) badges = '<span class="stamp">WAR DABEI</span>' + badges;
-  // Kürzel-Raster (Georges 30.11.): 3 gleich breite Plätze je Zeile, „GW ×4“ belegt genau 2 – Mehrfach zuerst, Lücken füllt das Raster
+  // Kürzel-Raster (Georges 30.11.): 3 gleich breite Plätze je Zeile, „AH ×3“ belegt genau 2. ×n = Person + Begleitung ohne eigenen Eintrag; Freunde laufen über „gekauft von“ (Georges 30.11.) – Mehrfach zuerst, Lücken füllt das Raster
   var chips = act.filter(function (p) { return p.karten > 1; }).concat(act.filter(function (p) { return !(p.karten > 1); }))
-    .map(function (p) { return '<span class="chip st-' + stc(p.status) + (p.karten > 1 ? " mehr" : "") + '">' + esc(p.kuerzel) + (p.karten > 1 ? " ×" + p.karten : "") + "</span>"; }).join("");
+    .map(function (p) { var n = p.karten; return '<span class="chip st-' + stc(p.status) + (n > 1 ? " mehr" : "") + '">' + esc(p.kuerzel) + (n > 1 ? " ×" + n : "") + "</span>"; }).join("");
   return '<button type="button" class="row' + (today ? " today" : "") + (nn.neu || nn.ab.length ? " neu" : "") + (BREIT.matches && view.id === c.id && view.screen !== "list" ? " sel" : "") + '" data-act="open" data-id="' + c.id + '">' +
     (c.termin_offen ? '<span class="date" aria-hidden="true"><small>neu</small><b>?</b><small>Termin</small></span>'
       : '<span class="date" aria-hidden="true"><small>' + f.wd + "</small><b>" + f.day + "</b><small>" + f.mon + (f.year !== new Date().getFullYear() ? " " + String(f.year).slice(2) : "") + "</small></span>") +
@@ -840,9 +843,12 @@ function viewDetail(c) {
       if (m.karte === "hab") {
         if (m.gekauft_von) h += '<span class="hint">Deine Karte liegt bei <b>' + esc(m.gekauft_von) + "</b>" + (kaufText(m) ? " · " + esc(kaufText(m)) : "") + "</span>";
         else h += kaufFelder("mein", m.kauf_bei || "", m.kauf_form || "", "kaufort");
-        h += '<div class="steprow"><span>Karten insgesamt</span><button class="step" type="button" data-act="anzahl" data-v="-1" aria-label="Eine Karte weniger">−</button><b>' + m.karten + '</b><button class="step" type="button" data-act="anzahl" data-v="1" aria-label="Eine Karte mehr">+</button></div>' +
-          '<div class="steprow"><span>Davon frei für andere</span><button class="step" type="button" data-act="frei" data-v="-1" aria-label="Eine freie Karte weniger">−</button><b>' + m.frei + '</b><button class="step" type="button" data-act="frei" data-v="1" aria-label="Eine freie Karte mehr">+</button></div>';
       }
+      // Karten (Georges 30.11.): Zahl = ich + Leute ohne App; Freunde laufen über „gekauft von“. Standardmäßig eingeklappt.
+      if (m.karten > 1 || m.frei > 0 || view.begl) {
+        h += '<div class="steprow"><span>Begleitung</span><button class="step" type="button" data-act="anzahl" data-v="-1" aria-label="Eine Begleitung weniger">−</button><b>+' + (m.karten - 1) + '</b><button class="step" type="button" data-act="anzahl" data-v="1" aria-label="Eine Begleitung mehr">+</button></div>';
+        if (m.karte === "hab") h += '<div class="steprow"><span>Davon frei für andere</span><button class="step" type="button" data-act="frei" data-v="-1" aria-label="Eine freie Karte weniger">−</button><b>' + m.frei + '</b><button class="step" type="button" data-act="frei" data-v="1" aria-label="Eine freie Karte mehr">+</button></div>';
+      } else h += '<button class="back" type="button" data-act="begl" style="align-self:flex-start;padding:0">+ Begleitung</button>';
     }
     if (m && m.status === "nein") {
       h += '<span style="font-size:0.9375rem;font-weight:600;color:var(--accent-text)">' + (m.frei > 0 ? (m.frei === 1 ? "Deine Karte steht" : "Deine " + m.frei + " Karten stehen") + " oben in der Liste als frei." : "Abgesagt.") + "</span>";
@@ -995,32 +1001,30 @@ function viewMeins() {
 
   h += '<section class="stack" style="gap:10px"><span class="over">Abrechnung</span>';
   if (!ab.liste.length) h += '<span class="hint">Noch nichts abzurechnen. Wer Karten für andere kauft, tippt im Konzert auf „Ich habe Karten gekauft …“.</span>';
-  ab.liste.forEach(function (x) {
+  // Abrechnung (Georges 30.11.): nur Personen mit Offenem; Erledigtes ins Archiv; eine Zeilenform für „bekommst“ und „schuldest“
+  var offenL = ab.liste.filter(function (x) { return x.bekomme.concat(x.schulde).some(function (l) { return !l.p.bezahlt; }); });
+  var erledigtN = ab.liste.reduce(function (a, x) { return a + x.erledigt; }, 0);
+  if (ab.liste.length && !offenL.length && !view.alle) h += '<span class="hint">Alles abgerechnet ✓</span>';
+  (view.alle ? ab.liste : offenL).forEach(function (x) {
     var netto = Math.round((x.offenB - x.offenS) * 100) / 100;
     var vorschlag = netto > 0 ? x.wer + " überweist dir " + eur(netto) : netto < 0 ? "Du überweist " + x.wer + " " + eur(-netto) : (x.offenB || x.offenS ? "Geht genau auf – gegenseitig abhaken" : "Alles erledigt");
-    h += '<div class="card" style="gap:6px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="chip st-fix">' + esc(x.wer) + '</span><b style="text-align:right">' + esc(vorschlag) + "</b></div>";
-    x.bekomme.forEach(function (l) {
-      if (l.p.bezahlt && !view.alle) return;
-      var f = fmt(l.c.datum);
-      h += '<div class="money"><span class="what">' + esc(l.c.band) + ' <span class="meta">· ' + f.day + ". " + f.mon + (l.p.karten > 1 ? " · " + l.p.karten + " Karten" : "") + "</span><br>" +
-        '<button class="amt" type="button" data-act="betrag" data-id="' + l.c.id + '" data-k="' + esc(l.p.kuerzel) + '" data-b="' + (l.p.betrag == null ? "" : l.p.betrag) + '">' + (l.p.betrag == null ? "Betrag eintragen" : "bekommst " + eur(l.p.betrag)) + "</button>" +
-        ' <button class="amt" type="button" data-act="zurueck" data-id="' + l.c.id + '" data-k="' + esc(l.p.kuerzel) + '" style="color:var(--muted);font-weight:600">zurücknehmen</button>' +
-        (l.p.bezahlt_gemeldet && !l.p.bezahlt ? '<br><span class="meta">' + esc(l.p.kuerzel) + " meldet: bezahlt · Karte erhalten</span>" : "") + "</span>" +
-        '<button class="tick' + (l.p.bezahlt ? " on" : "") + '" type="button" data-act="bezahlt" data-id="' + l.c.id + '" data-k="' + esc(l.p.kuerzel) + '" aria-pressed="' + !!l.p.bezahlt + '">' + (l.p.bezahlt ? "✓ Bezahlt · Karte übergeben" : "Bezahlt · Karte übergeben?") + "</button></div>";
-    });
-    x.schulde.forEach(function (l) {
-      if (l.p.bezahlt && !view.alle) return;
-      var f = fmt(l.c.datum);
-      h += '<div class="money"><span class="what">' + esc(l.c.band) + ' <span class="meta">· ' + f.day + ". " + f.mon + "</span><br><b>" +
-        (l.p.betrag == null ? "Betrag noch offen" : "schuldest " + eur(l.p.betrag)) + "</b>" +
-        (l.p.bezahlt_gemeldet && !l.p.bezahlt ? '<br><span class="meta">gemeldet – wartet auf ' + esc(x.wer) + "</span>" : "") + "</span>" +
-        (l.p.bezahlt ? '<span class="tick fertig">✓ erledigt</span>' :
-          '<button class="tick' + (l.p.bezahlt_gemeldet ? " on" : "") + '" type="button" data-act="melden" data-id="' + l.c.id + '" aria-pressed="' + !!l.p.bezahlt_gemeldet + '">' + (l.p.bezahlt_gemeldet ? "✓ Bezahlt · Karte erhalten" : "Bezahlt · Karte erhalten?") + "</button>") + "</div>";
-    });
-    if (x.erledigt && !view.alle) h += '<span class="hint">' + plural(x.erledigt, "Posten erledigt", "Posten erledigt") + "</span>";
+    h += '<div class="card" style="gap:8px"><div class="abkopf"><span class="chip st-fix">' + esc(x.wer) + '</span><b style="text-align:right">' + esc(vorschlag) + "</b></div>";
+    function zeile(l, bekomme) {
+      if (l.p.bezahlt && !view.alle) return "";
+      var f = fmt(l.c.datum), id = l.c.id, k = esc(l.p.kuerzel);
+      var betrag = l.p.betrag == null ? (bekomme ? "Betrag offen" : "Betrag noch offen") : (bekomme ? "bekommst " : "schuldest ") + eur(l.p.betrag);
+      var klein = bekomme && !l.p.bezahlt ? '<span class="klein meta"><button type="button" data-act="betrag" data-id="' + id + '" data-k="' + k + '" data-b="' + (l.p.betrag == null ? "" : l.p.betrag) + '">' + (l.p.betrag == null ? "Betrag eintragen" : "Betrag ändern") + '</button> · <button type="button" data-act="zurueck" data-id="' + id + '" data-k="' + k + '">zurücknehmen</button></span>' : "";
+      var info = l.p.bezahlt_gemeldet && !l.p.bezahlt ? '<span class="klein meta">' + (bekomme ? esc(l.p.kuerzel) + " meldet: bezahlt · Karte erhalten" : "gemeldet – wartet auf " + esc(x.wer)) + "</span>" : "";
+      var knopf = l.p.bezahlt ? '<span class="tick fertig">✓ erledigt</span>'
+        : bekomme ? '<button class="tick" type="button" data-act="bezahlt" data-id="' + id + '" data-k="' + k + '" aria-pressed="false">Bezahlt · übergeben?</button>'
+        : '<button class="tick' + (l.p.bezahlt_gemeldet ? " on" : "") + '" type="button" data-act="melden" data-id="' + id + '" aria-pressed="' + !!l.p.bezahlt_gemeldet + '">' + (l.p.bezahlt_gemeldet ? "✓ Bezahlt · erhalten" : "Bezahlt · erhalten?") + "</button>";
+      return '<div class="money"><span class="what"><span>' + esc(l.c.band) + ' <span class="meta">· ' + f.day + ". " + f.mon + (l.p.karten > 1 ? " · " + l.p.karten + " Karten" : "") + '</span></span><span class="betrag">' + betrag + "</span>" + info + klein + "</span>" + knopf + "</div>";
+    }
+    x.bekomme.forEach(function (l) { h += zeile(l, true); });
+    x.schulde.forEach(function (l) { h += zeile(l, false); });
     h += "</div>";
   });
-  if (ab.liste.length) h += '<button class="back" type="button" data-act="alle" style="align-self:flex-start;padding:0">' + (view.alle ? "Erledigte ausblenden" : "Erledigte zeigen") + "</button>";
+  if (erledigtN) h += '<button class="back" type="button" data-act="alle" style="align-self:flex-start;padding:0">' + (view.alle ? "Archiv ausblenden" : "Archiv · " + plural(erledigtN, "erledigter Posten", "erledigte Posten")) + "</button>";
   h += "</section>";
 
   h += viewSetlist();
@@ -1309,6 +1313,7 @@ var A = {
     api("kauf_zurueck", { konzert_id: d.id, kuerzel: d.k, kaeufer: ME }).then(function () { render(); toast("Zurückgenommen."); }, fehler);
   },
   alle: function () { view.alle = !view.alle; render(); },
+  begl: function () { view.begl = true; render(); },
   kauf: function () { view.kauf = null; view.merk = {}; view.screen = "kauf"; render(); window.scrollTo(0, 0); },
   kaufwer: function (d) { var s = view.kauf.fuer; if (s[d.k]) delete s[d.k]; else s[d.k] = true; render(); },
   kaufspeichern: function () {
@@ -1370,7 +1375,7 @@ var A = {
     if (view.nurMeine && view.tab === "archiv" && !ARCHIV_DA && DATA.aeltere > 0) api("archiv", {}, true).then(render, function () {});
   },
   tippweg: function () { store("tipp-weg", "1"); render(); },
-  open: function (d) { if (d.id) gehe("detail", d.id); else gehe("list"); },
+  open: function (d) { view.begl = false; if (d.id) gehe("detail", d.id); else gehe("list"); },
   neu: function () { gehe("form", null); },
   bearbeiten: function () { gehe("form", view.id); },
   neuladen: function () { api("laden").then(function () { render(); toast("Aktuell."); }, fehler); },
