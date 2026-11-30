@@ -460,6 +460,7 @@ function mischen(j) {
 function fehler(e) {
   if (e && e.status === 401) { store("k", null); KEY = null; render(); return; }
   if (e && e.code === "pin") { PIN = null; store("pin", null); view.screen = "wer"; render(); window.scrollTo(0, 0); toast(e.message + "."); return; }
+  if (e && e.code === "belegt") { toast(e.message + ".\nBitte nur für die anderen speichern."); return; }
   toast((e && e.message ? e.message : "Hat nicht geklappt") + ".\nBitte nochmal versuchen.");
 }
 
