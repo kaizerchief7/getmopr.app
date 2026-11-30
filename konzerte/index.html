@@ -51,7 +51,7 @@ h1.brand{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:2.125rem;
 .st-eventuell{border:1.5px dashed var(--muted);color:var(--muted)}
 .st-nein{border:1px solid var(--line);color:var(--muted);text-decoration:line-through}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
-.rside{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:6px;text-align:right}
+.rside{float:right;display:flex;flex-direction:column;align-items:flex-end;gap:6px;margin:0 0 4px 10px;text-align:right}
 .rside .badge{min-height:22px;padding:2px 8px;font-size:0.8125rem;line-height:1.2;border-radius:11px;white-space:nowrap}
 .chips.leute{display:grid;grid-template-columns:repeat(3,3.5rem);grid-auto-flow:row dense;gap:6px;margin-top:2px}
 .chips.leute .chip{padding:0 6px}
@@ -99,7 +99,12 @@ h1.brand{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:2.125rem;
 .date{flex:none;width:4.25rem;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border-right:2px dashed var(--line)}
 .date small{font-size:0.9375rem;font-weight:600;color:var(--muted);white-space:nowrap}
 .date b{font-family:ArchivoXC,"Arial Narrow",sans-serif;font-size:1.625rem;line-height:1.154;font-weight:600}
-.rmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.rmain{flex:1;min-width:0;display:block}
+.rmain>.band,.rmain>.meta{display:block}
+.rmain>.meta,.rmain>.chips{margin-top:4px}
+.rmain>.meta.lnotiz{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rmain>.band{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nw{white-space:nowrap}
 .band{font-size:1.1875rem;line-height:1.21;font-weight:700}
 .meta{font-size:0.9375rem;color:var(--muted)}
 .meta.verschoben{color:var(--error);font-weight:600}
@@ -769,12 +774,12 @@ function rowHtml(c, t) {
     (c.termin_offen ? '<span class="date" aria-hidden="true"><small>neu</small><b>?</b><small>Termin</small></span>'
       : '<span class="date" aria-hidden="true"><small>' + f.wd + "</small><b>" + f.day + "</b><small>" + f.mon + (f.year !== new Date().getFullYear() ? " " + String(f.year).slice(2) : "") + "</small></span>") +
     // Liste (Georges 29.11.): Sticker rechts untereinander, Preis nur noch im Konzert, Mitgeher: 3 gleich breite Plätze je Zeile, Mehrfach-Kürzel = 2 Plätze
-    '<span class="rmain">' +
-    '<span class="band">' + esc(c.band) + '</span><span class="meta">' + esc([c.ort, c.beginn].filter(Boolean).join(" · ")) + "</span>" +
+    // Sticker fließen rechts oben, Text läuft darunter wieder über die volle Breite (Georges 30.11.: PiL-Zeile „unförmig“); Notiz in der Liste einzeilig
+    '<span class="rmain">' + (badges ? '<span class="rside">' + badges + "</span>" : "") +
+    '<span class="band">' + esc(c.band) + '</span><span class="meta">' + esc(c.ort || "") + (c.beginn ? (c.ort ? " " : "") + '<span class="nw">' + (c.ort ? "· " : "") + esc(c.beginn) + "</span>" : "") + "</span>" +
     (c.termin_offen ? '<span class="meta verschoben">Verschoben · Termin offen</span>' : "") +
-    (c.notiz ? '<span class="meta" style="font-style:italic">' + esc(c.notiz) + "</span>" : "") +
+    (c.notiz ? '<span class="meta lnotiz" style="font-style:italic">' + esc(c.notiz) + "</span>" : "") +
     (chips ? '<span class="chips leute">' + chips + "</span>" : "") + "</span>" +
-    (badges ? '<span class="rside">' + badges + "</span>" : "") +
     "</button>";
 }
 
