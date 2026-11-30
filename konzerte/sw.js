@@ -14,6 +14,9 @@ self.addEventListener("push", function (e) {
       return self.registration.getNotifications().then(function (n) {
         if (self.navigator && self.navigator.setAppBadge) return self.navigator.setAppBadge(n.length);
       });
+    }).then(function () {
+      // offene App sofort auffrischen
+      return self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) { list.forEach(function (c) { c.postMessage({ typ: "push" }); }); });
     }).catch(function () {})
   );
 });

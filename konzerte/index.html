@@ -291,7 +291,7 @@ function linkVorschlag(j) {
   if (w && !f.band.value.trim()) f.band.value = w;
   if (ort && !f.ort.value.trim()) f.ort.value = ort;
   document.getElementById("linkwahl").innerHTML = "";
-  toast((j.quelle || "Die Seite") + " lässt keine Vorschau zu. Link ist übernommen" + (w ? ", Band aus der Adresse – bitte prüfen" : "") + ".\nTipp: Screenshot der Seite über „Foto / Screenshot“ wählen – dann füllt sich der Rest.");
+  toast("Link übernommen" + (w ? ", Band bitte prüfen" : "") + ". Mehr füllt sich per „Foto“ (Screenshot).");
 }
 
 // Ergebnis von Link- oder Bild-Erkennung ins Formular bringen (ein Termin: direkt; mehrere: Auswahl)
@@ -299,7 +299,7 @@ function linkErgebnis(j) {
   if (j.gesperrt) { linkVorschlag(j); return; }
   LINKDATEN = j.events || [];
   var box = document.getElementById("linkwahl"); if (!box) return;
-  if (!LINKDATEN.length) { box.innerHTML = ""; toast((j.quelle === "dem Bild" ? "Auf dem Bild habe ich kein Konzert erkannt" : "Auf dieser Seite stehen keine lesbaren Termine") + " – bitte selbst ausfüllen."); return; }
+  if (!LINKDATEN.length) { box.innerHTML = ""; toast((j.quelle === "dem Bild" ? "Kein Konzert auf dem Bild erkannt" : "Keine lesbaren Termine") + " – bitte selbst ausfüllen."); return; }
   if (LINKDATEN.length === 1) { box.innerHTML = ""; linkFuellen(LINKDATEN[0], j.quelle); return; }
   box.innerHTML = '<span class="lbl">' + LINKDATEN.length + " Termine gefunden – welcher?</span>" + LINKDATEN.map(function (e, i) {
     var fd = fmt(e.datum);
@@ -320,7 +320,7 @@ function bildSenden(datei) {
     var b64 = cv.toDataURL("image/jpeg", 0.85).split(",")[1];
     fetch(LINK_FN, { method: "POST", headers: { "content-type": "application/json", "x-gruppe": KEY }, body: JSON.stringify({ bild: b64 }) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || "Fehler " + r.status); return j; }); })
-      .then(function (j) { linkErgebnis(j); }, function (e) { toast((e.message || "Hat nicht geklappt") + "\nDann bitte selbst ausfüllen."); })
+      .then(function (j) { linkErgebnis(j); }, function (e) { toast((e.message || "Hat nicht geklappt") + " – bitte selbst ausfüllen.", true); })
       .finally(function () { busy = false; document.body.classList.remove("busy"); });
   };
   img.onerror = function () { URL.revokeObjectURL(url); busy = false; document.body.classList.remove("busy"); toast("Das Bild konnte ich nicht öffnen."); };
@@ -1305,7 +1305,7 @@ var A = {
     busy = true; document.body.classList.add("busy");
     fetch(LINK_FN, { method: "POST", headers: { "content-type": "application/json", "x-gruppe": KEY }, body: JSON.stringify({ url: url }) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || "Fehler " + r.status); return j; }); })
-      .then(function (j) { linkErgebnis(j); }, function (e) { toast((e.message || "Hat nicht geklappt") + "\nDann bitte selbst ausfüllen."); })
+      .then(function (j) { linkErgebnis(j); }, function (e) { toast((e.message || "Hat nicht geklappt") + " – bitte selbst ausfüllen.", true); })
       .finally(function () { busy = false; document.body.classList.remove("busy"); });
   },
   bildwahl: function () { var i = document.getElementById("bildquelle"); if (i) { i.value = ""; i.click(); } },
@@ -1347,7 +1347,7 @@ var A = {
     var feld = function (msg) { document.getElementById("linkfeld").hidden = false; inp.focus(); if (msg) toast(msg); };
     if (!navigator.clipboard || !navigator.clipboard.readText) { feld("Bitte ins Feld tippen und „Einsetzen“ wählen."); return; }
     navigator.clipboard.readText().then(function (t) {
-      if (!/https?:\/\//.test(t || "")) { toast("In der Zwischenablage ist kein Link. Erst beim Konzert „Link kopieren“."); return; }
+      if (!/https?:\/\//.test(t || "")) { toast("Kein Link in der Zwischenablage."); return; }
       inp.value = t; A.linklesen();
     }, function () { feld("Bitte ins Feld tippen und „Einsetzen“ wählen."); });
   },
@@ -1629,6 +1629,11 @@ document.addEventListener("visibilitychange", function () {
 });
 start();
 if (PUSH_GEHT) { navigator.serviceWorker.register("sw.js").catch(function () {}); badgeWeg(); }
+// App ist offen und eine Mitteilung kommt (z. B. neues Konzert): sofort neu laden → „Neu von …“ erscheint (Georges 30.11.)
+if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", function (e) {
+  if (!e.data || e.data.typ !== "push") return;
+  if (KEY && DATA && view.screen !== "form" && !busy && !eingabeOffen()) api("laden", null, true).then(render, function () {});
+});
 </script>
 </body>
 </html>
