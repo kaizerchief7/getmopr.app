@@ -53,7 +53,9 @@ h1.brand{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:2.125rem;
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .rside{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:6px;text-align:right}
 .rside .badge{min-height:22px;padding:2px 8px;font-size:0.8125rem;line-height:1.2;border-radius:11px;white-space:nowrap}
-.chips.leute{display:grid;grid-template-columns:repeat(3,max-content);gap:6px;margin-top:2px}
+.chips.leute{display:grid;grid-template-columns:repeat(3,3.5rem);grid-auto-flow:row dense;gap:6px;margin-top:2px}
+.chips.leute .chip{padding:0 6px}
+.chips.leute .chip.mehr{grid-column:span 2}
 .badge{display:inline-flex;align-items:center;min-height:24px;padding:0 8px;border-radius:999px;font-size:0.9375rem;font-weight:700}
 .b-today{background:var(--accent);color:var(--on-accent)}
 .b-frei{background:var(--ink);color:var(--bg);border-radius:4px;font-family:ArchivoXC,"Arial Narrow",sans-serif;letter-spacing:.04em;text-transform:uppercase;transform:rotate(-2deg)}
@@ -760,11 +762,13 @@ function rowHtml(c, t) {
   if (c.notizen && c.notizen.length) badges += '<span class="badge b-tipp">' + plural(c.notizen.length, "Notiz", "Notizen") + "</span>";
   var ich = mein(c), warDabei = !kommt(c, t) && ich && (ich.status === "fix" || ich.status === "geplant");
   if (warDabei) badges = '<span class="stamp">WAR DABEI</span>' + badges;
-  var chips = act.map(function (p) { return '<span class="chip st-' + stc(p.status) + '">' + esc(p.kuerzel) + (p.karten > 1 ? " ×" + p.karten : "") + "</span>"; }).join("");
+  // Kürzel-Raster (Georges 30.11.): 3 gleich breite Plätze je Zeile, „GW ×4“ belegt genau 2 – Mehrfach zuerst, Lücken füllt das Raster
+  var chips = act.filter(function (p) { return p.karten > 1; }).concat(act.filter(function (p) { return !(p.karten > 1); }))
+    .map(function (p) { return '<span class="chip st-' + stc(p.status) + (p.karten > 1 ? " mehr" : "") + '">' + esc(p.kuerzel) + (p.karten > 1 ? " ×" + p.karten : "") + "</span>"; }).join("");
   return '<button type="button" class="row' + (today ? " today" : "") + (nn.neu || nn.ab.length ? " neu" : "") + (BREIT.matches && view.id === c.id && view.screen !== "list" ? " sel" : "") + '" data-act="open" data-id="' + c.id + '">' +
     (c.termin_offen ? '<span class="date" aria-hidden="true"><small>neu</small><b>?</b><small>Termin</small></span>'
       : '<span class="date" aria-hidden="true"><small>' + f.wd + "</small><b>" + f.day + "</b><small>" + f.mon + (f.year !== new Date().getFullYear() ? " " + String(f.year).slice(2) : "") + "</small></span>") +
-    // Liste (Georges 29.11.): Sticker rechts untereinander, Preis nur noch im Konzert, Mitgeher höchstens drei je Zeile
+    // Liste (Georges 29.11.): Sticker rechts untereinander, Preis nur noch im Konzert, Mitgeher: 3 gleich breite Plätze je Zeile, Mehrfach-Kürzel = 2 Plätze
     '<span class="rmain">' +
     '<span class="band">' + esc(c.band) + '</span><span class="meta">' + esc([c.ort, c.beginn].filter(Boolean).join(" · ")) + "</span>" +
     (c.termin_offen ? '<span class="meta verschoben">Verschoben · Termin offen</span>' : "") +
