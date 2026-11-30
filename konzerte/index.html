@@ -48,6 +48,7 @@ h1.brand{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:2.125rem;
 .chip{display:inline-flex;align-items:center;justify-content:center;min-height:28px;padding:0 10px;border-radius:999px;font-size:0.9375rem;font-weight:600;line-height:1;white-space:nowrap}
 .st-fix{background:var(--senf);border:1px solid var(--senf)}
 .st-geplant{background:var(--senf);border:1px solid var(--senf)}
+.st-fix.ohnekarte{background:transparent;border:2px solid var(--senf)}
 .st-eventuell{border:1.5px dashed var(--muted);color:var(--muted)}
 .st-nein{border:1px solid var(--line);color:var(--muted);text-decoration:line-through}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
@@ -418,6 +419,8 @@ var MON = ["Jan","Feb","Mär","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","D
 var ORD = { fix: 0, geplant: 0, eventuell: 2, nein: 3 };
 var STL = { fix: "Ja", geplant: "Ja", eventuell: "Vielleicht", nein: "Nein" };
 function stc(st) { return st === "geplant" ? "fix" : st; }
+// Georges 30.11.: kommende Konzerte – Ja mit Karte = gefüllt, Ja ohne Karte = nur Rahmen
+function chipKl(p, c) { var k = "chip st-" + stc(p.status); if (k === "chip st-fix" && p.karte !== "hab" && c && kommt(c, heute())) k += " ohnekarte"; return k; }
 
 var KEY = null, ME = null, PIN = null, DATA = null;
 var view = { screen: "list", id: null, tab: "kommend" };
@@ -758,7 +761,7 @@ function viewListe() {
     '<div class="suche"><input id="suche" type="search" enterkeyhint="search" autocomplete="off" placeholder="Suchen: Band, Ort, Kürzel, Jahr" value="' + esc(view.q || "") + '">' +
     (view.q ? '<button type="button" class="back" data-act="suchweg" aria-label="Suche löschen">✕</button>' : "") +
     '<button type="button" class="nurmeine' + (view.nurMeine ? " on" : "") + '" data-act="nurmeine" aria-pressed="' + !!view.nurMeine + '">Nur meine</button></div>' +
-    '<div class="legrow"><div class="chips" aria-hidden="true"><span class="chip st-fix">Ja</span><span class="chip st-eventuell">Vielleicht</span></div>' +
+    '<div class="legrow"><div class="chips" aria-hidden="true"><span class="chip st-fix">Karte</span><span class="chip st-fix ohnekarte">Ja</span><span class="chip st-eventuell">Vielleicht</span></div>' +
     '<button class="addtop" type="button" data-act="neu">+ Eintragen</button></div>';
 
   h += '<div id="lst" class="stack" style="gap:10px">' + listeInhalt() + "</div>";
@@ -829,7 +832,7 @@ function rowHtml(c, t) {
   if (warDabei) badges = '<span class="stamp">WAR DABEI</span>' + badges;
   // Kürzel-Raster (Georges 30.11.): 3 gleich breite Plätze je Zeile, „AH ×3“ belegt genau 2. ×n = Person + Begleitung ohne eigenen Eintrag; Freunde laufen über „gekauft von“ (Georges 30.11.) – Mehrfach zuerst, Lücken füllt das Raster
   var chips = act.filter(function (p) { return p.karten > 1; }).concat(act.filter(function (p) { return !(p.karten > 1); }))
-    .map(function (p) { var n = p.karten; return '<span class="chip st-' + stc(p.status) + (n > 1 ? " mehr" : "") + '">' + esc(p.kuerzel) + (n > 1 ? " ×" + n : "") + "</span>"; }).join("");
+    .map(function (p) { var n = p.karten; return '<span class="' + chipKl(p, c) + (n > 1 ? " mehr" : "") + '">' + esc(p.kuerzel) + (n > 1 ? " ×" + n : "") + "</span>"; }).join("");
   return '<button type="button" class="row' + (today ? " today" : "") + (nn.neu || nn.ab.length ? " neu" : "") + (BREIT.matches && view.id === c.id && view.screen !== "list" ? " sel" : "") + '" data-act="open" data-id="' + c.id + '">' +
     (c.termin_offen ? '<span class="date" aria-hidden="true"><small>neu</small><b>?</b><small>Termin</small></span>'
       : '<span class="date" aria-hidden="true"><small>' + f.wd + "</small>" + (c.festival && c.bis && c.bis !== c.datum ? '<b class="rng">' + f.day + "–" + fmt(c.bis).day + "</b>" : "<b>" + f.day + "</b>") + "<small>" + f.mon + (f.year !== new Date().getFullYear() ? " " + String(f.year).slice(2) : "") + "</small></span>") +
@@ -928,7 +931,7 @@ function viewDetail(c) {
   h += '<section class="stack" style="gap:8px"><span class="over">' + (past ? "Waren dabei" : "Wer geht mit") + "</span>";
   if (!leute.length) h += '<span class="hint">Noch niemand – bisher nur ein Tipp.</span>';
   leute.forEach(function (p) {
-    h += '<div class="person"><span class="chip st-' + stc(p.status) + '">' + esc(p.kuerzel) + '</span><span style="flex:1;font-size:0.9375rem">' +
+    h += '<div class="person"><span class="' + chipKl(p, c) + '">' + esc(p.kuerzel) + '</span><span style="flex:1;font-size:0.9375rem">' +
       (p.kuerzel === ME ? "ich · " : "") + esc(past ? "war dabei" : (p.status === "nein" ? info(p) : STL[p.status] + " · " + info(p, c))) + "</span></div>";
   });
   h += "</section>";
