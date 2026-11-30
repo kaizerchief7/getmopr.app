@@ -509,11 +509,15 @@ function statBox() {
 // Datum (+ Ort) suchen; gefunden → Link wird am Konzert gemerkt und führt direkt zur Setlist.
 var SL_GESUCHT = {};
 function setlistFinden(c) {
-  if (c) (c.bands || []).forEach(function (b) {
-    if (b.setlist_url || b.tag >= heute() || SL_GESUCHT[b.id]) return;
-    SL_GESUCHT[b.id] = true;
-    api("setlist_suchen", { id: c.id, band_id: b.id }, true).then(function (j) { if (j.info && j.info.url && view.screen === "detail" && view.id === c.id) render(); }, function () {});
-  });
+  // Line-up: jede vergangene Band einmal automatisch suchen – nacheinander (höflich zu setlist.fm, ~1 Abfrage/s)
+  var offen = c ? (c.bands || []).filter(function (b) { return !b.setlist_url && b.tag < heute() && !SL_GESUCHT[b.id]; }) : [];
+  offen.forEach(function (b) { SL_GESUCHT[b.id] = true; });
+  (function weiter(i) {
+    if (i >= offen.length) return;
+    api("setlist_suchen", { id: c.id, band_id: offen[i].id }, true).then(function (j) {
+      if (j.info && j.info.url) { offen[i].setlist_url = j.info.url; if (view.screen === "detail" && view.id === c.id) render(); }
+    }, function () {}).then(function () { setTimeout(function () { weiter(i + 1); }, 900); });
+  })(0);
   if (!c || c.festival || c.setlist_url || kommt(c, heute()) || SL_GESUCHT[c.id]) return;
   SL_GESUCHT[c.id] = true;
   api("setlist_suchen", { id: c.id }, true).then(function (j) {
@@ -564,7 +568,7 @@ function lineupHtml(c, past) {
     if (c.festival && b.tag !== tag) { tag = b.tag; var f = fmt(tag); h += '<span class="lbl" style="margin-top:6px">' + f.wd + " " + f.day + ". " + f.mon + "</span>"; }
     var vorbei = b.tag < t, url = b.setlist_url || (vorbei ? "https://www.setlist.fm/search?query=" + enc(b.band + " " + b.tag.slice(0, 4)) : "");
     h += '<div class="luzeile"><span class="meta zeit">' + esc(b.beginn || "") + '</span><span class="luband' + (b.haupt ? " haupt" : "") + '">' + esc(b.band) + (b.buehne ? '<span class="meta lustage">' + esc(/stage|bühne|tent|zelt|arena|halle|club|floor/i.test(b.buehne) ? b.buehne : "Stage " + b.buehne) + "</span>" : "") + "</span>" +
-      (url && !b.haupt ? '<a class="mini" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" data-act="safari" data-url="' + esc(url) + '">' + (b.setlist_url ? "Setlist" : "Suchen") + "</a>" : "") + "</div>";
+      (url ? '<a class="mini" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" data-act="safari" data-url="' + esc(url) + '">' + (b.setlist_url ? "Setlist" : "Suchen") + "</a>" : "") + "</div>";
   });
   return h + "</section>";
 }
@@ -862,7 +866,7 @@ function viewDetail(c) {
   var sum = past ? (act.length ? act.length + (act.length > 1 ? " waren dabei" : " war dabei") : "Niemand von uns war dabei")
     : (act.length || vl ? act.length + " dabei · " + plural(karten, "Karte", "Karten") + " · " + vl + " vielleicht" : "Noch niemand eingetragen");
   h += '<div style="display:flex;flex-direction:column;gap:2px;margin-top:-8px"><span style="font-size:1rem;font-weight:700">' + sum + "</span>" +
-    (!past && mit.length ? '<span class="meta">Mitbestellen für: ' + esc(mit.join(", ")) + "</span>" : "") +
+    // „Mitbestellen für …“ steht schon im Sammelbestellungs-Kasten darunter (Georges 30.11.: nicht doppelt)
     (!past && fr ? '<span class="chips"><span class="badge b-frei">' + plural(fr, "Karte", "Karten") + " frei</span></span>" : "") + "</div>";
   // K3: Teilen gehört nach oben
   if (!past) h += '<button class="primary" type="button" data-act="teilen" data-id="' + c.id + '">An die Gruppe schicken</button>';
