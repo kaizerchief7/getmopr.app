@@ -84,7 +84,7 @@ h1.brand{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:2.125rem;
   .addtop{display:inline-flex;align-items:center}
   .fab{display:none}
 }
-.seg{flex:1 1 0;min-height:48px;padding:4px 6px;border:1px solid var(--control-line);border-radius:12px;background:var(--surface);font-size:0.9375rem;font-weight:600;white-space:nowrap;cursor:pointer}
+.seg{flex:1 1 0;min-width:0;min-height:48px;padding:4px 6px;line-height:1.15;border:1px solid var(--control-line);border-radius:12px;background:var(--surface);font-size:0.9375rem;font-weight:600;white-space:normal;overflow-wrap:anywhere;cursor:pointer}
 .seg.on{background:var(--senf);border-color:var(--senf)}
 .segs{display:flex;gap:6px}
 .segs2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
@@ -125,22 +125,24 @@ h1.brand{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:2.125rem;
 .steprow b{min-width:24px;text-align:center;font-size:1.125rem}
 .person{display:flex;align-items:center;gap:10px;min-height:36px}
 .person .chip{min-width:44px}
-.fld{display:flex;flex-direction:column;gap:4px}
+.fld{display:flex;flex-direction:column;gap:4px;min-width:0}
 .vorschl{display:flex;flex-direction:column;margin-top:-6px;border:1px solid var(--control-line);border-radius:12px;background:var(--surface);overflow:hidden}
 .vorschl[hidden]{display:none}
 .vorschl button{min-height:44px;padding:0 14px;border:0;border-top:1px solid var(--line);background:transparent;text-align:left;font-size:1rem;color:var(--ink);cursor:pointer}
 .vorschl button:first-child{border-top:0}
-.fld input{width:100%;min-height:46px;padding:0 12px;border:1px solid var(--control-line);border-radius:12px;background:var(--surface);font-size:1rem}
+.fld input[type=date],.fld input[type=time]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:left}
+.fld input{width:100%;min-width:0;min-height:46px;padding:0 12px;border:1px solid var(--control-line);border-radius:12px;background:var(--surface);font-size:1rem}
 .fld input:focus,.seg:focus-visible,.row:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--petrol);outline-offset:2px}
 .check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:1rem}
 .check input{width:22px;height:22px;accent-color:var(--accent)}
 .whogrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .whogrid button{min-height:64px;border:1px solid var(--line);border-radius:14px;background:var(--surface);font-family:ArchivoXC,"Arial Narrow",sans-serif;font-size:1.5rem;font-weight:600;cursor:pointer}
 .whogrid button.on{background:var(--senf);border-color:var(--senf)}
-.toast{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));max-width:536px;margin:0 auto;display:flex;gap:10px;align-items:center;padding:10px 14px;background:var(--petrol);color:#F4EBD6;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.25);z-index:5}
+.toast{position:fixed;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);bottom:calc(84px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:center;padding:8px 16px;background:var(--surface);color:var(--ink);border:1px solid var(--control-line);border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.12);z-index:5}
+.toast.fehler{border-radius:12px;border-color:var(--error);color:var(--error)}
 .toast[hidden]{display:none}
 #linkfeld[hidden]{display:none!important}
-.toast span{flex:1;font-size:0.9375rem;line-height:1.4;white-space:pre-line}
+.toast span{flex:1;font-size:0.875rem;line-height:1.4;white-space:pre-line}
 .toast button{display:none;flex:none;min-width:36px;min-height:36px;border:0;border-radius:18px;background:transparent;color:inherit;font-size:1rem;cursor:pointer}
 .toast.fehler button{display:block}
 .foot{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:28px;font-size:0.9375rem}
@@ -154,6 +156,7 @@ body.busy #app{opacity:.6;pointer-events:none}
 .money .klein button{padding:0;border:0;background:none;font:inherit;color:var(--muted);text-decoration:underline;cursor:pointer}
 .abkopf{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .money .what{flex:1;min-width:0}
+@media (max-width:359px){.tick{width:112px!important}}
 .tick{flex:none;width:132px;min-height:44px;padding:4px 10px;border:1px solid var(--control-line);border-radius:10px;background:var(--surface);font-size:0.9375rem;line-height:1.2;font-weight:700;text-align:center;cursor:pointer}
 .tick.fertig{border-color:transparent;background:transparent;color:var(--muted);cursor:default}
 .tick.on{background:var(--petrol);border-color:var(--petrol);color:#F4EBD6}
@@ -169,7 +172,10 @@ body.busy #app{opacity:.6;pointer-events:none}
 .luz{display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid var(--line)}
 .luzeile{display:flex;align-items:center;gap:10px;min-height:44px;font-size:0.9375rem}
 .luzeile .zeit{flex:none;width:3rem}
-.luzeile .luband{flex:1;min-width:0}
+.luzeile .luband{flex:1;min-width:0;overflow-wrap:anywhere}
+.luzeile .lustage{display:block;font-size:0.875rem}
+.luzeile .zeit{align-self:flex-start;padding-top:12px}
+.luzeile{padding:4px 0}
 .luzeile .haupt{font-weight:700}
 .luzeile .mini{display:inline-flex;align-items:center;text-decoration:none}
 .date b.rng{font-size:1.25rem;white-space:nowrap}
@@ -552,12 +558,12 @@ function lineupHtml(c, past) {
   var bands = c.bands || [];
   if (!bands.length) return "";
   var t = heute(), h = '<section class="stack" style="gap:6px"><span class="over">Line-up</span>', tag = "";
-  var zeilen = bands.slice();
+  var zeilen = bands.slice().sort(function (a, b) { return String(a.tag).localeCompare(String(b.tag)) || String(a.beginn || "99").localeCompare(String(b.beginn || "99")); });
   if (!c.festival) zeilen.push({ band: c.band, tag: c.datum, beginn: c.beginn || null, setlist_url: c.setlist_url, haupt: true });
   zeilen.forEach(function (b) {
     if (c.festival && b.tag !== tag) { tag = b.tag; var f = fmt(tag); h += '<span class="lbl" style="margin-top:6px">' + f.wd + " " + f.day + ". " + f.mon + "</span>"; }
     var vorbei = b.tag < t, url = b.setlist_url || (vorbei ? "https://www.setlist.fm/search?query=" + enc(b.band + " " + b.tag.slice(0, 4)) : "");
-    h += '<div class="luzeile"><span class="meta zeit">' + esc(b.beginn || "") + '</span><span class="luband' + (b.haupt ? " haupt" : "") + '">' + esc(b.band) + (b.buehne ? ' <span class="meta">· ' + esc(b.buehne) + "</span>" : "") + "</span>" +
+    h += '<div class="luzeile"><span class="meta zeit">' + esc(b.beginn || "") + '</span><span class="luband' + (b.haupt ? " haupt" : "") + '">' + esc(b.band) + (b.buehne ? '<span class="meta lustage">' + esc(/stage|bühne|tent|zelt|arena|halle|club|floor/i.test(b.buehne) ? b.buehne : "Stage " + b.buehne) + "</span>" : "") + "</span>" +
       (url && !b.haupt ? '<a class="mini" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" data-act="safari" data-url="' + esc(url) + '">' + (b.setlist_url ? "Setlist" : "Suchen") + "</a>" : "") + "</div>";
   });
   return h + "</section>";
@@ -987,7 +993,7 @@ function bandVorschlaege(text) {
   bandTimer = setTimeout(function () {
     fetch("https://itunes.apple.com/search?entity=musicArtist&country=DE&limit=8&term=" + enc(text.trim()))
       .then(function (r) { return r.json(); })
-      .then(function (j) { if (nr === bandAbfrage) zeige((j.results || []).map(function (x) { return x.artistName; })); })
+      .then(function (j) { if (nr === bandAbfrage) zeige((j.results || []).map(function (x) { return x.artistName; }).filter(function (n) { return /^[\p{Script=Latin}\p{N}\p{P}\p{S}\s]+$/u.test(n || ""); })); })
       .catch(function () {});
   }, 350);
 }
@@ -1179,8 +1185,8 @@ function viewForm(c) {
 
     (fest ? '<div style="display:flex;gap:10px"><label class="fld" style="flex:1 1 0"><span class="lbl">Von *</span><input name="datum" type="date" required value="' + esc(v.datum) + '"></label>' +
       '<label class="fld" style="flex:1 1 0"><span class="lbl">Bis</span><input name="bis" type="date" value="' + esc(v.bis || "") + '"></label></div>'
-    : '<div style="display:flex;gap:10px"><label class="fld" style="flex:3 1 0"><span class="lbl">Datum *</span><input name="datum" type="date" required value="' + esc(v.datum) + '"></label>' +
-      '<label class="fld" style="flex:2 1 0"><span class="lbl">Beginn</span><input name="beginn" type="time" value="' + esc(v.beginn || "") + '"></label></div>') +
+    : '<div style="display:flex;gap:10px"><label class="fld" style="flex:1 1 0"><span class="lbl">Datum *</span><input name="datum" type="date" required value="' + esc(v.datum) + '"></label>' +
+      '<label class="fld" style="flex:1 1 0"><span class="lbl">Beginn</span><input name="beginn" type="time" value="' + esc(v.beginn || "") + '"></label></div>') +
     '<div id="lineup" class="stack" style="gap:10px">' + (v.bands || []).map(function (b) { return bandZeile(b, fest); }).join("") + "</div>" +
     '<button class="back" type="button" data-act="lunew" style="align-self:flex-start;padding:0">' + (fest ? "+ Band" : "+ Vorband") + "</button>" +
     '<label class="fld"><span class="lbl">Ort</span><input name="ort" list="orte" maxlength="80" autocomplete="off" placeholder="Tippen – bekannte Orte erscheinen" value="' + esc(v.ort || "") + '"></label>' +
@@ -1212,6 +1218,7 @@ function toast(msg, bleibt) {
   var el = document.getElementById("toast");
   el.querySelector("span").textContent = msg; el.hidden = false;
   el.classList.toggle("fehler", !!bleibt);
+  el.style.bottom = document.querySelector(".bar, .fab") ? "" : "calc(24px + env(safe-area-inset-bottom))"; // ohne Knopfleiste ganz unten
   clearTimeout(toastTimer); if (!bleibt) toastTimer = setTimeout(function () { el.hidden = true; }, 4000);
 }
 // Zurück zur Liste = wieder an die Stelle, an der man war (Handy; am Desktop bleibt die Liste ohnehin stehen)
@@ -1564,6 +1571,17 @@ document.addEventListener("click", function (e) {
   if (fn) { e.preventDefault(); fn(el.dataset, el); }
 });
 
+// Festival (Georges 30.11.): „Bis“ und leere Band-Tage starten beim ersten Tag statt bei heute
+document.addEventListener("change", function (e) {
+  var t = e.target, f = document.getElementById("f");
+  if (!f || !t || t.name !== "datum" || !f.elements.bis) return;
+  if (!f.elements.bis.value || f.elements.bis.value < t.value) f.elements.bis.value = t.value;
+});
+document.addEventListener("focusin", function (e) {
+  var t = e.target, f = document.getElementById("f");
+  if (!f || !t || t.type !== "date" || t.value || !f.elements.datum || !f.elements.datum.value) return;
+  if (t.name === "bis" || t.getAttribute("data-lu") === "tag") t.value = f.elements.datum.value;
+});
 // Link ins Feld eingesetzt → sofort übernehmen (kein extra „Übernehmen“-Tipp)
 document.addEventListener("paste", function (e) {
   if (!e.target || e.target.id !== "linkquelle") return;
