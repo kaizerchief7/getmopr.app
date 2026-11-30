@@ -1211,7 +1211,7 @@ function viewForm(c) {
     '<div style="display:flex;gap:10px"><label class="fld" style="flex:1 1 0"><span class="lbl">Preis</span><input name="preis" maxlength="30" placeholder="z. B. 34 €" value="' + esc(v.preis || "") + '"></label>' +
     '<label class="fld" style="flex:1 1 0"><span class="lbl">Vorverkauf ab</span><input name="vorverkauf" type="date" value="' + esc(v.vorverkauf || "") + '"></label></div>' +
     '<label class="fld"><span class="lbl">Ticket-Link (optional)</span><input name="ticket_link" type="url" maxlength="500" placeholder="https://…" value="' + esc(v.ticket_link || "") + '"></label>' +
-    '<label class="fld"><span class="lbl">Notiz</span><input name="notiz" maxlength="300" placeholder="z. B. bestuhlt, Abschiedstour" value="' + esc(v.notiz || "") + '"></label>';
+    '<label class="fld"><span class="lbl">Zusatz</span><input name="notiz" maxlength="300" placeholder="Tour, bestuhlt, Einlass …" value="' + esc(v.notiz || "") + '"></label>';
   if (neu) {
     h += '<span class="lbl">Ich selbst</span><div class="segs" id="ich">';
     [["fix", "Ja"], ["eventuell", "Vielleicht"], ["tipp", "Nur Tipp"]].forEach(function (o, i) {
