@@ -25,7 +25,10 @@ self.addEventListener("notificationclick", function (e) {
   e.notification.close();
   var url = (e.notification.data && e.notification.data.url) || "/konzerte/";
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
-    for (var i = 0; i < list.length; i++) { if ("focus" in list[i]) return list[i].focus(); }
+    // App schon offen: Konzert dort öffnen (01.12.), sonst neu starten mit …#c=<id>
+    for (var i = 0; i < list.length; i++) {
+      if ("focus" in list[i]) { list[i].postMessage({ typ: "oeffnen", url: url }); return list[i].focus(); }
+    }
     return self.clients.openWindow(url);
   }));
 });
