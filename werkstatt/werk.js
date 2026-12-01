@@ -1,0 +1,524 @@
+/* MOPR Desktop-Testversion (Konzept 01.12.2026, Etappe D1) – Testpfad getmopr.app/werkstatt/
+   LAGER: ganzer Raum mit allen Regalen (ein Zeichner), links Neuzugänge · Stapel · Fach · Suche („Wo steht sie?“).
+   WERKSTATT: Räume, Regale, Kisten/Taschen/Koffer anlegen und einrichten; Aufbau aus Foto (bestehende Regal-Werkstatt).
+   Gleiche Datenbank und Regeln wie die iPhone-App. Geschützt über die Zeilenregeln (jede Person sieht nur ihre Daten). */
+(function () {
+  "use strict";
+  var SUPABASE_URL = "https://nazewbepsrjmvpkycymg.supabase.co";
+  var SUPABASE_KEY = "sb_publishable_LmplLiX7PI3s5lvzhEL0xw_jw5P-pjt";
+  var COLUMNS = "id, discogs_release_id, artist, title, cover_url, location_id, format, size_override, is_new, created_at";
+  var LOC = "id, parent_id, name, kind, sort_order, grid_row, grid_col, grid_rows, grid_cols, capacity, kuerzel, aufbau, oberflaeche";
+  var sb = window.MOPR_SB || supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+    auth: { persistSession: true, storageKey: "mopr.web.auth", autoRefreshToken: true }
+  });
+  var app = document.getElementById("app");
+  var collator = new Intl.Collator("de", { numeric: true, sensitivity: "base" });
+  var Z = window.MOPRZeichner, esc = Z.esc;
+
+  var W = {
+    user: null, items: [], locations: {}, inbox: "Neuzugänge",
+    bereich: load("bereich") || "lager", raum: load("raum") || null, quelle: "neu", q: "", licht: null,
+    sel: null, vb: null, meldung: "", busy: false,
+    login: { step: "mail", email: "", busy: false, error: "" }
+  };
+
+  function store(k, v) { try { localStorage.setItem("mopr.werk." + k, v); } catch (e) {} }
+  function load(k) { try { return localStorage.getItem("mopr.werk." + k); } catch (e) { return null; } }
+  function $(s) { return app.querySelector(s); }
+  function $$(s) { return Array.prototype.slice.call(app.querySelectorAll(s)); }
+  function cleanArtist(a) { return String(a || "").replace(/\s*\(\d+\)/g, ""); }
+  function zahl(n) { return Number(n || 0).toLocaleString("de-DE"); }
+
+  // ---------- Orte ----------
+  function kinder(id) {
+    return Object.values(W.locations).filter(function (l) { return (l.parent_id || null) === (id || null); })
+      .sort(function (a, b) { return (a.sort_order || 0) - (b.sort_order || 0) || collator.compare(a.name, b.name); });
+  }
+  function raeume() { return kinder(null).filter(function (l) { return l.kind === "room"; }); }
+  function zeigtKuerzel() { return Object.values(W.locations).filter(function (l) { return l.kind === "shelf" || l.kind === "case"; }).length > 1; }
+  function fachKurz(id) {
+    var l = W.locations[id]; if (!l) return W.inbox;
+    var p = W.locations[l.parent_id];
+    if (l.kind === "compartment" && p && p.kuerzel && zeigtKuerzel()) return p.kuerzel + "·" + l.name;
+    if (l.kind === "stack") return l.name + (p ? " · " + p.name : "");
+    return l.name;
+  }
+  function raumVon(id) {
+    var l = W.locations[id], n = 0;
+    while (l && l.kind !== "room" && n++ < 10) l = W.locations[l.parent_id];
+    return l && l.kind === "room" ? l.id : null;
+  }
+  function inhalt() {
+    var m = {}; W.items.forEach(function (i) { var k = i.location_id || "neu"; (m[k] = m[k] || []).push(i); });
+    Object.keys(m).forEach(function (k) { m[k].sort(function (a, b) { return collator.compare(sortName(a.artist), sortName(b.artist)) || collator.compare(a.title, b.title); }); });
+    return m;
+  }
+  function sortName(a) { return String(a || "").replace(/\s*\(\d+\)$/, "").replace(/^(the|die|der|das)\s+/i, ""); }
+  function unterbaum(id) { var out = [id]; kinder(id).forEach(function (k) { out = out.concat(unterbaum(k.id)); }); return out; }
+  function plattenIn(id) { var ids = {}; unterbaum(id).forEach(function (x) { ids[x] = 1; }); return W.items.filter(function (i) { return ids[i.location_id]; }).length; }
+
+  // ---------- Anmeldung (wie /app, gleiche Sitzung) ----------
+  function renderLogin() {
+    var L = W.login, body;
+    if (L.step === "code") body = '<label for="code">Code aus der Mail an ' + esc(L.email) + '</label><input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="123456">' +
+      '<button class="btn primary" id="go">Anmelden</button><p class="note"><button class="link" id="back">Andere E-Mail</button></p>';
+    else body = '<label for="mail">E-Mail deines MOPR-Kontos</label><input id="mail" type="email" autocomplete="email" placeholder="du@beispiel.de" value="' + esc(L.email) + '">' +
+      '<button class="btn primary" id="go">Code schicken</button><p class="note">Dieselbe Anmeldung wie in der iPhone-App.</p>';
+    app.innerHTML = '<div class="login"><div class="logo">M<span class="o"></span>PR</div><div class="claim">Von Vinyl-Sammlern für Vinyl-Sammler.</div><div class="card">' + body +
+      (L.error ? '<p class="error">' + esc(L.error) + "</p>" : "") + '</div><p class="note">Testversion Desktop · <a href="../datenschutz.html">Datenschutz</a></p></div>';
+    var input = $("#code") || $("#mail"); if (input) input.focus();
+    $("#go").onclick = submitLogin;
+    $$("input").forEach(function (el) { el.onkeydown = function (e) { if (e.key === "Enter") submitLogin(); }; });
+    if ($("#back")) $("#back").onclick = function () { L.step = "mail"; L.error = ""; renderLogin(); };
+  }
+  async function submitLogin() {
+    var L = W.login; L.error = "";
+    try {
+      if (L.step === "mail") {
+        L.email = $("#mail").value.trim(); if (!L.email) throw new Error("Bitte E-Mail eingeben.");
+        var r = await sb.auth.signInWithOtp({ email: L.email, options: { shouldCreateUser: false } }); if (r.error) throw r.error;
+        L.step = "code";
+      } else {
+        var v = await sb.auth.verifyOtp({ email: L.email, token: $("#code").value.replace(/\s/g, ""), type: "email" }); if (v.error) throw v.error;
+      }
+    } catch (e) {
+      var m = (e && e.message) || "";
+      L.error = /not allowed|signup|not found/i.test(m) ? "Zu dieser E-Mail gibt es kein MOPR-Konto." : /expired|invalid/i.test(m) ? "Der Code stimmt nicht oder ist abgelaufen." : "Das hat nicht geklappt: " + m;
+    }
+    if (!W.user) renderLogin();
+  }
+
+  // ---------- Laden ----------
+  async function loadAll() {
+    app.innerHTML = '<div class="boot"><span class="logo">M<span class="o"></span>PR</span></div>';
+    var items = [], from = 0;
+    for (;;) {
+      var r = await sb.from("collection").select(COLUMNS).order("created_at", { ascending: true }).range(from, from + 999);
+      if (r.error) { app.innerHTML = '<div class="login"><div class="card"><p>Die Sammlung konnte nicht geladen werden.</p><p class="muted">' + esc(r.error.message) + "</p></div></div>"; return; }
+      items = items.concat(r.data); if (r.data.length < 1000) break; from += 1000;
+    }
+    W.items = items;
+    await ladeOrte();
+    var ein = await sb.from("nutzer_einstellungen").select("eingang_name").maybeSingle();
+    W.inbox = (ein.data && ein.data.eingang_name) || "Neuzugänge";
+    if (!W.raum || !W.locations[W.raum]) W.raum = (raeume()[0] || {}).id || "unterwegs";
+    render();
+  }
+  async function ladeOrte() {
+    var l = await sb.from("locations").select(LOC);
+    if (l.error) throw l.error;
+    W.locations = {}; l.data.forEach(function (x) { W.locations[x.id] = x; });
+  }
+
+  // ---------- Rahmen ----------
+  function render() {
+    app.innerHTML = '<div class="wk-shell">' +
+      '<header class="top"><span class="logo">M<span class="o"></span>PR</span><nav class="tabs">' +
+      tab("lager", "Lager") + tab("werkstatt", "Werkstatt") + '<a class="tab" href="../app/">Sammlung</a>' +
+      '<button class="tab" disabled title="kommt">Plattenzimmer</button></nav>' +
+      '<div class="who"><span class="test">Testversion</span>' + esc(W.user.email || "") + ' <button class="btn" id="logout">Abmelden</button></div></header>' +
+      '<div class="wk-main" id="main"></div>' +
+      // Pflichtsatz Discogs (#173) – Cover kommen von Discogs
+      '<footer class="legal">This application uses Discogs\' API but is not affiliated with, sponsored or endorsed by Discogs. \'Discogs\' is a trademark of Zink Media, LLC.</footer>' +
+      (W.meldung ? '<div class="wk-meldung" id="meldung">' + esc(W.meldung) + "</div>" : "") + "</div>";
+    $("#logout").onclick = function () { sb.auth.signOut(); };
+    $$("[data-bereich]").forEach(function (b) { b.onclick = function () { W.bereich = b.dataset.bereich; store("bereich", W.bereich); W.meldung = ""; render(); }; });
+    if (W.bereich === "werkstatt") renderWerkstatt(); else renderLager();
+    if (W.meldung) setTimeout(function () { var m = $("#meldung"); if (m) m.classList.add("weg"); }, 3500);
+  }
+  function tab(k, t) { return '<button class="tab' + (W.bereich === k ? " on" : "") + '" data-bereich="' + k + '">' + t + "</button>"; }
+  function melden(t) { W.meldung = t; }
+
+  // =====================================================================
+  // LAGER
+  // =====================================================================
+  function renderLager() {
+    var m = inhalt(), raumOpts = raeume().map(function (r) { return '<option value="' + esc(r.id) + '"' + (r.id === W.raum ? " selected" : "") + ">" + esc(r.name.toUpperCase()) + "</option>"; }).join("");
+    var unterwegs = kinder(null).filter(function (l) { return l.kind === "case"; });
+    if (unterwegs.length) raumOpts += '<option value="unterwegs"' + (W.raum === "unterwegs" ? " selected" : "") + ">UNTERWEGS</option>";
+    var moebel = W.raum === "unterwegs" ? unterwegs : kinder(W.raum).filter(function (l) { return l.kind === "shelf" || l.kind === "case"; });
+    var nRegal = moebel.filter(function (l) { return l.kind === "shelf"; }).length, nKiste = moebel.length - nRegal;
+    var nPl = W.raum === "unterwegs" ? unterwegs.reduce(function (s, l) { return s + plattenIn(l.id); }, 0) : plattenIn(W.raum);
+    $("#main").innerHTML = '<div class="lager">' +
+      '<aside class="quelle" id="quelle"></aside>' +
+      '<section class="buehne"><div class="raumkopf"><label class="sr" for="raum">Raum</label>' +
+      '<div class="pappschild"><select id="raum">' + raumOpts + '</select></div>' +
+      '<div class="raumzeile">' + [nRegal ? nRegal + (nRegal === 1 ? " REGAL" : " REGALE") : "", nKiste ? nKiste + (nKiste === 1 ? " KISTE/TASCHE" : " KISTEN & TASCHEN") : "", zahl(nPl) + " PLATTEN"].filter(Boolean).join(" · ") + "</div></div>" +
+      '<div class="raum" id="raumbild"></div>' +
+      '<div class="raumhilfe">Mausrad = Zoom · Ziehen = verschieben · Doppelklick = ganzes Zimmer · Fach anklicken = Inhalt links</div></section></div>';
+    $("#raum").onchange = function () { W.raum = this.value; store("raum", W.raum); W.vb = null; W.licht = null; if (W.quelle !== "suche") W.quelle = "neu"; render(); };
+    zeichneRaum(moebel, m);
+    renderQuelle(m);
+  }
+
+  function zeichneRaum(moebel, m) {
+    var box = $("#raumbild");
+    if (!moebel.length) {
+      box.innerHTML = '<div class="leer"><p>In diesem Raum steht noch nichts.</p><button class="btn" id="zurwerk">In der Werkstatt ein Regal anlegen</button></div>';
+      $("#zurwerk").onclick = function () { W.bereich = "werkstatt"; W.sel = { typ: "raum", id: W.raum }; store("bereich", "werkstatt"); render(); };
+      return;
+    }
+    var x = 0, boden = 0, s = "", hMax = 0, kuerzel = zeigtKuerzel(), teile = [];
+    W.pos = {};
+    moebel.forEach(function (l) {
+      var r;
+      if (l.kind === "shelf") {
+        var orte = {}; kinder(l.id).forEach(function (k) { orte[String(k.name).toUpperCase()] = k; });
+        r = Z.regal(l, x, boden, { orte: orte, inhalt: m, licht: W.licht });
+      } else r = Z.kiste(l, x, boden, (m[l.id] || []).length + kinder(l.id).reduce(function (s2, k) { return s2 + (m[k.id] || []).length; }, 0), l.id === W.licht);
+      teile.push({ l: l, x: x, r: r });
+      W.pos[l.id] = { x: x, y: boden - r.h, w: r.w, h: r.h };
+      x += r.w + 30;
+    });
+    // Namen über den Möbeln: gleiche Größe für alle, passend zur Raumbreite
+    var fs = Math.max(2.5, Math.min(14, (x - 30) / 70));
+    teile.forEach(function (t) {
+      s += t.r.svg + '<text x="' + (t.x + t.r.w / 2) + '" y="' + (boden - t.r.h - fs * .7) + '" text-anchor="middle" font-size="' + fs + '" class="moebelname">' +
+        esc(String(t.l.name).toUpperCase() + (kuerzel && t.l.kuerzel ? " · " + t.l.kuerzel : "")) + "</text>";
+      hMax = Math.max(hMax, t.r.h + fs * 2);
+    });
+    var breite = x - 30, pad = 20;
+    var ganz = { x: -pad, y: -hMax - pad, w: breite + 2 * pad, h: hMax + 2 * pad + 10 };
+    W.ganz = ganz;
+    if (!W.vb) W.vb = Object.assign({}, ganz);
+    // „Wo steht sie?“: auf das Möbel zoomen, in dem das Fach steht
+    if (W.zuMoebel) {
+      var zl = W.locations[W.zuMoebel], mid = zl && W.pos[zl.id] ? zl.id : zl && W.pos[zl.parent_id] ? zl.parent_id : null;
+      if (mid) { var q = W.pos[mid], rand = Math.max(20, q.w * .12); W.vb = { x: q.x - rand, y: q.y - rand - fs * 2, w: q.w + 2 * rand, h: q.h + 2 * rand + fs * 2 }; }
+      W.zuMoebel = null;
+    }
+    box.innerHTML = '<svg id="rsvg" class="rsvg' + (W.licht ? " mitlicht" : "") + '" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMax meet">' +
+      '<defs><filter id="weich" x="-10%" y="-10%" width="120%" height="130%"><feGaussianBlur stdDeviation="1.4"/></filter></defs>' +
+      '<rect x="' + (ganz.x - 4000) + '" y="0" width="' + (ganz.w + 8000) + '" height="' + (ganz.h * .12 + 12) + '" fill="url(#boden)" class="boden"/>' +
+      '<linearGradient id="boden" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A2618"/><stop offset=".04" stop-color="#2B1C12"/><stop offset="1" stop-color="#1A110B"/></linearGradient>' +
+      s + "</svg>";
+    setzeVb();
+    zoomen($("#rsvg"));
+  }
+  function setzeVb() { var v = W.vb, el = $("#rsvg"); if (el) el.setAttribute("viewBox", [v.x, v.y, v.w, v.h].join(" ")); }
+
+  // Mausrad = Zoom um den Zeiger, Ziehen = verschieben, Klick auf Fach = Inhalt, Doppelklick = ganzes Zimmer
+  function zoomen(el) {
+    if (!el) return;
+    function punkt(e) { var r = el.getBoundingClientRect(), v = W.vb, s = Math.max(v.w / r.width, v.h / r.height);
+      var ox = (r.width - v.w / s) / 2, oy = r.height - v.h / s; return { x: v.x + (e.clientX - r.left - ox) * s, y: v.y + (e.clientY - r.top - oy) * s, s: s }; }
+    el.addEventListener("wheel", function (e) {
+      e.preventDefault();
+      var d = Math.max(-120, Math.min(120, e.deltaY)), p = punkt(e), f = Math.exp(d * (e.ctrlKey ? 0.01 : 0.0012)), v = W.vb, g = W.ganz;
+      // höchstens so nah, dass ein Fach gut lesbar ist (ca. 70 cm Breite im Bild), nie kleiner als das ganze Zimmer
+      var w = Math.min(g.w * 1.05, Math.max(Math.min(g.w, 70), v.w * f)), k = w / v.w;
+      W.vb = { x: p.x - (p.x - v.x) * k, y: p.y - (p.y - v.y) * k, w: w, h: v.h * k };
+      setzeVb();
+    }, { passive: false });
+    var start = null;
+    el.addEventListener("pointerdown", function (e) { start = { x: e.clientX, y: e.clientY, vb: Object.assign({}, W.vb), weg: 0, p: punkt(e) }; el.setPointerCapture(e.pointerId); });
+    el.addEventListener("pointermove", function (e) {
+      if (!start) return;
+      var dx = e.clientX - start.x, dy = e.clientY - start.y; start.weg = Math.max(start.weg, Math.abs(dx) + Math.abs(dy));
+      if (start.weg < 5) return;
+      el.classList.add("zieht");
+      W.vb = { x: start.vb.x - dx * start.p.s, y: start.vb.y - dy * start.p.s, w: start.vb.w, h: start.vb.h }; setzeVb();
+    });
+    el.addEventListener("pointerup", function (e) {
+      el.classList.remove("zieht");
+      var war = start; start = null;
+      if (!war || war.weg >= 5) return;
+      var t = document.elementFromPoint(e.clientX, e.clientY), g = t && t.closest ? t.closest(".fach.klick") : null;
+      if (g) { W.licht = g.dataset.loc; W.quelle = g.dataset.loc; renderLager(); }
+    });
+    el.addEventListener("dblclick", function () { W.vb = Object.assign({}, W.ganz); setzeVb(); });
+  }
+
+  // ---------- Quelle links: Neuzugänge · Stapel · Fach · Suche ----------
+  function renderQuelle(m) {
+    var box = $("#quelle"), stapel = Object.values(W.locations).filter(function (l) { return l.kind === "stack" && (m[l.id] || []).length; });
+    var knoepfe = '<button class="qk' + (W.quelle === "neu" ? " on" : "") + '" data-q="neu">' + esc(W.inbox) + " <b>" + zahl((m.neu || []).length) + "</b></button>" +
+      stapel.map(function (l) { return '<button class="qk' + (W.quelle === l.id ? " on" : "") + '" data-q="' + esc(l.id) + '">' + esc(fachKurz(l.id)) + " <b>" + zahl(m[l.id].length) + "</b></button>"; }).join("");
+    var titel, liste;
+    if (W.quelle === "suche") {
+      var q = W.q.trim().toLowerCase();
+      liste = q.length < 2 ? [] : W.items.filter(function (i) { return [i.artist, i.title].some(function (v) { return v && String(v).toLowerCase().indexOf(q) >= 0; }); }).slice(0, 200);
+      titel = q.length < 2 ? "Mindestens zwei Buchstaben" : liste.length + " gefunden";
+    } else if (W.quelle === "neu") { liste = m.neu || []; titel = W.inbox; }
+    else { liste = m[W.quelle] || []; titel = fachKurz(W.quelle); }
+    box.innerHTML = '<input type="search" id="q" placeholder="Platte suchen – wo steht sie?" value="' + esc(W.q) + '">' +
+      '<div class="qknoepfe">' + knoepfe + (W.licht && W.quelle === W.licht ? "" : "") + "</div>" +
+      '<div class="qtitel"><span>' + esc(titel) + "</span>" + (W.quelle !== "suche" && W.quelle !== "neu" ? '<span class="muted">' + zahl(liste.length) + " Platten</span>" : "") + "</div>" +
+      (W.quelle === "suche" ? '<ul class="treffer">' + liste.map(function (i) {
+        return '<li data-id="' + esc(i.id) + '">' + cover(i, "klein") + '<span class="tt"><b>' + esc(cleanArtist(i.artist)) + "</b><br>" + esc(i.title) + '</span><span class="ort">' + esc(i.location_id ? fachKurz(i.location_id) : W.inbox) + "</span></li>"; }).join("") + "</ul>"
+        : liste.length ? '<div class="covers">' + liste.map(function (i) {
+          return '<div class="cv" title="' + esc(cleanArtist(i.artist) + " – " + i.title) + '">' + cover(i) + '<div class="ca">' + esc(cleanArtist(i.artist)) + "</div></div>"; }).join("") + "</div>"
+          : '<p class="muted leertext">' + (W.quelle === "neu" ? "Keine neuen Platten." : "Hier steht noch nichts.") + "</p>");
+    var t;
+    $("#q").oninput = function (e) { clearTimeout(t); t = setTimeout(function () { W.q = e.target.value; W.quelle = W.q.trim() ? "suche" : "neu"; renderQuelle(inhalt()); var el = $("#q"); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }, 180); };
+    $$(".qk").forEach(function (b) { b.onclick = function () { W.quelle = b.dataset.q; W.q = ""; renderQuelle(inhalt()); }; });
+    $$(".treffer li").forEach(function (li) { li.onclick = function () { wo(li.dataset.id); }; });
+  }
+  function cover(i, k) {
+    return '<span class="img' + (k ? " " + k : "") + '">' + (i.cover_url ? '<img loading="lazy" alt="" src="' + esc(i.cover_url) + '">' : '<span class="ph">' + esc(cleanArtist(i.artist).slice(0, 18)) + "</span>") + "</span>";
+  }
+
+  // „Wo steht sie?“: Raum wechseln, Fach leuchtet, Inhalt links
+  function wo(id) {
+    var i = W.items.find(function (x) { return x.id === id; }); if (!i) return;
+    if (!i.location_id) { W.quelle = "neu"; W.q = ""; melden("„" + i.title + "“ liegt bei den " + W.inbox + "."); render(); return; }
+    var l = W.locations[i.location_id], raum = raumVon(i.location_id) || (l && l.kind === "case" && !l.parent_id ? "unterwegs" : W.raum);
+    W.raum = raum; store("raum", raum); W.vb = null;
+    var ziel = l && l.kind === "compartment" ? l.id : l && l.kind === "case" ? l.id : (W.locations[l && l.parent_id] && W.locations[l.parent_id].kind === "case" ? l.parent_id : l.id);
+    W.licht = ziel; W.quelle = i.location_id; W.q = ""; W.zuMoebel = ziel;
+    melden("„" + i.title + "“ steht in " + fachKurz(i.location_id) + ".");
+    render();
+  }
+
+  // =====================================================================
+  // WERKSTATT
+  // =====================================================================
+  var ARTEN = { shelf: "Regal", "case": "Kiste, Tasche oder Koffer" };
+  var OB = [["weiss", "Weiß"], ["nussbaum", "Nussbaum"], ["eiche", "Eiche"], ["schwarz", "Schwarz"]];
+
+  function renderWerkstatt() {
+    if (!W.sel) { var r0 = raeume()[0]; W.sel = r0 ? { typ: "raum", id: r0.id } : { typ: "neuRaum" }; }
+    var h = '<div class="werkbank"><aside class="baum"><div class="baumkopf"><span>RÄUME</span><button class="btn klein" id="neuraum">+ Raum</button></div>';
+    raeume().forEach(function (r, i, all) {
+      h += zeile(r, "raum", 0);
+      kinder(r.id).filter(function (k) { return k.kind === "shelf" || k.kind === "case"; }).forEach(function (k) { h += zeile(k, k.kind === "shelf" ? "regal" : "kiste", 1); });
+      if (W.sel && W.sel.id === r.id) h += '<div class="baumplus"><button class="btn klein" data-neu="neuRegal">+ Regal</button><button class="btn klein" data-neu="neuKiste">+ Kiste/Tasche</button></div>';
+    });
+    var ohne = kinder(null).filter(function (l) { return l.kind === "case"; });
+    h += '<div class="baumgruppe">UNTERWEGS (OHNE RAUM)</div>';
+    ohne.forEach(function (k) { h += zeile(k, "kiste", 1); });
+    h += '<div class="baumplus"><button class="btn klein" data-neu="neuKisteOhne">+ Tasche/Koffer</button></div>';
+    h += '</aside><section class="form" id="form"></section></div>';
+    $("#main").innerHTML = h;
+    $("#neuraum").onclick = function () { W.sel = { typ: "neuRaum" }; renderWerkstatt(); };
+    $$("[data-sel]").forEach(function (b) { b.onclick = function () { W.sel = { typ: b.dataset.typ, id: b.dataset.sel }; W.bau = false; renderWerkstatt(); }; });
+    $$("[data-neu]").forEach(function (b) { b.onclick = function () {
+      var t = b.dataset.neu; W.sel = t === "neuKisteOhne" ? { typ: "neuKiste", parent: null } : { typ: t, parent: W.sel.id }; renderWerkstatt(); }; });
+    renderForm();
+  }
+  function zeile(l, typ, tiefe) {
+    var n = plattenIn(l.id), on = W.sel && W.sel.id === l.id;
+    return '<button class="bz t' + tiefe + (on ? " on" : "") + '" data-sel="' + esc(l.id) + '" data-typ="' + typ + '">' +
+      '<span class="bn">' + esc(typ === "raum" ? l.name.toUpperCase() : l.name) + (l.kuerzel ? ' <i>' + esc(l.kuerzel) + "</i>" : "") + "</span>" +
+      '<span class="bc">' + (n ? zahl(n) : "") + "</span></button>";
+  }
+
+  function renderForm() {
+    var f = $("#form"), s = W.sel, l = s.id ? W.locations[s.id] : null;
+    if (s.typ === "neuRaum") {
+      f.innerHTML = '<h2>Neuer Raum</h2><p class="muted">Wo stehen deine Platten? Zum Beispiel Wohnzimmer, Musikzimmer, Keller.</p>' +
+        feld("nm", "Name", "") + '<button class="btn primary" id="ok">Raum anlegen</button>';
+      $("#nm").focus(); $("#ok").onclick = function () { neuerRaum($("#nm").value); };
+      enter("#nm", "#ok"); return;
+    }
+    if (s.typ === "neuRegal") {
+      f.innerHTML = '<h2>Neues Regal in ' + esc(W.locations[s.parent].name) + "</h2>" +
+        '<p class="muted">Erst das Grundraster (wie ein Kallax 4 × 4). Besondere Regale danach mit „Aufbau aus Foto“ genau nachbauen.</p>' +
+        feld("nm", "Name im Zimmer", "") +
+        '<div class="zwei"><div><label for="rw">Reihen</label><input id="rw" type="number" min="1" max="26" value="4"></div><div><label for="sp">Fächer je Reihe</label><input id="sp" type="number" min="1" max="30" value="4"></div></div>' +
+        obWahl("weiss") + '<button class="btn primary" id="ok">Regal anlegen</button>';
+      $("#nm").focus(); obBinden();
+      $("#ok").onclick = function () { neuesRegal(s.parent, $("#nm").value, Number($("#rw").value), Number($("#sp").value), W.obWahl || "weiss"); };
+      return;
+    }
+    if (s.typ === "neuKiste") {
+      f.innerHTML = "<h2>Neue Kiste, Tasche oder Koffer" + (s.parent ? " in " + esc(W.locations[s.parent].name) : " (unterwegs)") + "</h2>" +
+        '<p class="muted">' + (s.parent ? "Steht im Raum (z. B. Plattenkiste am Boden)." : "Geht mit dir mit (z. B. DJ-Tasche, Plattenkoffer).") + "</p>" +
+        feld("nm", "Name", "") + '<button class="btn primary" id="ok">Anlegen</button>';
+      $("#nm").focus(); $("#ok").onclick = function () { neueKiste(s.parent, $("#nm").value); }; enter("#nm", "#ok");
+      return;
+    }
+    if (!l) { W.sel = null; renderWerkstatt(); return; }
+    var n = plattenIn(l.id);
+    if (s.typ === "raum") {
+      var mb = kinder(l.id).filter(function (k) { return k.kind === "shelf" || k.kind === "case"; });
+      f.innerHTML = "<h2>" + esc(l.name) + '</h2><p class="muted">' + mb.length + " Möbel · " + zahl(n) + " Platten</p>" +
+        feldMitKnopf("nm", "Name", l.name, "Umbenennen") +
+        '<div class="reihe"><button class="btn" id="hoch">↑ Nach oben</button><button class="btn" id="runter">↓ Nach unten</button>' +
+        '<button class="btn" id="ansehen">Im Lager ansehen</button></div>' +
+        '<div class="reihe"><button class="btn primary halb" data-neu2="neuRegal">+ Regal</button><button class="btn halb" data-neu2="neuKiste">+ Kiste/Tasche</button></div>' +
+        loeschKnopf(n, "Raum");
+      $("#nm-ok").onclick = function () { umbenennen(l, $("#nm").value); };
+      $("#hoch").onclick = function () { reihenfolge(l, -1); }; $("#runter").onclick = function () { reihenfolge(l, 1); };
+      $("#ansehen").onclick = function () { W.raum = l.id; store("raum", l.id); W.vb = null; W.bereich = "lager"; store("bereich", "lager"); render(); };
+      $$("[data-neu2]").forEach(function (b) { b.onclick = function () { W.sel = { typ: b.dataset.neu2, parent: l.id }; renderWerkstatt(); }; });
+      if ($("#weg")) $("#weg").onclick = function () { loeschen(l); };
+      return;
+    }
+    // Regal / Kiste
+    var istRegal = l.kind === "shelf", raumOpts = '<option value="">' + (istRegal ? "– bitte wählen –" : "Unterwegs (ohne Raum)") + "</option>" + raeume().map(function (r) {
+      return '<option value="' + esc(r.id) + '"' + (r.id === l.parent_id ? " selected" : "") + ">" + esc(r.name) + "</option>"; }).join("");
+    var h = "<h2>" + esc(l.name) + '</h2><p class="muted">' + ARTEN[l.kind] + " · " + zahl(n) + " Platten" + (istRegal && l.aufbau ? " · eigener Aufbau" + (l.aufbau.modell ? " (" + esc(l.aufbau.modell) + ")" : "") : istRegal ? " · Raster " + (l.grid_rows || "?") + " × " + (l.grid_cols || "?") : "") + "</p>";
+    if (istRegal) h += '<div class="vorschau" id="vorschau"></div>';
+    h += feldMitKnopf("nm", "Name im Zimmer", l.name, "Umbenennen") + feldMitKnopf("kz", "Kürzel (1–3 Zeichen, z. B. T für T·B3)", l.kuerzel || "", "Ändern") +
+      '<div><label for="rm">Raum</label><select id="rm">' + raumOpts + "</select></div>";
+    if (istRegal) {
+      h += obWahl(l.oberflaeche || "weiss");
+      if (!l.aufbau) h += '<div class="zwei"><div><label for="rw">Reihen</label><input id="rw" type="number" min="1" max="26" value="' + (l.grid_rows || 4) + '"></div>' +
+        '<div><label for="sp">Fächer je Reihe</label><input id="sp" type="number" min="1" max="30" value="' + (l.grid_cols || 4) + '"></div></div>' +
+        '<button class="btn" id="raster">Raster übernehmen</button>';
+      h += '<div class="zwei"><div><label for="kp">Platten je Fach (ca.)</label><input id="kp" type="number" min="1" max="1000" value="' + (l.capacity || 80) + '"></div><div class="unten"><button class="btn" id="kp-ok">Speichern</button></div></div>';
+      h += '<button class="btn bau" id="bau">' + (l.aufbau ? "Aufbau bearbeiten (Maße, Türen, Schubladen)" : "Genau nachbauen: Aufbau aus Foto oder Maßen") + "</button>";
+    } else {
+      h += '<div class="zwei"><div><label for="kp">Platten (ca.)</label><input id="kp" type="number" min="1" max="1000" value="' + (l.capacity || 80) + '"></div><div class="unten"><button class="btn" id="kp-ok">Speichern</button></div></div>';
+    }
+    h += '<div class="reihe"><button class="btn" id="hoch">↑ Nach oben</button><button class="btn" id="runter">↓ Nach unten</button>' +
+      (l.parent_id || !istRegal ? '<button class="btn" id="ansehen">Im Lager ansehen</button>' : "") + "</div>" + loeschKnopf(n, ARTEN[l.kind]);
+    f.innerHTML = h + '<div id="baubox"></div>';
+    if (istRegal) vorschau(l);
+    $("#nm-ok").onclick = function () { umbenennen(l, $("#nm").value); };
+    $("#kz-ok").onclick = function () { kuerzel(l, $("#kz").value); };
+    $("#rm").onchange = function () { if (istRegal && !this.value) return; feld1(l, { parent_id: this.value || null }, "Raum geändert."); };
+    $("#kp-ok").onclick = function () { var v = Math.round(Number($("#kp").value)); if (v >= 1 && v <= 1000) feld1(l, { capacity: v }, "Gespeichert."); };
+    $("#hoch").onclick = function () { reihenfolge(l, -1); }; $("#runter").onclick = function () { reihenfolge(l, 1); };
+    if ($("#ansehen")) $("#ansehen").onclick = function () { W.raum = l.parent_id || "unterwegs"; store("raum", W.raum); W.vb = null; W.licht = null; W.bereich = "lager"; store("bereich", "lager"); render(); };
+    if ($("#weg")) $("#weg").onclick = function () { loeschen(l); };
+    if (istRegal) {
+      obBinden(function (ob) { feld1(l, { oberflaeche: ob }, "Oberfläche: " + OB.filter(function (o) { return o[0] === ob; })[0][1] + "."); });
+      if ($("#raster")) $("#raster").onclick = function () { raster(l, Math.round(Number($("#rw").value)), Math.round(Number($("#sp").value))); };
+      $("#bau").onclick = function () { bauen(l); };
+      if (W.bau === l.id) bauen(l);
+    }
+  }
+  function feld(id, label, wert) { return '<div><label for="' + id + '">' + label + '</label><input id="' + id + '" type="text" maxlength="80" value="' + esc(wert) + '"></div>'; }
+  function feldMitKnopf(id, label, wert, knopf) {
+    return '<div><label for="' + id + '">' + label + '</label><div class="mitknopf"><input id="' + id + '" type="text" maxlength="' + (id === "kz" ? 3 : 80) + '" value="' + esc(wert) + '"><button class="btn" id="' + id + '-ok">' + knopf + "</button></div></div>";
+  }
+  function enter(feldSel, knopfSel) { $(feldSel).onkeydown = function (e) { if (e.key === "Enter") $(knopfSel).click(); }; }
+  function obWahl(akt) {
+    W.obWahl = akt;
+    return '<div><label>Oberfläche</label><div class="seg ob">' + OB.map(function (o) {
+      return '<button data-ob="' + o[0] + '" class="' + (akt === o[0] ? "on" : "") + '"><span class="farbe" style="background:' + Z.FARBEN[o[0]].holz + '"></span>' + o[1] + "</button>"; }).join("") + "</div></div>";
+  }
+  function obBinden(cb) { $$(".ob button").forEach(function (b) { b.onclick = function () { W.obWahl = b.dataset.ob; $$(".ob button").forEach(function (x) { x.classList.toggle("on", x === b); }); if (cb) cb(b.dataset.ob); }; }); }
+  function loeschKnopf(n, was) {
+    return n ? '<p class="muted klein">Löschen geht erst, wenn hier keine Platten mehr stehen (' + zahl(n) + ").</p>"
+      : '<button class="btn gefahr" id="weg">' + esc(was) + " löschen</button>";
+  }
+  function vorschau(l) {
+    var orte = {}, m = inhalt(); kinder(l.id).forEach(function (k) { orte[String(k.name).toUpperCase()] = k; });
+    var r = Z.regal(l, 0, 0, { orte: orte, inhalt: m });
+    $("#vorschau").innerHTML = '<svg class="vsvg" viewBox="' + [-6, -r.h - 6, r.w + 12, r.h + 12].join(" ") + '" xmlns="http://www.w3.org/2000/svg">' +
+      '<defs><filter id="weich"><feGaussianBlur stdDeviation="1.2"/></filter></defs>' + r.svg + "</svg>";
+  }
+  // Bestehende Regal-Werkstatt (Foto, Maße, Türen, Schubladen) für genau dieses Regal
+  function bauen(l) {
+    W.bau = l.id;
+    var box = $("#baubox"); if (!box || !window.MOPRRegal) return;
+    box.innerHTML = '<div class="baukopf"><h3>Aufbau „' + esc(l.name) + '“</h3><button class="btn" id="bauzu">Schließen</button></div><div id="werk"></div>';
+    $("#bauzu").onclick = async function () { W.bau = false; await ladeOrte(); renderWerkstatt(); };
+    window.MOPRRegal.render($("#werk"), { sb: sb, locations: W.locations, items: W.items, esc: esc, collator: collator, start: l.id, nurDieses: true });
+    $("#baubox").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  // ---------- Schreiben (jede Änderung lädt die Orte neu) ----------
+  async function schreib(fn, ok) {
+    if (W.busy) return; W.busy = true;
+    try { var r = await fn(); if (r && r.error) throw r.error; await ladeOrte(); melden(ok); }
+    catch (e) { melden("Das hat nicht geklappt: " + fehlerText(e)); }
+    W.busy = false; render();
+  }
+  function fehlerText(e) {
+    var m = (e && (e.message || e.details)) || String(e);
+    if (/kuerzel/i.test(m) && /unique|duplicate/i.test(m)) return "Dieses Kürzel ist schon vergeben.";
+    if (/kuerzel/i.test(m)) return "Kürzel: nur A–Z und 0–9, höchstens 3 Zeichen.";
+    return m;
+  }
+  function naechsteOrdnung(parent) { return kinder(parent).reduce(function (s, k) { return Math.max(s, k.sort_order || 0); }, 0) + 1; }
+  function normal(t) { return String(t || "").trim().replace(/\s+/g, " ").slice(0, 80); }
+
+  // Kürzel wie in der App (RegalKuerzel.swift): Großbuchstaben, Umlaute aufgelöst, A–Z/0–9, höchstens 3
+  function kNorm(t) { return String(t || "").replace(/ß/g, "S").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 3); }
+  function kVorschlag(name, ausser) {
+    var vergeben = {}; Object.values(W.locations).forEach(function (l) { if (l.kuerzel && l.id !== ausser) vergeben[l.kuerzel] = 1; });
+    var b = kNorm(name).charAt(0) || "R"; if (!vergeben[b]) return b;
+    for (var n = 2; n < 100; n++) if (!vergeben[b + n]) return b + n;
+    return b;
+  }
+
+  function neuerRaum(name) {
+    name = normal(name); if (!name) return;
+    schreib(async function () {
+      var r = await sb.from("locations").insert({ name: name, kind: "room", parent_id: null, sort_order: naechsteOrdnung(null) }).select("id").single();
+      if (!r.error) W.sel = { typ: "raum", id: r.data.id };
+      return r;
+    }, "Raum „" + name + "“ angelegt.");
+  }
+  function neuesRegal(parent, name, rows, cols, ob) {
+    name = normal(name); if (!name) return;
+    if (!(rows >= 1 && rows <= 26 && cols >= 1 && cols <= 30)) { melden("Reihen 1–26, Fächer 1–30."); render(); return; }
+    schreib(async function () {
+      var r = await sb.from("locations").insert({ name: name, kind: "shelf", parent_id: parent, sort_order: naechsteOrdnung(parent), grid_rows: rows, grid_cols: cols,
+        kuerzel: kVorschlag(name), oberflaeche: ob }).select(LOC).single();
+      if (r.error) return r;
+      var faecher = [];
+      for (var i = 1; i <= rows; i++) for (var j = 1; j <= cols; j++)
+        faecher.push({ parent_id: r.data.id, name: String.fromCharCode(64 + i) + j, kind: "compartment", grid_row: i, grid_col: j, sort_order: (i - 1) * cols + j });
+      var f = await sb.from("locations").insert(faecher);
+      W.sel = { typ: "regal", id: r.data.id };
+      return f;
+    }, "Regal „" + name + "“ mit " + rows * cols + " Fächern angelegt.");
+  }
+  function neueKiste(parent, name) {
+    name = normal(name); if (!name) return;
+    schreib(async function () {
+      var r = await sb.from("locations").insert({ name: name, kind: "case", parent_id: parent || null, sort_order: naechsteOrdnung(parent || null), kuerzel: kVorschlag(name) }).select("id").single();
+      if (!r.error) W.sel = { typ: "kiste", id: r.data.id };
+      return r;
+    }, "„" + name + "“ angelegt.");
+  }
+  function umbenennen(l, name) { name = normal(name); if (!name || name === l.name) return; feld1(l, { name: name }, "Umbenannt in „" + name + "“."); }
+  function feld1(l, upd, ok) { schreib(function () { return sb.from("locations").update(upd).eq("id", l.id); }, ok); }
+  function kuerzel(l, t) {
+    var k = kNorm(t);
+    if (!k) { melden("Bitte ein Kürzel eingeben (1–3 Zeichen)."); render(); return; }
+    var an = Object.values(W.locations).filter(function (x) { return x.kuerzel === k && x.id !== l.id; })[0];
+    if (an) { melden("„" + k + "“ ist schon vergeben – an „" + an.name + "“."); render(); return; }
+    feld1(l, { kuerzel: k }, "Kürzel „" + k + "“ gespeichert.");
+  }
+  function reihenfolge(l, dir) {
+    var g = kinder(l.parent_id).filter(function (k) { return l.kind === "room" ? k.kind === "room" : k.kind !== "compartment"; });
+    var i = g.findIndex(function (k) { return k.id === l.id; }), j = i + dir;
+    if (j < 0 || j >= g.length) return;
+    var tmp = g[i]; g[i] = g[j]; g[j] = tmp;
+    schreib(async function () {
+      for (var n = 0; n < g.length; n++) if ((g[n].sort_order || 0) !== n + 1) { var r = await sb.from("locations").update({ sort_order: n + 1 }).eq("id", g[n].id); if (r.error) return r; }
+    }, "Reihenfolge geändert.");
+  }
+  function loeschen(l) {
+    if (plattenIn(l.id)) return;   // Schutz: nie Platten heimlich zu den Neuzugängen schieben
+    var unter = unterbaum(l.id).length - 1;
+    if (!confirm("„" + l.name + "“" + (unter ? " und " + unter + " leere Fächer/Orte darin" : "") + " löschen? Das lässt sich nicht rückgängig machen.")) return;
+    schreib(function () { W.sel = null; return sb.from("locations").delete().eq("id", l.id); }, "„" + l.name + "“ gelöscht.");
+  }
+  // Raster ändern wie die App (applyGrid, #185): volle Fächer außerhalb sperren, leere außerhalb löschen, fehlende anlegen
+  function raster(l, rows, cols) {
+    if (!(rows >= 1 && rows <= 26 && cols >= 1 && cols <= 30)) { melden("Reihen 1–26, Fächer 1–30."); render(); return; }
+    var kids = kinder(l.id), m = inhalt();
+    function pos(k) { if (k.grid_row && k.grid_col) return [k.grid_row, k.grid_col]; var t = String(k.name).toUpperCase(), c = t.charCodeAt(0) - 64, n = parseInt(t.slice(1), 10); return c >= 1 && c <= 26 && n > 0 ? [c, n] : null; }
+    var aussen = kids.filter(function (k) { var p = pos(k); return p && (p[0] > rows || p[1] > cols); });
+    var voll = aussen.filter(function (k) { return plattenIn(k.id); });
+    if (voll.length) { melden("Geht nicht: " + voll.map(function (k) { return k.name + " (" + plattenIn(k.id) + ")"; }).join(", ") + " – erst umräumen."); render(); return; }
+    schreib(async function () {
+      var r = await sb.from("locations").update({ grid_rows: rows, grid_cols: cols }).eq("id", l.id); if (r.error) return r;
+      var byName = {}; kids.forEach(function (k) { if (!byName[String(k.name).toUpperCase()]) byName[String(k.name).toUpperCase()] = k; });
+      var neu = [];
+      for (var i = 1; i <= rows; i++) for (var j = 1; j <= cols; j++) {
+        var name = String.fromCharCode(64 + i) + j, o = (i - 1) * cols + j, alt = byName[name];
+        if (alt) { if (alt.grid_row !== i || alt.grid_col !== j || alt.sort_order !== o) { var u = await sb.from("locations").update({ grid_row: i, grid_col: j, sort_order: o }).eq("id", alt.id); if (u.error) return u; } }
+        else neu.push({ parent_id: l.id, name: name, kind: "compartment", grid_row: i, grid_col: j, sort_order: o });
+      }
+      if (neu.length) { var ins = await sb.from("locations").insert(neu); if (ins.error) return ins; }
+      var leer = aussen.filter(function (k) { return !plattenIn(k.id); }).map(function (k) { return k.id; });
+      if (leer.length) return sb.from("locations").delete().in("id", leer);
+    }, "Raster " + rows + " × " + cols + " übernommen.");
+  }
+
+  // ---------- Start ----------
+  sb.auth.onAuthStateChange(function (event, session) {
+    var before = W.user; W.user = session ? session.user : null;
+    if (event === "SIGNED_OUT" || !W.user) { W.items = []; W.login = { step: "mail", email: "", busy: false, error: "" }; renderLogin(); return; }
+    if (!before || event === "SIGNED_IN" && before.id !== W.user.id) setTimeout(loadAll, 0);
+  });
+  window.MOPRWerk = { W: W, render: render, wo: wo };
+})();

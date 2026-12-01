@@ -406,6 +406,8 @@
     render: function (container, ctx) {
       box = container; C = ctx;
       if (!R) { R = { id: null }; }
+      // Testversion /werkstatt (01.12.): gleich das gewählte Regal öffnen
+      if (ctx.start && R.id !== ctx.start && C.locations[ctx.start]) laden(ctx.start);
       render();
     }
   };
