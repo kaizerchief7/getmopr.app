@@ -77,6 +77,10 @@ h1.brand{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:2.125rem;
 .row.sel{box-shadow:inset 5px 0 0 var(--petrol)}
 .legrow{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .suche{display:flex;gap:6px;align-items:center}.nurmeine{flex:none;min-height:44px;padding:0 12px;border:1px solid var(--control-line);border-radius:12px;background:var(--surface);color:var(--ink);font-size:0.9375rem;font-weight:600;cursor:pointer;white-space:nowrap}.nurmeine.on{background:var(--petrol);border-color:var(--petrol);color:#F4EBD6}.suche input{flex:1;min-width:0;min-height:44px;padding:0 12px;border:1px solid var(--control-line);border-radius:12px;background:var(--surface);font:inherit;font-size:1rem;color:var(--ink)}
+.jmeta{display:flex;align-items:center;gap:10px}
+.patch{flex:none;width:46px;height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:ArchivoXC,"Arial Narrow",sans-serif;font-size:0.5rem;letter-spacing:.04em;text-transform:uppercase;line-height:1;color:#fff;background:var(--petrol);transform:rotate(-6deg);
+ clip-path:polygon(50% 0,58% 8%,69% 4%,73% 14%,85% 15%,84% 27%,95% 31%,90% 42%,100% 50%,90% 58%,95% 69%,84% 73%,85% 85%,73% 86%,69% 96%,58% 92%,50% 100%,42% 92%,31% 96%,27% 86%,15% 85%,16% 73%,5% 69%,10% 58%,0 50%,10% 42%,5% 31%,16% 27%,15% 15%,27% 14%,31% 4%,42% 8%)}
+.patch b{font-size:0.9375rem;font-weight:700}
 .jahr{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:44px;padding:0 4px;border:0;border-bottom:1px solid var(--line);background:transparent;font-family:ArchivoXC,"Arial Narrow",sans-serif;font-size:1.125rem;font-weight:600;color:var(--ink);cursor:pointer}
 .addtop{display:none;min-height:40px;padding:0 16px;border:0;border-radius:999px;background:var(--accent);color:var(--on-accent);font-family:ArchivoXC,"Arial Narrow",sans-serif;font-size:1rem;font-weight:600;letter-spacing:.02em;cursor:pointer;white-space:nowrap}
 .fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));width:60px;height:60px;border:0;padding:0;border-radius:50%;background:var(--accent);color:var(--on-accent);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 14px rgba(43,26,18,.28);z-index:5}
@@ -112,6 +116,8 @@ h1.brand{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:2.125rem;
 .rmain>.band,.rmain>.meta{display:block}
 .rmain>.meta,.rmain>.chips{margin-top:4px}
 .rmain>.meta.lnotiz,.rmain>.meta.lvor{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Support in Plakat-Schrift, klar abgesetzt vom Ort (Georges 01.12.) */
+.rmain>.meta.lvor{font-family:ArchivoXC,"Arial Narrow",sans-serif;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--ink);opacity:.8;margin-top:1px}
 .rmain>.band{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .nw{white-space:nowrap}
 .band{font-size:1.1875rem;line-height:1.21;font-weight:700}
@@ -187,12 +193,24 @@ body.busy #app{opacity:.6;pointer-events:none}
 .luzeile .zeit{align-self:flex-start;padding-top:12px}
 .luzeile{padding:4px 0}
 .luzeile .haupt{font-weight:700}
+/* Line-up als Setlist-Zettel mit Gaffa (01.12.): ein Material je Bildschirm */
+.setlist{position:relative;background:#FFFEFA;margin:14px 4px 4px;padding:20px 14px 10px;box-shadow:0 3px 10px rgba(0,0,0,.16);transform:rotate(-.5deg)}
+.setlist .luzeile{border-bottom:1px solid #E1E7EE}.setlist .luzeile:last-child{border-bottom:0}
+.setlist .gaffa{position:absolute;top:-11px;left:50%;width:110px;height:24px;margin-left:-55px;background:#2A2A2A;opacity:.92;transform:rotate(2deg);clip-path:polygon(2% 0,98% 6%,100% 40%,97% 100%,3% 94%,0 55%)}
+.setlist .luband{font-family:ArchivoXC,"Arial Narrow",sans-serif;font-weight:600;font-size:1.25rem;text-transform:uppercase;letter-spacing:.01em}
+.setlist .luband.haupt{font-size:1.5rem;font-weight:700}
+.setlist .rolle{display:inline-block;vertical-align:middle;margin-left:8px;font-family:Archivo,sans-serif;font-size:0.6875rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--petrol);border:1.5px solid var(--petrol);border-radius:4px;padding:1px 5px}
+.setlist .lustage{font-family:Archivo,sans-serif;text-transform:none;letter-spacing:0;font-weight:400}
+.setlist .sltag{margin-top:6px}.setlist .sltag:first-of-type{margin-top:0}
 .luzeile .mini{display:inline-flex;align-items:center;text-decoration:none}
 .date b.rng{font-size:1.25rem;white-space:nowrap}
 .mini{flex:none;min-height:36px;padding:0 10px;border:1px solid var(--control-line);border-radius:10px;background:var(--surface);color:var(--ink);font-size:0.9375rem;font-weight:600;cursor:pointer}
 details.mehr{border-top:1px solid var(--line);padding-top:8px}details.mehr summary{min-height:44px;display:flex;align-items:center;color:var(--muted);font-weight:600;cursor:pointer;list-style:none}details.mehr summary::-webkit-details-marker{display:none}
 .stub{display:flex;flex-wrap:wrap;gap:4px 14px;padding:10px 0;border-top:2px dashed var(--line);border-bottom:2px dashed var(--line);font-size:1rem}
 .stub b{font-family:ArchivoXC,"Arial Narrow",sans-serif;font-size:1.125rem;font-weight:600}
+.stub{align-items:flex-end}.stub .lb2{display:block;font-style:normal;font-size:0.75rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+/* Konzert-Kopf: leises Siebdruck-Raster hinter dem Namen (01.12.) */
+h2.showname{background-image:radial-gradient(rgba(43,26,18,.09) 1px,transparent 1.4px);background-size:5px 5px;padding:6px 0}
 .gedaechtnis{display:flex;align-items:center;gap:10px;align-self:flex-start;padding:8px 14px;background:#C8B9A3;color:var(--ink);border-radius:4px;font-family:ArchivoXC,"Arial Narrow",sans-serif;font-size:1.125rem;letter-spacing:.03em;transform:rotate(-1deg);box-shadow:0 1px 2px rgba(43,26,18,.25)}
 .gedaechtnis b{font-weight:600;text-transform:uppercase;letter-spacing:.06em}
 .dunkel{background:var(--ink)!important;color:var(--bg)!important}
@@ -301,6 +319,7 @@ function linkFuellen(e, quelle) {
   if (!f.band.value.trim()) f.band.value = e.band;
   if (e.datum) f.datum.value = e.datum;
   if (e.beginn) f.beginn.value = e.beginn;
+  if (e.doors && f.elements.doors) f.elements.doors.value = e.doors;
   if (e.ort) f.ort.value = e.ort;
   if (e.preis) f.preis.value = e.preis;
   if (e.ticket_link) f.ticket_link.value = e.ticket_link;
@@ -413,9 +432,15 @@ function listeInhalt() {
   h += '<div class="gedaechtnis"><span class="rec" aria-hidden="true"></span><span><b>' + (view.nurMeine ? "Ich" : "Wir zusammen") + "</b> · " +
     plural(gesamt, "Konzert", "Konzerte") + " seit " + liste[liste.length - 1] + "</span></div>";
   if (!view.offen) { view.offen = {}; view.offen[liste[0]] = true; }
+  // Patches (01.12.): Meilenstein im Jahr, in dem er erreicht wurde – höchstens einer je Jahr, nur im Archiv
+  var MEILEN = [1000, 750, 500, 400, 300, 250, 200, 150, 100, 50], summe = 0, patch = {};
+  liste.slice().reverse().forEach(function (y) {
+    var vor = summe; summe += jahre[y];
+    for (var i = 0; i < MEILEN.length; i++) if (vor < MEILEN[i] && summe >= MEILEN[i]) { patch[y] = MEILEN[i]; break; }
+  });
   liste.forEach(function (y) {
     var auf = !!view.offen[y];
-    h += '<button type="button" class="jahr" data-act="jahr" data-y="' + y + '" aria-expanded="' + auf + '"><span>' + y + '</span><span class="meta">' + plural(jahre[y], "Konzert", "Konzerte") + " " + (auf ? "▾" : "▸") + "</span></button>";
+    h += '<button type="button" class="jahr" data-act="jahr" data-y="' + y + '" aria-expanded="' + auf + '"><span>' + y + '</span><span class="meta jmeta">' + (patch[y] ? '<span class="patch" title="' + patch[y] + '. Konzert"><b>' + patch[y] + "</b>Konzerte</span>" : "") + plural(jahre[y], "Konzert", "Konzerte") + " " + (auf ? "▾" : "▸") + "</span></button>";
     if (auf) (proJahr[y] || []).forEach(function (c) { h += rowHtml(c, t); });
   });
   return h;
@@ -597,7 +622,7 @@ function ortSuche(c) { return c.ort ? (/unterhaching|garching|freising|dachau|er
 // Line-up (Georges 30.11.): Festival = Klammer mit Bands je Tag; Konzert = Hauptband + optionale Vorbands
 function bandZeile(b, fest) {
   // Zeile 1: Band (+ Stage beim Festival) + Entfernen; Zeile 2: Tag (Festival) + Beginn – nichts läuft seitlich raus (Georges 30.11.)
-  return '<div class="luz"><div class="luzr"><label class="fld" style="flex:3 1 0"><span class="lbl">' + (fest ? "Band" : "Vorband") + '</span><input data-lu="band" maxlength="120" autocomplete="off" value="' + esc(b.band || "") + '"></label>' +
+  return '<div class="luz"><div class="luzr"><label class="fld" style="flex:3 1 0"><span class="lbl">' + (fest ? "Band" : "Support") + '</span><input data-lu="band" maxlength="120" autocomplete="off" value="' + esc(b.band || "") + '"></label>' +
     (fest ? '<label class="fld" style="flex:2 1 0"><span class="lbl">Stage</span><input data-lu="buehne" maxlength="40" autocomplete="off" value="' + esc(b.buehne || "") + '"></label>' : "") +
     '<button class="luweg" type="button" data-act="luweg" aria-label="Band entfernen">✕</button></div>' +
     '<div class="luzr">' + (fest ? '<label class="fld" style="flex:1 1 0"><span class="lbl">Tag</span><input data-lu="tag" type="date" value="' + esc(b.tag || "") + '"></label>' : "") +
@@ -609,23 +634,23 @@ function lineupZeile(c) {
     return String(x.tag || "").localeCompare(String(y.tag || "")) || (x.reihenfolge || 0) - (y.reihenfolge || 0) || String(x.beginn || "99").localeCompare(String(y.beginn || "99"));
   }).map(function (x) { return x.band; }).filter(Boolean);
   if (!b.length) return "";
-  return '<span class="meta lvor">' + (c.festival ? "" : "mit ") + esc(b.join(", ")) + "</span>";
+  return '<span class="meta lvor">' + esc(b.join(", ")) + "</span>";
 }
 function lineupHtml(c, past) {
   var bands = c.bands || [];
   if (!bands.length) return "";
-  var t = heute(), h = '<section class="stack" style="gap:6px"><span class="over">Line-up</span>', tag = "";
+  var t = heute(), h = '<section class="stack" style="gap:6px"><span class="over">Line-up</span><div class="setlist"><span class="gaffa" aria-hidden="true"></span>', tag = "";
   var zeilen = bands.slice().sort(function (a, b) { return String(a.tag).localeCompare(String(b.tag)) || String(a.beginn || "99").localeCompare(String(b.beginn || "99")); });
   if (!c.festival) zeilen.push({ band: c.band, tag: c.datum, beginn: c.beginn || null, setlist_url: c.setlist_url, haupt: true });
   // Zeit-Spalte nur, wenn eine Vorband/Festival-Band eine Uhrzeit hat (sonst rückt alles ein, Georges 01.12.)
   var mitZeit = zeilen.some(function (b) { return b.beginn && !b.haupt; });
   zeilen.forEach(function (b) {
-    if (c.festival && b.tag !== tag) { tag = b.tag; var f = fmt(tag); h += '<span class="lbl" style="margin-top:6px">' + f.wd + " " + f.day + ". " + f.mon + "</span>"; }
+    if (c.festival && b.tag !== tag) { tag = b.tag; var f = fmt(tag); h += '<span class="lbl sltag">' + f.wd + " " + f.day + ". " + f.mon + "</span>"; }
     var vorbei = b.tag < t, url = b.setlist_url || (vorbei ? "https://www.setlist.fm/search?query=" + enc(b.band + " " + b.tag.slice(0, 4)) : "");
-    h += '<div class="luzeile">' + (mitZeit ? '<span class="meta zeit">' + esc(b.beginn || "") + "</span>" : "") + '<span class="luband' + (b.haupt ? " haupt" : "") + '">' + esc(b.band) + (b.buehne ? '<span class="meta lustage">' + esc(/stage|bühne|tent|zelt|arena|halle|club|floor/i.test(b.buehne) ? b.buehne : "Stage " + b.buehne) + "</span>" : "") + "</span>" +
+    h += '<div class="luzeile">' + (mitZeit ? '<span class="meta zeit">' + esc(b.beginn || "") + "</span>" : "") + '<span class="luband' + (b.haupt ? " haupt" : "") + '">' + esc(b.band) + (c.festival ? "" : '<span class="rolle">' + (b.haupt ? "Headliner" : "Support") + "</span>") + (b.buehne ? '<span class="meta lustage">' + esc(/stage|bühne|tent|zelt|arena|halle|club|floor/i.test(b.buehne) ? b.buehne : "Stage " + b.buehne) + "</span>" : "") + "</span>" +
       (url ? '<a class="mini" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" data-act="safari" data-url="' + esc(url) + '">' + (b.setlist_url ? "Setlist" : "Suchen") + "</a>" : "") + "</div>";
   });
-  return h + "</section>";
+  return h + "</div></section>";
 }
 function datumZeile(c, kurz) {
   if (c.festival && c.bis && c.bis !== c.datum) { var a = fmt(c.datum), z = fmt(c.bis); return a.wd + " " + a.day + "." + (a.mon !== z.mon ? " " + a.mon : "") + " – " + z.wd + " " + z.day + ". " + z.mon + (kurz ? "" : " " + z.year); }
@@ -811,7 +836,7 @@ function viewListe() {
       '<button class="mini" type="button" data-act="tippweg">OK</button></div>';
   }
 
-  h += '<div class="segs"><button type="button" class="seg' + (view.tab === "kommend" ? " on" : "") + '" data-act="tab" data-v="kommend">Kommende (' + up.length + ')</button>' +
+  h += '<div class="segs"><button type="button" class="seg' + (view.tab === "kommend" ? " on" : "") + '" data-act="tab" data-v="kommend">Upcoming (' + up.length + ')</button>' +
     '<button type="button" class="seg' + (view.tab === "archiv" ? " on" : "") + '" data-act="tab" data-v="archiv">Waren wir (' + (past.length + (ARCHIV_DA || view.nurMeine ? 0 : DATA.aeltere || 0)) + ')</button></div>' +
     '<div class="suche"><input id="suche" type="search" enterkeyhint="search" autocomplete="off" placeholder="Suchen: Band, Ort, Kürzel, Jahr" value="' + esc(view.q || "") + '">' +
     (view.q ? '<button type="button" class="back" data-act="suchweg" aria-label="Suche löschen">✕</button>' : "") +
@@ -882,7 +907,7 @@ function rowHtml(c, t) {
   if (c.besteller && c.bestell_stand === "offen" && kommt(c, t)) badges += '<span class="badge b-frei">' + esc(c.besteller) + " bestellt · " + bestellZahl(c) + "</span>";
   if ((!c.besteller || c.bestell_stand === "nicht") && kommt(c, t) && bestellListe(c).length) badges += '<span class="badge b-tat">Wer bestellt?</span>';
   if (fr > 0 && kommt(c, t)) badges += '<span class="badge b-frei">' + plural(fr, "Karte", "Karten") + ' frei</span>';
-  if (c.notizen && c.notizen.length) badges += '<span class="badge b-tipp">' + plural(c.notizen.length, "Notiz", "Notizen") + "</span>";
+  if (c.notizen && c.notizen.length) badges += '<span class="badge b-tipp">' + "Backstage · " + c.notizen.length + "</span>";
   var ich = mein(c), warDabei = !kommt(c, t) && ich && (ich.status === "fix" || ich.status === "geplant");
   if (warDabei) badges = '<span class="stamp">WAR DABEI</span>' + badges;
   // Kürzel-Raster (Georges 30.11.): 3 gleich breite Plätze je Zeile, „AH ×3“ belegt genau 2. ×n = Person + Begleitung ohne eigenen Eintrag; Freunde laufen über „gekauft von“ (Georges 30.11.) – Mehrfach zuerst, Lücken füllt das Raster
@@ -895,7 +920,8 @@ function rowHtml(c, t) {
     // Sticker fließen rechts oben, Text läuft darunter wieder über die volle Breite (Georges 30.11.: PiL-Zeile „unförmig“); Notiz in der Liste einzeilig
     // Georges 30.11. abends: Band · Ort/Uhrzeit · (Notiz) · Kürzel – Sticker ganz unten hinter einer Perforation; Änderungen wachsen nach unten
     '<span class="rmain">' +
-    '<span class="band">' + esc(c.band) + "</span>" + lineupZeile(c) + '<span class="meta">' + esc(c.ort || "") + (c.beginn ? (c.ort ? " " : "") + '<span class="nw">' + (c.ort ? "· " : "") + esc(c.beginn) + "</span>" : "") + "</span>" +
+    '<span class="band">' + esc(c.band) + "</span>" + lineupZeile(c) + '<span class="meta">' + esc(c.ort || "") + (c.doors ? (c.ort ? " " : "") + '<span class="nw">' + (c.ort ? "· " : "") + "Doors " + esc(c.doors) + "</span>" : "") +
+    (c.beginn ? (c.ort || c.doors ? " " : "") + '<span class="nw">' + (c.ort || c.doors ? "· " : "") + esc(c.beginn) + "</span>" : "") + "</span>" +
     (c.termin_offen ? '<span class="meta verschoben">Verschoben · Termin offen</span>' : "") +
     (c.notiz ? '<span class="meta lnotiz" style="font-style:italic">' + esc(c.notiz) + "</span>" : "") +
     (chips ? '<span class="chips leute">' + chips + "</span>" : "") +
@@ -916,10 +942,11 @@ function viewDetail(c) {
     '<button class="back" type="button" data-act="bearbeiten">Bearbeiten</button></div><div class="stack" style="gap:18px">';
 
   var fd0 = fmt(c.datum);
-  h += '<div class="stack" style="gap:10px"><h2>' + esc(c.band) + "</h2>" +
+  h += '<div class="stack" style="gap:10px"><h2 class="showname">' + esc(c.band) + "</h2>" +
     (c.termin_offen ? '<div class="stub"><span><b>Verschoben · neuer Termin offen</b></span><span>ursprünglich ' + fd0.day + ". " + fd0.mon + " " + fd0.year + "</span>"
       : '<div class="stub"><span><b>' + (c.festival ? esc(datumZeile(c, false)) : fd0.wd + " " + fd0.day + ". " + fd0.mon + " " + fd0.year) + "</b></span>") +
-    (c.beginn ? "<span>" + esc(c.beginn) + " Uhr</span>" : "") + (c.ort ? "<span>" + esc(c.ort) + "</span>" : "") + (c.preis ? "<span>" + esc(c.preis) + "</span>" : "") + "</div>" +
+    (c.doors ? '<span><i class="lb2">Doors</i>' + esc(c.doors) + "</span>" : "") + (c.beginn ? '<span><i class="lb2">Beginn</i>' + esc(c.beginn) + "</span>" : "") +
+    (c.ort ? '<span><i class="lb2">Ort</i>' + esc(c.ort) + "</span>" : "") + (c.preis ? '<span><i class="lb2">Preis</i>' + esc(c.preis) + "</span>" : "") + "</div>" +
     (c.ausverkauft ? '<span class="chips"><span class="badge b-sold">Ausverkauft</span></span>' : "");
   if (c.vorverkauf) { var v = fmt(c.vorverkauf); h += '<span style="font-size:0.9375rem;font-weight:600">Vorverkauf ab ' + v.day + ". " + v.mon + " " + v.year + "</span>"; }
   if (c.notiz) h += '<span style="font-size:0.9375rem;color:var(--muted)">' + esc(c.notiz) + "</span>";
@@ -987,7 +1014,7 @@ function viewDetail(c) {
   }
 
   var leute = sortLeute(c.leute).filter(function (p) { return !past || p.status === "fix" || p.status === "geplant"; });
-  h += '<section class="stack" style="gap:8px"><span class="over">' + (past ? "Waren dabei" : "Wer geht mit") + "</span>";
+  h += '<section class="stack" style="gap:8px"><span class="over">' + (past ? "Waren dabei" : "Guestlist") + "</span>";
   if (!leute.length) h += '<span class="hint">Noch niemand – bisher nur ein Tipp.</span>';
   leute.forEach(function (p) {
     h += '<div class="person"><span class="' + chipKl(p, c) + '">' + esc(p.kuerzel) + '</span><span style="flex:1;font-size:0.9375rem">' +
@@ -996,7 +1023,7 @@ function viewDetail(c) {
   h += "</section>";
 
   h += lineupHtml(c, past);
-  h += '<section class="stack" style="gap:8px"><span class="over">Notizen</span>';
+  h += '<section class="stack" style="gap:8px"><span class="over">Backstage</span>';
   (c.notizen || []).forEach(function (n) {
     var d = new Date(n.am);
     h += '<div class="notiz"><span class="chip st-fix">' + esc(n.kuerzel) + "</span><p>" + esc(n.text) +
@@ -1251,16 +1278,17 @@ function viewForm(c) {
 
     (fest ? '<div style="display:flex;gap:10px"><label class="fld" style="flex:1 1 0"><span class="lbl">Von *</span><input name="datum" type="date" required value="' + esc(v.datum) + '"></label>' +
       '<label class="fld" style="flex:1 1 0"><span class="lbl">Bis</span><input name="bis" type="date" value="' + esc(v.bis || "") + '"></label></div>'
-    : '<div style="display:flex;gap:10px"><label class="fld" style="flex:1 1 0"><span class="lbl">Datum *</span><input name="datum" type="date" required value="' + esc(v.datum) + '"></label>' +
+    : '<label class="fld"><span class="lbl">Datum *</span><input name="datum" type="date" required value="' + esc(v.datum) + '"></label>' +
+      '<div style="display:flex;gap:10px"><label class="fld" style="flex:1 1 0"><span class="lbl">Doors</span><input name="doors" type="time" value="' + esc(v.doors || "") + '"></label>' +
       '<label class="fld" style="flex:1 1 0"><span class="lbl">Beginn</span><input name="beginn" type="time" value="' + esc(v.beginn || "") + '"></label></div>') +
     '<div id="lineup" class="stack" style="gap:10px">' + (v.bands || []).map(function (b) { return bandZeile(b, fest); }).join("") + "</div>" +
-    '<button class="back" type="button" data-act="lunew" style="align-self:flex-start;padding:0">' + (fest ? "+ Band" : "+ Vorband") + "</button>" +
+    '<button class="back" type="button" data-act="lunew" style="align-self:flex-start;padding:0">' + (fest ? "+ Band" : "+ Support") + "</button>" +
     '<label class="fld"><span class="lbl">Ort</span><input name="ort" list="orte" maxlength="80" autocomplete="off" placeholder="Tippen – bekannte Orte erscheinen" value="' + esc(v.ort || "") + '"></label>' +
     '<datalist id="orte">' + orte.map(function (o) { return '<option value="' + esc(o) + '">'; }).join("") + "</datalist>" +
     '<div style="display:flex;gap:10px"><label class="fld" style="flex:1 1 0"><span class="lbl">Preis</span><input name="preis" maxlength="30" placeholder="z. B. 34 €" value="' + esc(v.preis || "") + '"></label>' +
     '<label class="fld" style="flex:1 1 0"><span class="lbl">Vorverkauf ab</span><input name="vorverkauf" type="date" value="' + esc(v.vorverkauf || "") + '"></label></div>' +
     '<label class="fld"><span class="lbl">Ticket-Link (optional)</span><input name="ticket_link" type="url" maxlength="500" placeholder="https://…" value="' + esc(v.ticket_link || "") + '"></label>' +
-    '<label class="fld"><span class="lbl">Zusatz</span><input name="notiz" maxlength="300" placeholder="Tour, bestuhlt, Einlass …" value="' + esc(v.notiz || "") + '"></label>';
+    '<label class="fld"><span class="lbl">Zusatz</span><input name="notiz" maxlength="300" placeholder="Tour, bestuhlt …" value="' + esc(v.notiz || "") + '"></label>';
   if (neu) {
     h += '<span class="lbl">Ich selbst</span><div class="segs" id="ich">';
     [["fix", "Ja"], ["eventuell", "Vielleicht"], ["tipp", "Nur Tipp"]].forEach(function (o, i) {
@@ -1606,11 +1634,11 @@ var A = {
     if (link && !/^https:\/\//i.test(link)) { toast("Der Ticket-Link muss mit https:// beginnen."); return; }
     var neu = view.screen === "form" && !view.id;
     var on = document.querySelector("#ich .seg.on");
-    var k = { id: view.id || undefined, band: g("band"), datum: g("datum"), beginn: g("beginn"), ort: g("ort"), preis: g("preis"), vorverkauf: g("vorverkauf"), ticket_link: link, notiz: g("notiz"), ausverkauft: !!(f.elements.ausverkauft && f.elements.ausverkauft.checked),
+    var k = { id: view.id || undefined, band: g("band"), datum: g("datum"), beginn: g("beginn"), doors: g("doors"), ort: g("ort"), preis: g("preis"), vorverkauf: g("vorverkauf"), ticket_link: link, notiz: g("notiz"), ausverkauft: !!(f.elements.ausverkauft && f.elements.ausverkauft.checked),
       termin_offen: !!(f.elements.termin_offen && f.elements.termin_offen.checked) };
     // Line-up (30.11.)
     k.festival = view.id ? !!(konzert(view.id) || {}).festival : !!view.festNeu;
-    if (k.festival) { k.bis = g("bis") || null; k.beginn = ""; if (k.bis && k.bis < k.datum) { toast("„Bis“ liegt vor dem ersten Tag."); return; } }
+    if (k.festival) { k.bis = g("bis") || null; k.beginn = ""; k.doors = ""; if (k.bis && k.bis < k.datum) { toast("„Bis“ liegt vor dem ersten Tag."); return; } }
     k.bands = [].map.call(document.querySelectorAll("#lineup .luz"), function (z) {
       var w = function (n) { var i = z.querySelector("[data-lu=" + n + "]"); return i ? i.value.trim() : ""; };
       return { band: w("band"), tag: w("tag") || null, beginn: w("beginn") || null, buehne: w("buehne") || null };
