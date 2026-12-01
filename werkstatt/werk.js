@@ -7,6 +7,7 @@
   var SUPABASE_URL = "https://nazewbepsrjmvpkycymg.supabase.co";
   var SUPABASE_KEY = "sb_publishable_LmplLiX7PI3s5lvzhEL0xw_jw5P-pjt";
   var COLUMNS = "id, discogs_release_id, artist, title, cover_url, location_id, format, size_override, is_new, created_at";
+  // Platten verschieben schreibt nur copies.location_id (+ is_new laut Neu-Regel); Heimatplatz setzt die Datenbank (copies_home_before)
   var LOC = "id, parent_id, name, kind, sort_order, grid_row, grid_col, grid_rows, grid_cols, capacity, kuerzel, aufbau, oberflaeche";
   var sb = window.MOPR_SB || supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
     auth: { persistSession: true, storageKey: "mopr.web.auth", autoRefreshToken: true }
@@ -18,7 +19,7 @@
   var W = {
     user: null, items: [], locations: {}, inbox: "Neuzugänge",
     bereich: load("bereich") || "lager", raum: load("raum") || null, quelle: "neu", q: "", licht: null,
-    sel: null, vb: null, meldung: "", busy: false,
+    sel: null, vb: null, meldung: "", busy: false, wahl: {}, ziel: null, undo: [],
     login: { step: "mail", email: "", busy: false, error: "" }
   };
 
@@ -144,6 +145,8 @@
       '<section class="buehne"><div class="raumkopf"><label class="sr" for="raum">Raum</label>' +
       '<div class="pappschild"><select id="raum">' + raumOpts + '</select></div>' +
       '<div class="raumzeile">' + [nRegal ? nRegal + (nRegal === 1 ? " REGAL" : " REGALE") : "", nKiste ? nKiste + (nKiste === 1 ? " KISTE/TASCHE" : " KISTEN & TASCHEN") : "", zahl(nPl) + " PLATTEN"].filter(Boolean).join(" · ") + "</div></div>" +
+      (Object.keys(W.wahl).length ? '<div class="streifen">' + Object.keys(W.wahl).length + (Object.keys(W.wahl).length === 1 ? " PLATTE" : " PLATTEN") + " EINRÄUMEN · " +
+        (W.ziel ? "ZIEL " + esc(fachKurz(W.ziel)) + " – LINKS BESTÄTIGEN" : "FACH WÄHLEN ODER HINZIEHEN") + "</div>" : "") +
       '<div class="raum" id="raumbild"></div>' +
       '<div class="raumhilfe">Mausrad = Zoom · Ziehen = verschieben · Doppelklick = ganzes Zimmer · Fach anklicken = Inhalt links</div></section></div>';
     $("#raum").onchange = function () { W.raum = this.value; store("raum", W.raum); W.vb = null; W.licht = null; if (W.quelle !== "suche") W.quelle = "neu"; render(); };
@@ -177,7 +180,7 @@
         esc(String(t.l.name).toUpperCase() + (kuerzel && t.l.kuerzel ? " · " + t.l.kuerzel : "")) + "</text>";
       hMax = Math.max(hMax, t.r.h + fs * 2);
     });
-    var breite = x - 30, pad = 20;
+    var breite = x - 30, pad = Math.max(20, fs * 6);
     var ganz = { x: -pad, y: -hMax - pad, w: breite + 2 * pad, h: hMax + 2 * pad + 10 };
     W.ganz = ganz;
     if (!W.vb) W.vb = Object.assign({}, ganz);
@@ -194,6 +197,7 @@
       s + "</svg>";
     setzeVb();
     zoomen($("#rsvg"));
+    ablegenBinden($("#rsvg"));
   }
   function setzeVb() { var v = W.vb, el = $("#rsvg"); if (el) el.setAttribute("viewBox", [v.x, v.y, v.w, v.h].join(" ")); }
 
@@ -224,7 +228,10 @@
       var war = start; start = null;
       if (!war || war.weg >= 5) return;
       var t = document.elementFromPoint(e.clientX, e.clientY), g = t && t.closest ? t.closest(".fach.klick") : null;
-      if (g) { W.licht = g.dataset.loc; W.quelle = g.dataset.loc; renderLager(); }
+      if (!g) return;
+      if (Object.keys(W.wahl).length) { W.ziel = g.dataset.loc; W.licht = g.dataset.loc; }
+      else { W.licht = g.dataset.loc; W.quelle = g.dataset.loc; }
+      renderLager();
     });
     el.addEventListener("dblclick", function () { W.vb = Object.assign({}, W.ganz); setzeVb(); });
   }
@@ -241,19 +248,191 @@
       titel = q.length < 2 ? "Mindestens zwei Buchstaben" : liste.length + " gefunden";
     } else if (W.quelle === "neu") { liste = m.neu || []; titel = W.inbox; }
     else { liste = m[W.quelle] || []; titel = fachKurz(W.quelle); }
+    W.liste = liste;
+    // Auswahl nur aus der gezeigten Liste behalten
+    var da = {}; liste.forEach(function (i) { da[i.id] = 1; });
+    Object.keys(W.wahl).forEach(function (k) { if (!da[k]) delete W.wahl[k]; });
+    var n = Object.keys(W.wahl).length;
     box.innerHTML = '<input type="search" id="q" placeholder="Platte suchen – wo steht sie?" value="' + esc(W.q) + '">' +
-      '<div class="qknoepfe">' + knoepfe + (W.licht && W.quelle === W.licht ? "" : "") + "</div>" +
-      '<div class="qtitel"><span>' + esc(titel) + "</span>" + (W.quelle !== "suche" && W.quelle !== "neu" ? '<span class="muted">' + zahl(liste.length) + " Platten</span>" : "") + "</div>" +
+      '<div class="qknoepfe">' + knoepfe + "</div>" +
+      '<div class="qtitel"><span>' + esc(titel) + "</span>" +
+      (W.quelle !== "suche" && liste.length ? '<span class="qwahl"><button class="link" id="alle">Alle</button>' + (n ? ' · <button class="link" id="keine">Keine</button>' : "") + "</span>" : "") + "</div>" +
       (W.quelle === "suche" ? '<ul class="treffer">' + liste.map(function (i) {
         return '<li data-id="' + esc(i.id) + '">' + cover(i, "klein") + '<span class="tt"><b>' + esc(cleanArtist(i.artist)) + "</b><br>" + esc(i.title) + '</span><span class="ort">' + esc(i.location_id ? fachKurz(i.location_id) : W.inbox) + "</span></li>"; }).join("") + "</ul>"
-        : liste.length ? '<div class="covers">' + liste.map(function (i) {
-          return '<div class="cv" title="' + esc(cleanArtist(i.artist) + " – " + i.title) + '">' + cover(i) + '<div class="ca">' + esc(cleanArtist(i.artist)) + "</div></div>"; }).join("") + "</div>"
-          : '<p class="muted leertext">' + (W.quelle === "neu" ? "Keine neuen Platten." : "Hier steht noch nichts.") + "</p>");
+        : liste.length ? '<div class="covers" id="covers">' + liste.map(function (i) {
+          return '<div class="cv' + (W.wahl[i.id] ? " gew" : "") + '" draggable="true" data-id="' + esc(i.id) + '" title="' + esc(cleanArtist(i.artist) + " – " + i.title) + '">' + cover(i) +
+            '<div class="ca">' + esc(cleanArtist(i.artist)) + "</div></div>"; }).join("") + "</div>"
+          : '<p class="muted leertext">' + (W.quelle === "neu" ? "Keine neuen Platten." : "Hier steht noch nichts.") + "</p>") +
+      aktionsleiste(n);
     var t;
-    $("#q").oninput = function (e) { clearTimeout(t); t = setTimeout(function () { W.q = e.target.value; W.quelle = W.q.trim() ? "suche" : "neu"; renderQuelle(inhalt()); var el = $("#q"); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }, 180); };
-    $$(".qk").forEach(function (b) { b.onclick = function () { W.quelle = b.dataset.q; W.q = ""; renderQuelle(inhalt()); }; });
+    $("#q").oninput = function (e) { clearTimeout(t); t = setTimeout(function () { W.q = e.target.value; W.quelle = W.q.trim() ? "suche" : "neu"; W.wahl = {}; W.ziel = null; renderQuelle(inhalt()); var el = $("#q"); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }, 180); };
+    $$(".qk").forEach(function (b) { b.onclick = function () { W.quelle = b.dataset.q; W.q = ""; W.wahl = {}; W.ziel = null; W.licht = null; renderLager(); }; });
     $$(".treffer li").forEach(function (li) { li.onclick = function () { wo(li.dataset.id); }; });
+    if ($("#alle")) $("#alle").onclick = function () { liste.forEach(function (i) { W.wahl[i.id] = 1; }); renderLager(); };
+    if ($("#keine")) $("#keine").onclick = function () { W.wahl = {}; W.ziel = null; renderLager(); };
+    $$(".cv").forEach(function (c) {
+      c.onclick = function (e) { waehlen(c.dataset.id, e.shiftKey); };
+      c.ondragstart = function (e) { ziehStart(e, c.dataset.id); };
+      c.ondragend = function () { $$(".fach.drop").forEach(function (g) { g.classList.remove("drop"); }); };
+    });
+    aktionenBinden();
   }
+
+  // ---------- D2: Auswählen → Ort bestimmen → Bestätigen ----------
+  function waehlen(id, bereich) {
+    var l = W.liste || [];
+    if (bereich && W.letzte) {
+      var a = l.findIndex(function (i) { return i.id === W.letzte; }), b = l.findIndex(function (i) { return i.id === id; });
+      if (a >= 0 && b >= 0) { for (var k = Math.min(a, b); k <= Math.max(a, b); k++) W.wahl[l[k].id] = 1; }
+    } else if (W.wahl[id]) delete W.wahl[id]; else W.wahl[id] = 1;
+    W.letzte = id;
+    if (!Object.keys(W.wahl).length) W.ziel = null;
+    renderLager();
+  }
+  function gewaehlt() { return W.items.filter(function (i) { return W.wahl[i.id]; }); }
+
+  function aktionsleiste(n) {
+    var h = "";
+    if (n) {
+      h += '<div class="aktion"><div class="azeile"><b>' + n + (n === 1 ? " Platte" : " Platten") + "</b> gewählt</div>";
+      if (W.ziel) {
+        var p = passtNicht(gewaehlt(), W.ziel);
+        if (p) h += '<div class="warn">⚠ ' + esc(p) + "</div>";
+        h += '<button class="btn primary" id="einr">' + (p ? "Trotzdem in " : "In ") + esc(fachKurz(W.ziel)) + " einräumen</button>";
+      } else h += '<div class="muted klein">Rechts ein Fach wählen – oder die Platten aufs Fach ziehen.</div>';
+      var quelleOrt = W.quelle !== "neu" && W.quelle !== "suche" ? W.locations[W.quelle] : null;
+      if (quelleOrt) h += '<div class="reihe aus"><span class="muted klein">Ausräumen:</span>' +
+        (quelleOrt.kind !== "stack" ? '<button class="btn klein" id="aus-stapel">Auf den Stapel</button>' : "") +
+        '<button class="btn klein" id="aus-neu">' + esc(W.inbox === "Neuzugänge" ? "Zu den Neuzugängen" : "Zu „" + W.inbox + "“") + "</button></div>";
+      h += '<button class="link klein" id="abbr">Abbrechen</button></div>';
+    }
+    if (W.undo.length) {
+      var u = W.undo[W.undo.length - 1];
+      h += '<button class="undo" id="undo">↶ Rückgängig · ' + esc(u.text) + "</button>";
+    }
+    return h;
+  }
+  function aktionenBinden() {
+    if ($("#einr")) $("#einr").onclick = function () { einraeumen(Object.keys(W.wahl), W.ziel); };
+    if ($("#abbr")) $("#abbr").onclick = function () { W.wahl = {}; W.ziel = null; W.licht = W.quelle !== "neu" && W.quelle !== "suche" ? W.quelle : null; renderLager(); };
+    if ($("#aus-neu")) $("#aus-neu").onclick = function () { einraeumen(Object.keys(W.wahl), null); };
+    if ($("#aus-stapel")) $("#aus-stapel").onclick = aufDenStapel;
+    if ($("#undo")) $("#undo").onclick = rueckgaengig;
+  }
+
+  // Passt-Regel wie App (#275): 12″ nur LP · 10″ in LP/10 · 7″ in LP/10/7 · CD überall außer MC · MC in MC/LP · unbekannt überall
+  var PASST = { "12": ["lp"], "10": ["lp", "10"], "7": ["lp", "10", "7"], cd: ["lp", "10", "7", "cd"], mc: ["mc", "lp"] };
+  var FORMATNAME = { "12": "12″", "10": "10″", "7": "7″", cd: "CD", mc: "Kassette", lp: "LP", nichts: "–" };
+  function groesse(i) {
+    if (i.size_override) return i.size_override === "12" ? "12" : i.size_override;
+    var f = i.format || "";
+    if (/7"/.test(f)) return "7"; if (/10"/.test(f)) return "10"; if (/12"|\bLP\b/i.test(f)) return "12";
+    if (/\bCD\b/.test(f)) return "cd"; if (/Cass/i.test(f)) return "mc"; return null;
+  }
+  function fachPasst(locId) {
+    var l = W.locations[locId], p = l && W.locations[l.parent_id];
+    if (!l || l.kind !== "compartment" || !p || !p.aufbau || !p.aufbau.reihen) return null;   // Raster-Regal, Kiste: alles erlaubt
+    var t = String(l.name).toUpperCase(), r = t.charCodeAt(0) - 65, f = parseInt(t.slice(1), 10) - 1, reihe = p.aufbau.reihen[r];
+    var fach = reihe && reihe.faecher[f];
+    return fach && fach.platten !== false ? (fach.passt || "lp") : null;
+  }
+  function passtNicht(items, locId) {
+    var fp = fachPasst(locId); if (!fp) return "";
+    var falsch = items.filter(function (i) { var g = groesse(i); return g && PASST[g].indexOf(fp) < 0; });
+    if (!falsch.length) return "";
+    var g = groesse(falsch[0]);
+    return (falsch.length === 1 ? FORMATNAME[g] + " passt" : falsch.length + " Platten passen") + " laut Plan nicht ins " + FORMATNAME[fp] + "-Fach (" + fachKurz(locId) + ").";
+  }
+  // wie location_category() in der Datenbank: Raum = fester Platz; Stapel, Tasche ohne Raum, Verliehen = unterwegs
+  function festerPlatz(locId) {
+    var l = W.locations[locId], n = 0;
+    while (l && n++ < 20) { if (l.kind === "loan" || l.kind === "stack") return false; if (!l.parent_id) return l.kind === "room"; l = W.locations[l.parent_id]; }
+    return false;
+  }
+
+  async function einraeumen(ids, ziel) {
+    if (!ids.length || W.busy) return;
+    W.busy = true;
+    var map = {}; W.items.forEach(function (i) { map[i.id] = i; });
+    var vorher = ids.map(function (id) { return { id: id, loc: map[id].location_id || null, neu: !!map[id].is_new }; });
+    var upd = { location_id: ziel || null };
+    if (ziel && festerPlatz(ziel)) upd.is_new = false;   // Neu-Regel #208: Einräumen an festen Ort beendet „Neu“
+    try {
+      for (var k = 0; k < ids.length; k += 200) {
+        var r = await sb.from("copies").update(upd).in("id", ids.slice(k, k + 200));
+        if (r.error) throw r.error;
+      }
+      ids.forEach(function (id) { map[id].location_id = upd.location_id; if ("is_new" in upd) map[id].is_new = false; });
+      var wohin = ziel ? fachKurz(ziel) : W.inbox;
+      W.undo.push({ text: ids.length + (ids.length === 1 ? " Platte" : " Platten") + " → " + wohin, vorher: vorher });
+      if (W.undo.length > 20) W.undo.shift();
+      melden((ids.length === 1 ? "1 Platte" : ids.length + " Platten") + (ziel ? " in " + wohin + " eingeräumt." : " zurück bei den " + W.inbox + "."));
+    } catch (e) {
+      melden("Das hat nicht geklappt: " + fehlerText(e) + " – bitte neu laden, dann siehst du den echten Stand.");
+    }
+    W.wahl = {}; W.ziel = null; W.busy = false;
+    render();
+  }
+  async function aufDenStapel() {
+    var raum = raumVon(W.quelle);
+    if (!raum) { melden("Ohne Raum gibt es keinen Stapel – die Platten gehen zu den " + W.inbox + "."); return einraeumen(Object.keys(W.wahl), null); }
+    var st = kinder(raum).filter(function (k) { return k.kind === "stack"; })[0];
+    if (!st) {
+      var r = await sb.from("locations").insert({ name: "Stapel", kind: "stack", parent_id: raum, sort_order: naechsteOrdnung(raum) }).select(LOC).single();
+      if (r.error) { melden("Stapel anlegen hat nicht geklappt: " + fehlerText(r.error)); render(); return; }
+      W.locations[r.data.id] = r.data; st = r.data;
+    }
+    einraeumen(Object.keys(W.wahl), st.id);
+  }
+  async function rueckgaengig() {
+    var u = W.undo.pop(); if (!u || W.busy) return;
+    W.busy = true;
+    var gruppen = {};
+    u.vorher.forEach(function (v) { var k = (v.loc || "") + "|" + v.neu; (gruppen[k] = gruppen[k] || []).push(v.id); });
+    try {
+      for (var k in gruppen) {
+        var teil = k.split("|"), ids = gruppen[k];
+        for (var j = 0; j < ids.length; j += 200) {
+          var r = await sb.from("copies").update({ location_id: teil[0] || null, is_new: teil[1] === "true" }).in("id", ids.slice(j, j + 200));
+          if (r.error) throw r.error;
+        }
+      }
+      var map = {}; W.items.forEach(function (i) { map[i.id] = i; });
+      u.vorher.forEach(function (v) { if (map[v.id]) { map[v.id].location_id = v.loc; map[v.id].is_new = v.neu; } });
+      melden("Rückgängig: " + u.text);
+    } catch (e) { melden("Rückgängig hat nicht geklappt: " + fehlerText(e)); }
+    W.busy = false; render();
+  }
+
+  // Ziehen: gezogene Platte (oder die ganze Auswahl, wenn sie dazugehört) aufs Fach
+  function ziehStart(e, id) {
+    if (!W.wahl[id]) { W.wahl = {}; W.wahl[id] = 1; }
+    var n = Object.keys(W.wahl).length;
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", "mopr");
+    var bild = document.createElement("div");
+    bild.className = "ziehbild"; bild.textContent = n === 1 ? "1 Platte" : n + " Platten";
+    document.body.appendChild(bild); e.dataTransfer.setDragImage(bild, 20, 20);
+    setTimeout(function () { bild.remove(); }, 0);
+    $$(".cv").forEach(function (c) { c.classList.toggle("gew", !!W.wahl[c.dataset.id]); });
+  }
+  function ablegenBinden(el) {
+    function fachBei(e) { var t = document.elementFromPoint(e.clientX, e.clientY); return t && t.closest ? t.closest(".fach.klick") : null; }
+    el.addEventListener("dragover", function (e) {
+      var g = fachBei(e); $$(".fach.drop").forEach(function (x) { if (x !== g) x.classList.remove("drop"); });
+      if (g) { e.preventDefault(); g.classList.add("drop"); }
+    });
+    el.addEventListener("dragleave", function (e) { if (!el.contains(e.relatedTarget)) $$(".fach.drop").forEach(function (x) { x.classList.remove("drop"); }); });
+    el.addEventListener("drop", function (e) {
+      e.preventDefault();
+      var g = fachBei(e); if (!g) return;
+      var ids = Object.keys(W.wahl), ziel = g.dataset.loc;
+      // Loslassen = Ort bestimmt. Passt es laut Plan nicht, erst bestätigen (Hinweis links).
+      if (passtNicht(gewaehlt(), ziel)) { W.ziel = ziel; W.licht = ziel; renderLager(); return; }
+      einraeumen(ids, ziel);
+    });
+  }
+
   function cover(i, k) {
     return '<span class="img' + (k ? " " + k : "") + '">' + (i.cover_url ? '<img loading="lazy" alt="" src="' + esc(i.cover_url) + '">' : '<span class="ph">' + esc(cleanArtist(i.artist).slice(0, 18)) + "</span>") + "</span>";
   }

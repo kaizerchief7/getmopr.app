@@ -97,3 +97,23 @@ footer.legal { padding: 4px 22px; }
 .vsvg .schildtext { font-family: "Courier Prime", monospace; font-weight: 700; fill: #2A1D10; }
 .baukopf { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--line); padding-top: 16px; margin-top: 8px; }
 #baubox .werk { padding: 10px 0 0; }
+
+/* ---------- D2: Ein-/Um-/Ausräumen ---------- */
+.qwahl { font: 13px Archivo, sans-serif; letter-spacing: 0; text-transform: none; }
+.cv { cursor: pointer; border-radius: 4px; padding: 3px; margin: -3px; }
+.cv.gew { background: var(--mustard); }
+.cv.gew .ca { color: var(--on-accent); }
+.cv.gew .img { box-shadow: 0 0 0 2px var(--mustard), 0 8px 18px rgba(0,0,0,.45); transform: translateY(-3px); }
+.cv .img { transition: transform .12s; }
+.aktion { position: sticky; bottom: 0; background: var(--raised); border: 1px solid var(--line); border-radius: var(--r-md); padding: 12px; margin: 0 0 10px;
+  display: flex; flex-direction: column; gap: 8px; box-shadow: 0 -8px 20px rgba(0,0,0,.35); }
+.aktion .btn.primary { margin: 0; width: 100%; }
+.aktion .warn { background: rgba(233,178,63,.14); border-left: 3px solid var(--mustard); padding: 6px 8px; font-size: 14px; }
+.aktion .reihe.aus { align-items: center; }
+.aktion .link { align-self: flex-start; }
+.undo { margin: 0 0 12px; width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 26px; padding: 10px 14px; cursor: pointer; font-size: 14px; }
+.undo:hover { border-color: var(--muted); }
+.streifen { margin: 6px auto 0; background: var(--mustard); color: var(--on-accent); font: 700 13px "Courier Prime", monospace; letter-spacing: .1em; padding: 6px 14px; border-radius: 3px; }
+.rsvg .fach.drop .hit { fill: rgba(233,178,63,.35); stroke: #E9B23F; stroke-width: 1.2; }
+.ziehbild { position: fixed; top: -100px; left: -100px; background: var(--mustard); color: var(--on-accent); font: 700 14px "Courier Prime", monospace; padding: 8px 12px; border-radius: 3px; }
+.quelle .covers { flex: 1; align-content: start; }
