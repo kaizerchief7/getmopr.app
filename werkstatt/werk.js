@@ -273,7 +273,8 @@
     $$(".cv").forEach(function (c) {
       c.onclick = function (e) { waehlen(c.dataset.id, e.shiftKey); };
       c.ondragstart = function (e) { ziehStart(e, c.dataset.id); };
-      c.ondragend = function () { $$(".fach.drop").forEach(function (g) { g.classList.remove("drop"); }); };
+      // Ziehen ohne Ablegen (auch ein „Klick mit Wackeln“ in Safari): Auswahl bleibt, Knöpfe erscheinen
+      c.ondragend = function () { $$(".fach.drop").forEach(function (g) { g.classList.remove("drop"); }); if (!W.busy) setTimeout(function () { if (!W.busy) renderLager(); }, 50); };
     });
     aktionenBinden();
   }
