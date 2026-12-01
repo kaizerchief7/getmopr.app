@@ -111,7 +111,7 @@ h1.brand{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:2.125rem;
 .rmain{flex:1;min-width:0;display:block}
 .rmain>.band,.rmain>.meta{display:block}
 .rmain>.meta,.rmain>.chips{margin-top:4px}
-.rmain>.meta.lnotiz{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rmain>.meta.lnotiz,.rmain>.meta.lvor{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rmain>.band{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .nw{white-space:nowrap}
 .band{font-size:1.1875rem;line-height:1.21;font-weight:700}
@@ -147,7 +147,7 @@ h1.brand{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:2.125rem;
 .whogrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .whogrid button{min-height:64px;border:1px solid var(--line);border-radius:14px;background:var(--surface);font-family:ArchivoXC,"Arial Narrow",sans-serif;font-size:1.5rem;font-weight:600;cursor:pointer}
 .whogrid button.on{background:var(--senf);border-color:var(--senf)}
-.toast{position:fixed;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);bottom:calc(84px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:center;padding:8px 16px;background:var(--surface);color:var(--ink);border:1px solid var(--control-line);border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.12);z-index:5}
+.toast{position:fixed;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);bottom:calc(84px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:center;padding:8px 16px;background:var(--surface);color:var(--ink);border:1px solid var(--control-line);border-radius:16px;box-shadow:0 2px 8px rgba(0,0,0,.12);z-index:5}
 .toast.fehler{border-radius:12px;border-color:var(--error);color:var(--error)}
 .toast[hidden]{display:none}
 #linkfeld[hidden]{display:none!important}
@@ -603,16 +603,26 @@ function bandZeile(b, fest) {
     '<div class="luzr">' + (fest ? '<label class="fld" style="flex:1 1 0"><span class="lbl">Tag</span><input data-lu="tag" type="date" value="' + esc(b.tag || "") + '"></label>' : "") +
     '<label class="fld" style="flex:1 1 0"><span class="lbl">Beginn</span><input data-lu="beginn" type="time" value="' + esc(b.beginn || "") + '"></label>' + (fest ? "" : '<span style="flex:1 1 0"></span>') + "</div></div>";
 }
+// Liste (Tester 01.12.): Vorbands bzw. Festival-Bands als eine Zeile unter dem Namen, mit „…“ gekürzt
+function lineupZeile(c) {
+  var b = (c.bands || []).slice().sort(function (x, y) {
+    return String(x.tag || "").localeCompare(String(y.tag || "")) || (x.reihenfolge || 0) - (y.reihenfolge || 0) || String(x.beginn || "99").localeCompare(String(y.beginn || "99"));
+  }).map(function (x) { return x.band; }).filter(Boolean);
+  if (!b.length) return "";
+  return '<span class="meta lvor">' + (c.festival ? "" : "mit ") + esc(b.join(", ")) + "</span>";
+}
 function lineupHtml(c, past) {
   var bands = c.bands || [];
   if (!bands.length) return "";
   var t = heute(), h = '<section class="stack" style="gap:6px"><span class="over">Line-up</span>', tag = "";
   var zeilen = bands.slice().sort(function (a, b) { return String(a.tag).localeCompare(String(b.tag)) || String(a.beginn || "99").localeCompare(String(b.beginn || "99")); });
   if (!c.festival) zeilen.push({ band: c.band, tag: c.datum, beginn: c.beginn || null, setlist_url: c.setlist_url, haupt: true });
+  // Zeit-Spalte nur, wenn eine Vorband/Festival-Band eine Uhrzeit hat (sonst rückt alles ein, Georges 01.12.)
+  var mitZeit = zeilen.some(function (b) { return b.beginn && !b.haupt; });
   zeilen.forEach(function (b) {
     if (c.festival && b.tag !== tag) { tag = b.tag; var f = fmt(tag); h += '<span class="lbl" style="margin-top:6px">' + f.wd + " " + f.day + ". " + f.mon + "</span>"; }
     var vorbei = b.tag < t, url = b.setlist_url || (vorbei ? "https://www.setlist.fm/search?query=" + enc(b.band + " " + b.tag.slice(0, 4)) : "");
-    h += '<div class="luzeile"><span class="meta zeit">' + esc(b.beginn || "") + '</span><span class="luband' + (b.haupt ? " haupt" : "") + '">' + esc(b.band) + (b.buehne ? '<span class="meta lustage">' + esc(/stage|bühne|tent|zelt|arena|halle|club|floor/i.test(b.buehne) ? b.buehne : "Stage " + b.buehne) + "</span>" : "") + "</span>" +
+    h += '<div class="luzeile">' + (mitZeit ? '<span class="meta zeit">' + esc(b.beginn || "") + "</span>" : "") + '<span class="luband' + (b.haupt ? " haupt" : "") + '">' + esc(b.band) + (b.buehne ? '<span class="meta lustage">' + esc(/stage|bühne|tent|zelt|arena|halle|club|floor/i.test(b.buehne) ? b.buehne : "Stage " + b.buehne) + "</span>" : "") + "</span>" +
       (url ? '<a class="mini" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" data-act="safari" data-url="' + esc(url) + '">' + (b.setlist_url ? "Setlist" : "Suchen") + "</a>" : "") + "</div>";
   });
   return h + "</section>";
@@ -885,7 +895,7 @@ function rowHtml(c, t) {
     // Sticker fließen rechts oben, Text läuft darunter wieder über die volle Breite (Georges 30.11.: PiL-Zeile „unförmig“); Notiz in der Liste einzeilig
     // Georges 30.11. abends: Band · Ort/Uhrzeit · (Notiz) · Kürzel – Sticker ganz unten hinter einer Perforation; Änderungen wachsen nach unten
     '<span class="rmain">' +
-    '<span class="band">' + esc(c.band) + '</span><span class="meta">' + esc(c.ort || "") + (c.beginn ? (c.ort ? " " : "") + '<span class="nw">' + (c.ort ? "· " : "") + esc(c.beginn) + "</span>" : "") + "</span>" +
+    '<span class="band">' + esc(c.band) + "</span>" + lineupZeile(c) + '<span class="meta">' + esc(c.ort || "") + (c.beginn ? (c.ort ? " " : "") + '<span class="nw">' + (c.ort ? "· " : "") + esc(c.beginn) + "</span>" : "") + "</span>" +
     (c.termin_offen ? '<span class="meta verschoben">Verschoben · Termin offen</span>' : "") +
     (c.notiz ? '<span class="meta lnotiz" style="font-style:italic">' + esc(c.notiz) + "</span>" : "") +
     (chips ? '<span class="chips leute">' + chips + "</span>" : "") +
@@ -1613,7 +1623,7 @@ var A = {
     }
     api("konzert_speichern", { konzert: k, wer: ME, ich_status: on ? on.getAttribute("data-v") : "" }).then(function (j) {
       view.screen = "detail"; view.id = j.id || view.id; render(); window.scrollTo(0, 0);
-      if (neu) toast("Gespeichert.\nJetzt unten „An die Gruppe schicken“ – dann wissen alle Bescheid.");
+      if (neu) toast("Gespeichert. Oben „An die Gruppe schicken“ – dann wissen alle Bescheid.");
       // Verschoben / neuer Termin: alle bekommen Bescheid
       if (!neu && warOffen !== k.termin_offen) pushApi("ereignis", { typ: k.termin_offen ? "verschoben" : "termin", konzert_id: view.id }).catch(function () {});
     }, fehler);
