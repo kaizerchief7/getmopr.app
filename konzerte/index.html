@@ -176,6 +176,7 @@ body.busy #app{opacity:.6;pointer-events:none}
 .punkte .mini{position:absolute;right:0;top:100%;white-space:nowrap;z-index:5;font-family:Archivo,sans-serif}
 .luz .fld{min-width:0}
 .luzr{display:flex;gap:8px;align-items:flex-end;min-width:0}
+.wahl.festwahl{border:2px solid var(--accent);background:var(--surface)}
 .luweg{flex:none;width:48px;min-height:48px;border:1px solid var(--accent);border-radius:12px;background:var(--surface);color:var(--accent-text);font-size:1.125rem;font-weight:700;cursor:pointer}
 .luz input{min-width:0;width:100%}
 .luz{display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid var(--line)}
@@ -273,6 +274,28 @@ function pushBox() {
   }, function () { box.innerHTML = '<span class="hint">Gerade nicht erreichbar – bitte später nochmal.</span>'; });
 }
 // Übernimmt nur Fakten in das Formular; vorhandene Eingaben bei Band bleiben stehen
+// Festival aus dem Foto: Von/Bis aus den Tagen, je Tag Headliner zuerst, dann die weiteren Bands
+var LINKFEST = "";
+function festivalFuellen() {
+  var f = document.getElementById("f"); if (!f || !LINKDATEN.length) return;
+  var tage = LINKDATEN.slice().sort(function (a, b) { return a.datum.localeCompare(b.datum); });
+  if (LINKFEST && !f.band.value.trim()) f.band.value = LINKFEST;
+  f.datum.value = tage[0].datum;
+  if (f.elements.bis) f.elements.bis.value = tage[tage.length - 1].datum;
+  var ort = tage.filter(function (e) { return e.ort; })[0];
+  if (ort && !f.ort.value.trim()) f.ort.value = ort.ort;
+  var lu = document.getElementById("lineup"), n = 0, h = "";
+  tage.forEach(function (e) {
+    [e.band].concat(e.support || []).forEach(function (b, k) { n++; h += bandZeile({ band: b, tag: e.datum, beginn: k === 0 ? e.beginn : "" }, true); });
+  });
+  lu.innerHTML = h;
+  document.getElementById("linkwahl").innerHTML = "";
+  var spanne = (new Date(tage[tage.length - 1].datum) - new Date(tage[0].datum)) / 864e5;
+  toast("Festival übernommen: " + tage.length + " Tage, " + n + " Bands." + (f.band.value.trim() ? "" : "\nBitte den Festival-Namen eintragen.") +
+    (spanne > 14 ? "\nAchtung: länger als 14 Tage – bitte aufteilen." : "") + "\nUhrzeiten und Stages trägst du nach.");
+  if (!f.band.value.trim()) f.band.focus();
+}
+
 function linkFuellen(e, quelle) {
   var f = document.getElementById("f"); if (!f) return;
   if (!f.band.value.trim()) f.band.value = e.band;
@@ -281,6 +304,9 @@ function linkFuellen(e, quelle) {
   if (e.ort) f.ort.value = e.ort;
   if (e.preis) f.preis.value = e.preis;
   if (e.ticket_link) f.ticket_link.value = e.ticket_link;
+  // Vorbands vom Foto (01.12.) – nur, wenn noch keine eingetragen sind
+  var lu = document.getElementById("lineup");
+  if (lu && e.support && e.support.length && !lu.querySelector(".luz")) lu.innerHTML = e.support.map(function (b) { return bandZeile({ band: b }, false); }).join("");
   toast("Übernommen von " + (quelle || "der Seite") + " – bitte kurz prüfen." + (e.abgesagt ? "\nAchtung: dort als abgesagt markiert." : ""));
 }
 
@@ -309,8 +335,14 @@ function linkErgebnis(j) {
   LINKDATEN = j.events || [];
   var box = document.getElementById("linkwahl"); if (!box) return;
   if (!LINKDATEN.length) { box.innerHTML = ""; toast((j.quelle === "dem Bild" ? "Kein Konzert auf dem Bild erkannt" : "Keine lesbaren Termine") + " – bitte selbst ausfüllen."); return; }
+  // Festival-Foto (Georges 01.12.): mehrere Tage oder Vorbands → alles als Festival übernehmen
+  LINKFEST = j.festival || "";
+  var nBands = LINKDATEN.reduce(function (a, e) { return a + 1 + (e.support || []).length; }, 0);
+  var festKnopf = j.quelle === "dem Bild" && (view.festNeu ? LINKDATEN.length > 1 || nBands > 1 : LINKDATEN.length > 1 && nBands > LINKDATEN.length)
+    ? '<button type="button" class="wahl festwahl" data-act="festuebernehmen"><b>Alles als Festival übernehmen</b><span class="meta">' + LINKDATEN.length + " Tage · " + nBands + " Bands" + (LINKFEST ? " · " + esc(LINKFEST) : "") + "</span></button>" : "";
+  if (view.festNeu && festKnopf) { box.innerHTML = festKnopf; return; }
   if (LINKDATEN.length === 1) { box.innerHTML = ""; linkFuellen(LINKDATEN[0], j.quelle); return; }
-  box.innerHTML = '<span class="lbl">' + LINKDATEN.length + " Termine gefunden – welcher?</span>" + LINKDATEN.map(function (e, i) {
+  box.innerHTML = festKnopf + '<span class="lbl">' + LINKDATEN.length + " Termine gefunden – " + (festKnopf ? "oder einer davon:" : "welcher?") + "</span>" + LINKDATEN.map(function (e, i) {
     var fd = fmt(e.datum);
     return '<button type="button" class="wahl" data-act="linkwahl" data-i="' + i + '" data-q="' + esc(j.quelle) + '"><b>' + esc(e.band) + " · " + esc(fd.wd + " " + fd.day + ". " + fd.mon + " " + fd.year + (e.beginn ? ", " + e.beginn : "")) + "</b>" +
       '<span class="meta">' + esc([e.ort, e.preis].filter(Boolean).join(" · ") || e.titel) + (e.abgesagt ? " · abgesagt" : "") + "</span></button>";
@@ -1224,7 +1256,7 @@ function viewForm(c) {
       '<span class="hint">Neuer Termin: Datum oben ändern und den Haken herausnehmen.</span>' +
       '<button class="danger" type="button" data-act="loeschen">Konzert löschen</button>';
   }
-  h += '</form><div class="bar"><div><button class="primary" type="button" data-act="speichern">' + (neu ? "Konzert speichern" : "Änderungen speichern") + "</button></div></div>";
+  h += '</form><div class="bar"><div><button class="primary" type="button" data-act="speichern">' + (neu ? (fest ? "Festival speichern" : "Konzert speichern") : "Änderungen speichern") + "</button></div></div>";
   return h;
 }
 
@@ -1363,6 +1395,11 @@ var A = {
       if (!/https?:\/\//.test(t || "")) { toast("Kein Link in der Zwischenablage."); return; }
       inp.value = t; A.linklesen();
     }, function () { feld("Bitte ins Feld tippen und „Einsetzen“ wählen."); });
+  },
+  festuebernehmen: function () {
+    if (view.festNeu) { festivalFuellen(); return; }
+    // aus dem normalen Formular: erst auf „Neues Festival“ wechseln, dann füllen
+    view.festNeu = true; render(); setTimeout(festivalFuellen, 0);
   },
   linkwahl: function (d) { var e = LINKDATEN[+d.i]; if (e) { document.getElementById("linkwahl").innerHTML = ""; linkFuellen(e, d.q); } },
   slverbinden: function () {
