@@ -898,6 +898,8 @@ function viewDetail(c) {
   var act = c.leute.filter(function (p) { return p.status === "fix" || p.status === "geplant"; });
   var vl = c.leute.filter(function (p) { return p.status === "eventuell"; }).length;
   var karten = act.reduce(function (a, p) { return a + p.karten; }, 0);
+  // 01.12.: „Karte“ zählt nur, wer wirklich eine hat (Hab Karte) – vorher wurden die Köpfe gezählt
+  var kartenDa = act.reduce(function (a, p) { return a + (p.karte === "hab" ? p.karten : 0); }, 0);
   var mit = act.filter(function (p) { return p.karte === "mit"; }).map(function (p) { return p.kuerzel; });
   var fr = sumFrei(c);
   var h = '<div class="nav"><button class="back" type="button" data-act="liste">‹ Alle Konzerte</button>' +
@@ -914,7 +916,7 @@ function viewDetail(c) {
   h += "</div>";
 
   var sum = past ? (act.length ? act.length + (act.length > 1 ? " waren dabei" : " war dabei") : "Niemand von uns war dabei")
-    : (act.length || vl ? act.length + " dabei · " + plural(karten, "Karte", "Karten") + " · " + vl + " vielleicht" : "Noch niemand eingetragen");
+    : (act.length || vl ? act.length + " dabei · " + (kartenDa >= karten ? plural(karten, "Karte", "Karten") : kartenDa + " von " + karten + " Karten") + " · " + vl + " vielleicht" : "Noch niemand eingetragen");
   h += '<div style="display:flex;flex-direction:column;gap:2px;margin-top:-8px"><span style="font-size:1rem;font-weight:700">' + sum + "</span>" +
     // „Mitbestellen für …“ steht schon im Sammelbestellungs-Kasten darunter (Georges 30.11.: nicht doppelt)
     (!past && fr ? '<span class="chips"><span class="badge b-frei">' + plural(fr, "Karte", "Karten") + " frei</span></span>" : "") + "</div>";
