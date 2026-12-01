@@ -16,7 +16,8 @@
   var FARBEN = {
     weiss:    { holz: "#EFE8DA", kante: "#D9D0BF", innen: "#E4DCCB", schatten: "rgba(60,40,20,.18)", text: "#3B3127", knopf: "#B9AE99" },
     schwarz:  { holz: "#2A2724", kante: "#16130F", innen: "#1E1B18", schatten: "rgba(0,0,0,.45)", text: "#E9E1D0", knopf: "#6B645B" },
-    nussbaum: { holz: "#6A4429", kante: "#4A2E1A", innen: "#3E2716", schatten: "rgba(0,0,0,.4)", text: "#F1E4CC", knopf: "#C9A46B" }
+    nussbaum: { holz: "#6A4429", kante: "#4A2E1A", innen: "#3E2716", schatten: "rgba(0,0,0,.4)", text: "#F1E4CC", knopf: "#C9A46B" },
+    eiche:    { holz: "#D4B48A", kante: "#B08E63", innen: "#C4A276", schatten: "rgba(60,40,20,.22)", text: "#3B2A1A", knopf: "#8A6A43" }
   };
   var ART = { offen: "offen", tuer: "Tür", schublade: "Schublade" };
   var C, R, box;   // C = Hilfen aus app.js, R = Zustand
@@ -145,8 +146,8 @@
       '<div class="werk-kopf"><div><label for="rg">Regal (Ort)</label><select id="rg">' + opts + "</select></div>" +
       '<div><label for="nm">Name im Zimmer</label><input id="nm" type="text" maxlength="80" value="' + C.esc(l ? l.name : "") + '"></div>' +
       '<div><label for="md">Modell</label><input id="md" type="text" maxlength="60" placeholder="z. B. Tylko Type02" value="' + C.esc(R.a.modell || "") + '"></div>' +
-      '<div><label>Oberfläche</label><div class="seg" id="ob">' + ["weiss", "schwarz", "nussbaum"].map(function (o) {
-        return '<button data-ob="' + o + '" class="' + (R.ob === o ? "on" : "") + '">' + { weiss: "Weiß", schwarz: "Schwarz", nussbaum: "Nussbaum" }[o] + "</button>";
+      '<div><label>Oberfläche</label><div class="seg" id="ob">' + ["weiss", "nussbaum", "eiche", "schwarz"].map(function (o) {
+        return '<button data-ob="' + o + '" class="' + (R.ob === o ? "on" : "") + '">' + { weiss: "Weiß", nussbaum: "Nussbaum", eiche: "Eiche", schwarz: "Schwarz" }[o] + "</button>";
       }).join("") + "</div></div>" +
       '<div><label for="bcm">Gesamt innen cm</label><input id="bcm" type="number" min="20" max="600" step="1" value="' + (R.a.breite_cm || "") + '"></div>' +
       '<div class="werk-foto"><label>Foto</label><button class="btn" id="foto">' + (R.busy ? "Erkenne …" : "Foto hochladen") + '</button><input type="file" id="datei" accept="image/*" hidden></div>' +
