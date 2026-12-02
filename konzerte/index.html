@@ -273,7 +273,9 @@ h2.showname{background-image:radial-gradient(rgba(43,26,18,.09) 1px,transparent 
 .leg .lz{display:inline-block;box-sizing:border-box;width:22px;height:13px;border-radius:3px;margin-left:10px}.leg .lz:first-child{margin-left:0}
 .rmain>.band{font-family:ArchivoXC,"Arial Narrow",sans-serif;font-weight:600;font-size:1.5rem;line-height:1.08;letter-spacing:.01em}
 /* ===== Konzertansicht neu (Entwurf 02.12.) ===== */
-.navr{display:flex;gap:18px}
+.nav3{display:grid;grid-template-columns:1fr auto 1fr}.nav3>:first-child{justify-self:start}.nav3>:last-child{justify-self:end}
+.abriss .war{font-size:0.8125rem;color:var(--muted);margin-top:2px}
+.nav .back{white-space:nowrap;padding:0 7px;font-size:0.9375rem}
 .abriss{display:flex;flex-direction:column;border-top:2px dashed var(--line);border-bottom:2px dashed var(--line)}
 .abriss .wann,.abriss .wo{display:flex;align-items:flex-end;gap:6px 22px;padding:9px 0}
 .abriss .wo{border-top:1.5px dashed var(--line);justify-content:space-between}
@@ -777,16 +779,15 @@ function kaufWahl(id, liste, leer, wert, chg) {
 function kaufFelder(pre, bei, form, chg) {
   return '<div class="kaufort">' + kaufWahl(pre + "bei", KAUF_BEI, "Gekauft bei …", bei, chg) + kaufWahl(pre + "form", KAUF_FORM, "Form …", form, chg) + "</div>";
 }
-function info(p, c) {
-  if (p.status === "nein") return p.frei > 0 ? "kann nicht · gibt " + plural(p.frei, "Karte", "Karten") + " ab" : "kann nicht";
-  var t = { hab: "hat Karte", selbst: "holt sich selbst eine", mit: c && c.besteller && c.bestell_stand === "offen" && c.besteller !== p.kuerzel ? "steht auf " + vonWem(c.besteller) + " Zettel" : "wartet auf einen Besteller" }[p.karte] || "Karte noch offen";
-  if (c && c.besteller === p.kuerzel && c.bestell_stand === "offen") t = "bestellt für alle";
-  if (plaetze(p) > 1) t += " · +" + plural(plaetze(p) - 1, "Begleitung", "Begleitungen");
-  if (p.gekauft_von) t += " · gekauft von " + nameVon(p.gekauft_von) + (p.betrag != null ? " (" + eur(p.betrag) + (p.bezahlt ? ", bezahlt" : ", offen") + ")" : "");
-  else if (p.von) t += " (von " + nameVon(p.von) + ")";
-  if (p.frei > 0) t += " · " + p.frei + " frei";
-  if (p.karte === "hab" && kaufText(p)) t += " · " + kaufText(p);
-  return t;
+// Guestlist-Zeile (Georges 02.12. 21:04): nur Ja/Vielleicht, Karte (wenn da), Begleitung, freie Karten.
+// Woher/welche Karte, Käufer, Beträge sieht jeder nur in seiner eigenen Ansicht. Kein Name, kein „ich“ – das Kürzel steht in der Pille.
+function gastText(p) {
+  if (p.status === "nein") return p.frei > 0 ? "kann nicht · " + p.frei + " frei" : "kann nicht";
+  var t = [STL[p.status]];
+  if (p.karte === "hab") t.push("Karte");
+  if (plaetze(p) > 1) t.push("+" + (plaetze(p) - 1));
+  if (p.karte === "hab" && p.frei > 0) t.push(p.frei + " frei");
+  return t.join(" · ");
 }
 
 // ---------------------------------------------------------------- Ansichten
@@ -1019,7 +1020,7 @@ function bestellBlock(c, m) {
         '<div class="zgefahr"><button class="back" type="button" data-act="nichtbekommen">Keine Karten bekommen</button><button class="back" type="button" data-act="bestellweg">Doch nicht bestellen</button></div>';
     }
   } else if (!m || m.karte !== "mit") {
-    { if (!(view.ichAuf || (m && (m.status === "fix" || m.status === "geplant") && !m.karte))) h += '<span class="hint">Mit dabei? Bei „Mein Ticket“ auf Ändern – dann „' + esc(nameVon(c.besteller)) + ', bestell mir eine mit“.</span>'; }
+    { if (!(view.ichAuf || (m && (m.status === "fix" || m.status === "geplant") && !m.karte))) h += '<span class="hint">Mit dabei? Bei deinem Ticket auf Ändern – dann „' + esc(nameVon(c.besteller)) + ', bestell mir eine mit“.</span>'; }
   } else h += '<span class="hint">Du stehst drauf: <b>' + plural(Math.max(1, m.karten), "Karte", "Karten") + "</b>. " + esc(nameVon(c.besteller)) + " meldet sich, wenn bestellt ist.</span>";
   return h;
 }
@@ -1072,13 +1073,14 @@ function viewDetail(c) {
   var ticketsUrl = c.ticket_link || "https://www.google.com/search?q=" + enc([c.band, c.ort, pad(fd0.day) + "." + c.datum.slice(5, 7) + "." + fd0.year, "Tickets"].filter(Boolean).join(" "));
   function tl(text, url, cls) { var sl = /^https:\/\/www\.setlist\.fm\//.test(url) ? ' data-act="safari" data-url="' + esc(url) + '"' : ""; return '<a class="tlink' + (cls ? " " + cls : "") + '" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer"' + sl + ">" + text + "</a>"; }
 
-  var h = '<div class="nav"><button class="back" type="button" data-act="liste">‹ Alle Konzerte</button><span class="navr">' +
-    (!past ? '<button class="back" type="button" data-act="teilen" data-id="' + c.id + '">An die Gruppe</button>' : "") +
-    '<button class="back" type="button" data-act="bearbeiten">Bearbeiten</button></span></div><div class="stack" style="gap:20px">';
+  // Kopfzeile symmetrisch (Georges 02.12. 21:13): Alle · Senden · Bearbeiten
+  var h = '<div class="nav nav3"><button class="back" type="button" data-act="liste">‹ Alle</button>' +
+    (!past ? '<button class="back" type="button" data-act="teilen" data-id="' + c.id + '" aria-label="An die Gruppe senden">Senden</button>' : "<span></span>") +
+    '<button class="back" type="button" data-act="bearbeiten">Bearbeiten</button></div><div class="stack" style="gap:20px">';
 
   // ---- Kopf: Band · Wann (eine Zeile) · Wo (+ Anfahrt) · Zusatz
   var wann = [];
-  if (c.termin_offen) wann.push('<span><b>Verschoben · neuer Termin offen</b><i class="lb2">ursprünglich ' + fd0.day + ". " + fd0.mon + " " + fd0.year + "</i></span>");
+  if (c.termin_offen) wann.push('<span><i class="lb2">Verschoben</i><b>Termin offen</b><small class="war">war ' + fd0.day + ". " + fd0.mon + " " + String(fd0.year).slice(2) + "</small></span>");
   else wann.push('<span><i class="lb2">' + (c.festival ? "Festival" : fd0.wd) + "</i><b>" + (c.festival ? esc(datumZeile(c, true)) : fd0.day + ". " + fd0.mon + " " + String(fd0.year).slice(2)) + "</b></span>");
   if (c.doors) wann.push('<span><i class="lb2">Doors</i><b>' + esc(c.doors) + "</b></span>");
   if (c.beginn) wann.push('<span><i class="lb2">Beginn</i><b>' + esc(c.beginn) + "</b></span>");
@@ -1096,7 +1098,7 @@ function viewDetail(c) {
   if (!past) h += meinTicket(c, m, ticketsUrl);
   else {
     var dabei = !!(m && (m.status === "fix" || m.status === "geplant"));
-    if (!view.ichAuf) h += '<button type="button" class="ticket" data-act="ichauf"><span class="tk">' + esc(ME) + '</span><span class="tt"><i class="lb2">Ich</i><b>' + (dabei ? "War dabei" : "War nicht dabei") + '</b></span><span class="aend">Ändern</span></button>';
+    if (!view.ichAuf) h += '<button type="button" class="ticket" data-act="ichauf"><span class="tk">' + esc(ME) + '</span><span class="tt"><i class="lb2">Ticket</i><b>' + (dabei ? "War dabei" : "War nicht dabei") + '</b></span><span class="aend">Ändern</span></button>';
     else h += '<section class="stack" style="gap:10px"><span class="over">Ich (' + esc(ME) + ")</span><div class=\"segs\">" +
       '<button type="button" class="seg' + (dabei ? " on" : "") + '" data-act="st" data-v="fix" aria-pressed="' + dabei + '">War dabei</button>' +
       '<button type="button" class="seg' + (!dabei ? " on" : "") + '" data-act="warnicht" aria-pressed="' + !dabei + '">War nicht dabei</button></div></section>';
@@ -1110,7 +1112,7 @@ function viewDetail(c) {
   if (!leute.length) h += '<span class="hint">Noch niemand – bisher nur ein Tipp.</span>';
   leute.forEach(function (p) {
     h += '<div class="person"><span class="' + chipKl(p, c) + '">' + esc(p.kuerzel) + '</span><span style="flex:1;font-size:0.9375rem">' +
-      (nameVon(p.kuerzel) !== p.kuerzel ? "<b>" + esc(nameVon(p.kuerzel)) + "</b> · " : "") + esc(past ? "war dabei" : (p.status === "nein" ? info(p) : STL[p.status] + " · " + info(p, c))) + "</span></div>";
+      esc(past ? "war dabei" : gastText(p)) + "</span></div>";
   });
   h += "</section>";
 
@@ -1150,7 +1152,8 @@ function meinTicket(c, m, ticketsUrl) {
   var offen = !m || view.ichAuf || view.bestellForm || (ja && !m.karte && !ichBest);
   if (fremd && offen) { h += bestellBlock(c, m); }
   if (!offen) {
-    var txt, mehr = (plaetze(m) > 1 ? " · +" + (plaetze(m) - 1) : "") + (m.karte === "hab" && m.frei > 0 && m.status !== "nein" ? " · " + m.frei + " frei" : "");
+    var txt, mehr = m.karte === "hab" && m.frei > 0 && m.status !== "nein" ? " · " + m.frei + " frei" : "";
+    var nT = m.status === "nein" || m.status === "eventuell" ? 1 : m.karte === "hab" ? Math.max(1, m.karten || 1) : plaetze(m);
     if (m.status === "nein") txt = m.frei > 0 ? "Kann nicht · " + plural(m.frei, "Karte", "Karten") + " frei" : "Kann nicht";
     else if (m.status === "eventuell") txt = "Vielleicht";
     else if (ichBest) txt = "Ich bestell für alle" + mehr;
@@ -1158,7 +1161,7 @@ function meinTicket(c, m, ticketsUrl) {
     else if (m.karte === "mit") txt = (fremd ? "Steh auf " + vonWem(c.besteller) + " Zettel" : nachBest ? "Bestellung ist schon raus" : "Warte, bis jemand bestellt") + mehr;
     else if (m.karte === "selbst") txt = "Hol mir selbst eine" + mehr;
     else txt = "Ja";
-    h += '<button type="button" class="ticket" data-act="ichauf"><span class="tk">' + esc(ME) + '</span><span class="tt"><i class="lb2">Mein Ticket</i><b>' + esc(txt) + "</b>" + (m.karte === "hab" && kaufText(m) ? '<small>' + esc(kaufText(m)) + "</small>" : "") + '</span><span class="aend">Ändern</span></button>';
+    h += '<button type="button" class="ticket" data-act="ichauf"><span class="tk">' + esc(ME) + '</span><span class="tt"><i class="lb2">' + (nT > 1 ? nT + " Tickets" : "Ticket") + '</i><b>' + esc(txt) + "</b>" + (m.karte === "hab" && kaufText(m) ? '<small>' + esc(kaufText(m)) + "</small>" : "") + '</span><span class="aend">Ändern</span></button>';
     if (m.karte === "selbst" && ja) h += '<div class="zeile">' + (c.preis ? '<span class="meta">Preis ' + esc(c.preis) + "</span>" : "") + '<a class="tlink" href="' + esc(ticketsUrl) + '" target="_blank" rel="noopener noreferrer">Tickets ›</a></div>';
     return h + bestellBlock(c, m);
   }
@@ -1288,7 +1291,7 @@ function dienst() { var d = load("dienst"); return DIENSTE[d] ? d : "spotify"; }
 
 function viewMeins() {
   var ab = abrechnungDaten(), t = heute(), jahr = new Date().getFullYear();
-  var h = '<div class="nav"><button class="back" type="button" data-act="liste">‹ Alle Konzerte</button>' +
+  var h = '<div class="nav"><button class="back" type="button" data-act="liste">‹ Alle</button>' +
     '<button class="back" type="button" data-act="wer">Kürzel wechseln</button></div><div class="stack" style="gap:18px"><h2>Meins (' + esc(ME) + ")</h2>";
   var mf = ichFreund();
   h += '<section class="stack" style="gap:8px"><span class="over">Dein Name für die anderen</span><div class="namezeile"><input id="meinname" maxlength="16" autocomplete="nickname" enterkeyhint="done" placeholder="Vorname oder Spitzname" value="' + esc((mf && mf.name) || "") + '">' +
@@ -1832,7 +1835,7 @@ var A = {
     }
     api("konzert_speichern", { konzert: k, wer: ME, ich_status: on ? on.getAttribute("data-v") : "" }).then(function (j) {
       view.screen = "detail"; view.id = j.id || view.id; render(); window.scrollTo(0, 0);
-      if (neu) toast("Gespeichert. Oben „An die Gruppe“ – dann wissen alle Bescheid.");
+      if (neu) toast("Gespeichert. Oben „Senden“ – dann wissen alle Bescheid.");
       // Verschoben / neuer Termin: alle bekommen Bescheid
       if (!neu && warOffen !== k.termin_offen) pushApi("ereignis", { typ: k.termin_offen ? "verschoben" : "termin", konzert_id: view.id }).catch(function () {});
     }, fehler);
