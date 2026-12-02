@@ -261,16 +261,16 @@ h2.showname{background-image:radial-gradient(rgba(43,26,18,.09) 1px,transparent 
 /* Suche als kleines Ticket: gestrichelter Abriss-Rand, Kerben links und rechts wie an der Datumsspalte */
 .suche{position:relative}
 .suche input{border:1.5px dashed var(--control-line);background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%236A5848' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='M15.5 15.5 21 21'/%3E%3C/svg%3E") no-repeat 16px center;padding-left:44px;border-radius:8px}
-@media (max-width:999px){.legrow{display:none}}
+@media (max-width:999px){.legrow{min-height:0}}
 /* Eigenes Kürzel oben rechts: Etikett wie die Kürzel in der Liste (Georges 02.12.), Tippfläche 44 px */
 .ichtag{display:inline-flex;align-items:center;justify-content:center;width:52px;height:52px;padding:0;border:3px solid var(--senf);border-radius:50%;background:var(--petrol);color:var(--bg);font-family:ArchivoXC,"Arial Narrow",sans-serif;font-weight:600;font-size:1.25rem;letter-spacing:.06em;cursor:pointer;white-space:nowrap;box-shadow:0 2px 4px rgba(43,26,18,.3)}
 .ichtag span{display:none}
 /* Kürzel in der Liste: Etikett statt Pille (gleiche Form wie die Sticker, aber gerade und ruhig) – Konzertansicht bleibt wie sie ist (Georges 02.12.) */
-.chips.leute .chip,.legende .chip{border-radius:4px;font-family:ArchivoXC,"Arial Narrow",sans-serif;font-weight:600;font-size:1rem;letter-spacing:.06em;min-height:26px}
+.chips.leute .chip{border-radius:4px;font-family:ArchivoXC,"Arial Narrow",sans-serif;font-weight:600;font-size:1rem;letter-spacing:.06em;min-height:26px}
 .chips.leute{grid-template-columns:repeat(auto-fill,3.25rem)}
-.chips.leute .st-fix.ohnekarte,.legende .st-fix.ohnekarte{border-width:2px}
-.legende{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:14px;font-size:0.875rem;color:var(--muted)}
-.legende .chip{min-height:22px;font-size:.8125rem;margin-left:8px}.legende .chip:first-child{margin-left:0}
+.chips.leute .st-fix.ohnekarte{border-width:2px}
+.leg{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:0.9375rem;font-weight:600;color:var(--muted)}
+.leg .lz{display:inline-block;box-sizing:border-box;width:22px;height:13px;border-radius:3px;margin-left:10px}.leg .lz:first-child{margin-left:0}
 .rmain>.band{font-family:ArchivoXC,"Arial Narrow",sans-serif;font-weight:600;font-size:1.5rem;line-height:1.08;letter-spacing:.01em}
 /* ===== Konzertansicht neu (Entwurf 02.12.) ===== */
 .navr{display:flex;gap:18px}
@@ -926,7 +926,7 @@ function viewListe() {
       '<button class="mini" type="button" data-act="tippweg">OK</button></div>';
   }
 
-  // Kopf wie ein Plakat (Georges 02.12.): Reiter „On Tour · Waren wir“ ohne Kästen, „Nur meine“ als Schalter, Suche als Ticket-Abriss, Legende ans Listenende
+  // Kopf wie ein Plakat (Georges 02.12.): Reiter „On Tour · Waren wir“ ohne Kästen, „Nur meine“ als Schalter, Suche als Ticket-Abriss, Legende klein über der Liste (nur On Tour, ohne Kürzel)
   var nArch = past.length + (ARCHIV_DA || view.nurMeine ? 0 : DATA.aeltere || 0);
   h += '<div class="reiter" role="tablist"><button type="button" role="tab" aria-selected="' + (view.tab === "kommend") + '" class="rt' + (view.tab === "kommend" ? " on" : "") + '" data-act="tab" data-v="kommend">On Tour' + (up.length ? "<sup>" + up.length + "</sup>" : "") + "</button>" +
     '<button type="button" role="tab" aria-selected="' + (view.tab === "archiv") + '" class="rt' + (view.tab === "archiv" ? " on" : "") + '" data-act="tab" data-v="archiv">Waren wir' + (nArch ? "<sup>" + nArch + "</sup>" : "") + "</button>" +
@@ -934,11 +934,10 @@ function viewListe() {
     '<div class="suche"><input id="suche" type="search" enterkeyhint="search" autocomplete="off" placeholder="Suchen" aria-label="Suchen: Band, Ort, Kürzel, Jahr" value="' + esc(view.q || "") + '">' +
     (view.q ? '<button type="button" class="back" data-act="suchweg" aria-label="Suche löschen">✕</button>' : "") +
     '<button type="button" class="nurmeine' + (view.nurMeine ? " on" : "") + '" data-act="nurmeine" aria-pressed="' + !!view.nurMeine + '"><span class="kn" aria-hidden="true"></span>Nur meine</button>' +
-    "</div>" + '<div class="legrow"><span></span><button class="addtop" type="button" data-act="neu">+ Eintragen</button></div>';
+    "</div>" + '<div class="legrow">' + (view.tab === "kommend" ? '<span class="leg" aria-hidden="true"><i class="lz st-fix"></i>Karte<i class="lz st-fix ohnekarte"></i>Ja<i class="lz st-eventuell"></i>Vielleicht</span>' : "<span></span>") + '<button class="addtop" type="button" data-act="neu">+ Eintragen</button></div>';
 
   h += '<div id="lst" class="stack" style="gap:10px">' + listeInhalt() + "</div>";
 
-  h += '<div class="legende" aria-hidden="true"><span class="chip st-fix">GW</span> Karte <span class="chip st-fix ohnekarte">GW</span> Ja, ohne Karte <span class="chip st-eventuell">GW</span> Vielleicht</div>';
   h += '</div><div class="foot"><button type="button" data-act="einladen">Link an Freunde schicken</button>' +
     '<button type="button" data-act="neuladen">Aktualisieren</button><a href="datenschutz.html" style="padding:10px 0;font-weight:600">Datenschutz</a></div>' +
     '<a class="mopr" href="https://getmopr.app/" target="_blank" rel="noopener"><span class="rec" aria-hidden="true"></span><span>powered by <b>MOPR</b></span></a>' +
