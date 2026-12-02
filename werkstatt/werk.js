@@ -6,7 +6,10 @@
   "use strict";
   var SUPABASE_URL = "https://nazewbepsrjmvpkycymg.supabase.co";
   var SUPABASE_KEY = "sb_publishable_LmplLiX7PI3s5lvzhEL0xw_jw5P-pjt";
-  var COLUMNS = "id, discogs_release_id, discogs_instance_id, artist, title, cover_url, location_id, format, size_override, is_new, created_at, genres, styles, sort_genre";
+  var COLUMNS = "id, discogs_release_id, discogs_instance_id, artist, title, label, catno, year, country, format, cover_url, location_id, position, " +
+    "condition_media, condition_sleeve, notes, created_at, genres, styles, favorite, tag_ids, matrix, purchased_at, purchase_price, " +
+    "purchased_from, last_played_at, is_new, size_override, sort_genre";
+  var VERSION = "Desktop-Testversion 02.12.2026";
   // Platten verschieben schreibt nur copies.location_id (+ is_new laut Neu-Regel); Heimatplatz setzt die Datenbank (copies_home_before)
   var LOC = "id, parent_id, name, kind, sort_order, grid_row, grid_col, grid_rows, grid_cols, capacity, kuerzel, aufbau, oberflaeche";
   var sb = window.MOPR_SB || supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -18,12 +21,13 @@
 
   var W = {
     user: null, items: [], locations: {}, inbox: "Neuzugänge",
-    bereich: load("bereich") || "lager", raum: load("raum") || null, quelle: "neu", q: "", licht: null,
-    sel: null, vb: null, meldung: "", busy: false, wahl: {}, ziel: null, undo: [],
+    bereich: load("bereich") || "lager", raum: load("raum") || null, quelle: load("quelle") || "neu", q: "", licht: null,
+    sel: ladeJson("sel"), vb: null, meldung: "", busy: false, wahl: {}, ziel: null, undo: [], tags: {},
     login: { step: "mail", email: "", busy: false, error: "" }
   };
 
   function store(k, v) { try { localStorage.setItem("mopr.werk." + k, v); } catch (e) {} }
+  function ladeJson(k) { try { return JSON.parse(localStorage.getItem("mopr.werk." + k) || "null"); } catch (e) { return null; } }
   function load(k) { try { return localStorage.getItem("mopr.werk." + k); } catch (e) { return null; } }
   function $(s) { return app.querySelector(s); }
   function $$(s) { return Array.prototype.slice.call(app.querySelectorAll(s)); }
@@ -111,8 +115,19 @@
     var so = await sb.from("artist_sort").select("artist, sort_as");   // „Sortiert unter“ wie in der App
     W.sortAs = {}; (so.data || []).forEach(function (x) { W.sortAs[String(x.artist).toLowerCase()] = x.sort_as; });
     if (!W.raum || !W.locations[W.raum]) W.raum = (raeume()[0] || {}).id || "unterwegs";
+    var tg = await sb.from("tags").select("id, name, sort_order").order("sort_order");
+    W.tags = {}; (tg.data || []).forEach(function (t) { W.tags[t.id] = t; });
+    if (!still) {
+      // Stand von vorher (02.12.: „sobald ich die Werkstatt verlasse, ist sie weg“) – nur übernehmen, was es noch gibt
+      if (W.sel && W.sel.id && !W.locations[W.sel.id]) W.sel = null;
+      if (W.sel && W.sel.parent && !W.locations[W.sel.parent]) W.sel = null;
+      if (["neu", "bestand", "ordner"].indexOf(W.quelle) < 0 && !W.locations[W.quelle]) W.quelle = "neu";
+      try { var u = JSON.parse(sessionStorage.getItem("mopr.werk.undo." + W.user.id) || "[]"); if (Array.isArray(u)) W.undo = u; } catch (e) {}
+      if (S.selected && !W.items.some(function (i) { return i.id === S.selected; })) S.selected = null;
+    }
     await ladeDiscogs();
     await discogsRueckkehr();
+    if (!still && !load("intro")) W.intro = true;
     render();
   }
   async function ladeOrte() {
@@ -127,22 +142,217 @@
 
   // ---------- Rahmen ----------
   function render() {
+    document.onkeydown = null;
+    var fb = "mailto:hello@getmopr.app?subject=" + encodeURIComponent("MOPR Desktop – Feedback") + "&body=" + encodeURIComponent("\n\n\n—\n" + VERSION + " · Bereich: " + W.bereich + " · " + navigator.userAgent);
     app.innerHTML = '<div class="wk-shell">' +
       '<header class="top"><span class="logo">M<span class="o"></span>PR</span><nav class="tabs">' +
-      tab("lager", "Lager") + tab("werkstatt", "Werkstatt") + '<a class="tab" href="../app/">Sammlung</a>' +
-      '<button class="tab" disabled title="kommt">Plattenzimmer</button></nav>' +
-      '<div class="who"><span class="test">Testversion</span>' + esc(W.user.email || "") + ' <button class="btn" id="logout">Abmelden</button></div></header>' +
+      tab("lager", "Lager") + tab("werkstatt", "Werkstatt") + tab("sammlung", "Sammlung") +
+      '<button class="tab" disabled title="kommt später">Plattenzimmer</button></nav>' +
+      '<div class="who"><span class="test">Testversion</span><button class="link" id="hilfe">Hilfe</button><a class="link" href="' + esc(fb) + '">Feedback</a>' +
+      esc(W.user.email || "") + ' <button class="btn" id="logout">Abmelden</button></div></header>' +
       '<div class="wk-main" id="main"></div>' +
       // Pflichtsatz Discogs (#173) – Cover kommen von Discogs
-      '<footer class="legal">This application uses Discogs\' API but is not affiliated with, sponsored or endorsed by Discogs. \'Discogs\' is a trademark of Zink Media, LLC.</footer>' +
-      (W.meldung ? '<div class="wk-meldung" id="meldung">' + esc(W.meldung) + "</div>" : "") + "</div>";
+      '<footer class="legal">This application uses Discogs\' API but is not affiliated with, sponsored or endorsed by Discogs. \'Discogs\' is a trademark of Zink Media, LLC. · <a href="../datenschutz.html" target="_blank" rel="noopener">Datenschutz</a></footer>' +
+      (W.meldung ? '<div class="wk-meldung" id="meldung">' + esc(W.meldung) + "</div>" : "") + (W.intro ? einfuehrung() : "") + "</div>";
     $("#logout").onclick = function () { sb.auth.signOut(); };
+    $("#hilfe").onclick = function () { W.intro = true; render(); };
     $$("[data-bereich]").forEach(function (b) { b.onclick = function () { W.bereich = b.dataset.bereich; store("bereich", W.bereich); W.meldung = ""; render(); }; });
-    if (W.bereich === "werkstatt") renderWerkstatt(); else renderLager();
+    if (W.bereich === "werkstatt") renderWerkstatt(); else if (W.bereich === "sammlung") renderSammlung(); else renderLager();
+    // Stand merken: Auswahl in der Werkstatt, Quelle im Lager, Rückgängig der Sitzung (überlebt Neuladen im selben Tab)
+    store("sel", JSON.stringify(W.sel || null)); store("quelle", W.quelle === "suche" ? "neu" : W.quelle);
+    try { sessionStorage.setItem("mopr.werk.undo." + W.user.id, JSON.stringify(W.undo.slice(-20))); } catch (e) {}
+    if (W.intro) introBinden();
     if (W.meldung) setTimeout(function () { var m = $("#meldung"); if (m) m.classList.add("weg"); }, 3500);
   }
   function tab(k, t) { return '<button class="tab' + (W.bereich === k ? " on" : "") + '" data-bereich="' + k + '">' + t + "</button>"; }
   function melden(t) { W.meldung = t; }
+
+  // ---------- Einführung beim ersten Mal / Hilfe ----------
+  function einfuehrung() {
+    return '<div class="intro" id="intro"><div class="introkarte"><h2>So funktioniert der Desktop</h2>' +
+      '<p class="muted">Am Schreibtisch richtest du ein, am iPhone hast du danach alles dabei. Gleiche Daten, gleiche Regeln.</p><ol class="introliste">' +
+      "<li><b>Werkstatt</b> – Räume, Regale, Kisten und Taschen anlegen, so wie sie bei dir stehen. Discogs verbinden.</li>" +
+      "<li><b>Werkstatt › Einräumen</b> – MOPR fragt, wie deine Platten heute stehen, und hakt Schritt für Schritt ab, bis jede Platte ein Fach hat.</li>" +
+      "<li><b>Lager</b> – Platten links wählen, rechts ein Fach anklicken, bestätigen. Oder einfach hinziehen. Alles hat Rückgängig.</li>" +
+      "<li><b>Sammlung</b> – suchen, filtern, Tabelle, Cover-Wand oder Kiste. „Wo steht sie?“ zeigt das Fach im Lager.</li></ol>" +
+      '<p class="muted klein">Fehler oder Ideen: oben „Feedback“. Diese Hilfe findest du jederzeit oben unter „Hilfe“.</p>' +
+      '<div class="reihe"><button class="btn primary" id="intro-ok">' + (raeume().length ? "Verstanden" : "Los geht’s: ersten Raum anlegen") + "</button></div></div></div>";
+  }
+  function introBinden() {
+    $("#intro-ok").onclick = function () {
+      W.intro = false; store("intro", "1");
+      if (!raeume().length) { W.bereich = "werkstatt"; store("bereich", "werkstatt"); W.sel = { typ: "neuRaum" }; }
+      render();
+    };
+    $("#intro").onclick = function (e) { if (e.target.id === "intro") { W.intro = false; store("intro", "1"); render(); } };
+  }
+
+  // =====================================================================
+  // SAMMLUNG (02.12.: aus /app übernommen – ein Desktop statt zwei Seiten)
+  // =====================================================================
+  var S = ladeJson("samm") || {};
+  S = { view: S.view || "table", q: S.q || "", sort: S.sort || { key: "artist", dir: 1 },
+    filter: Object.assign({ place: "", genre: "", style: "", size: "", tag: "" }, S.filter || {}), selected: S.selected || null };
+  var TRACKS = {};
+  function sMerken() { store("samm", JSON.stringify(S)); }
+  function sGroesse(i) { var g = groesse(i); return g ? (g === "12" ? "LP" : FORMATNAME[g]) : ((i.format || "").split(",")[0] || "–"); }
+  function sGenre(i) { var g = i.genres || []; return i.sort_genre && g.indexOf(i.sort_genre) >= 0 ? i.sort_genre : g[0] || ""; }
+  function sStil(i) { return i.sort_genre || (i.styles || [])[0] || sGenre(i); }
+  function sPfad(id) { var p = [], l = W.locations[id], n = 0; while (l && n++ < 10) { p.unshift(l.name); l = W.locations[l.parent_id]; } return p.join(" › "); }
+  function sOrt(i) {
+    if (!i.location_id) return ohneFachText(i);
+    var top = W.locations[i.location_id], n = 0;
+    while (top && top.parent_id && W.locations[top.parent_id] && n++ < 10) top = W.locations[top.parent_id];
+    if (!top) return ohneFachText(i);
+    return top.kind === "loan" ? "Verliehen" : top.kind === "room" ? top.name : "Taschen & Koffer";
+  }
+  function sDatum(d) { if (!d) return ""; var x = new Date(d); return isNaN(x) ? d : x.toLocaleDateString("de-DE"); }
+  function sEuro(n) { return n == null ? "" : Number(n).toLocaleString("de-DE", { style: "currency", currency: "EUR" }); }
+  var SCOLS = [
+    { key: "cover", label: "" },
+    { key: "artist", label: "Künstler", sort: function (i) { return sortName(i.artist); } },
+    { key: "title", label: "Titel", sort: function (i) { return i.title; } },
+    { key: "label", label: "Label", sort: function (i) { return i.label || "~"; } },
+    { key: "catno", label: "Kat.-Nr.", sort: function (i) { return i.catno || "~"; } },
+    { key: "year", label: "Jahr", sort: function (i) { return i.year || 9999; } },
+    { key: "size", label: "Format", sort: sGroesse },
+    { key: "genre", label: "Genre · Stil", sort: function (i) { return sGenre(i) + " " + sStil(i); } },
+    { key: "place", label: "Fach", sort: function (i) { return i.location_id ? sPfad(i.location_id) : "~"; } },
+    { key: "cond", label: "Zustand", sort: function (i) { return i.condition_media || "~"; } },
+    { key: "added", label: "Erfasst", sort: function (i) { return i.created_at; } }
+  ];
+  function renderSammlung() {
+    var orte = {}, genres = {}, groessen = {};
+    W.items.forEach(function (i) { orte[sOrt(i)] = 1; var g = sGenre(i); if (g) genres[g] = 1; groessen[sGroesse(i)] = 1; });
+    function opts(o, erst) { return '<option value="">' + erst + "</option>" + Object.keys(o).sort(collator.compare).map(function (k) { return '<option value="' + esc(k) + '">' + esc(k) + "</option>"; }).join(""); }
+    var tagOpts = '<option value="">Alle Tags</option>' + Object.values(W.tags).map(function (t) { return '<option value="' + esc(t.id) + '">' + esc(t.name) + "</option>"; }).join("");
+    $("#main").innerHTML = '<div class="samm"><div class="toolbar">' +
+      '<input type="search" id="sq" placeholder="Suchen: Künstler, Titel, Label, Kat.-Nr., Notiz" value="' + esc(S.q) + '">' +
+      '<select id="f-place" aria-label="Ort">' + opts(orte, "Alle Orte") + "</select>" +
+      '<select id="f-genre" aria-label="Genre">' + opts(genres, "Alle Genres") + "</select>" +
+      '<select id="f-style" aria-label="Stil"></select>' +
+      '<select id="f-size" aria-label="Format">' + opts(groessen, "Alle Formate") + "</select>" +
+      (Object.keys(W.tags).length ? '<select id="f-tag" aria-label="Tag">' + tagOpts + "</select>" : "") +
+      ((S.q || Object.keys(S.filter).some(function (k) { return S.filter[k]; })) ? '<button class="link" id="f-weg">Filter zurücksetzen</button>' : "") +
+      '<div class="seg"><button data-view="table">Tabelle</button><button data-view="wall">Cover-Wand</button><button data-view="kiste">Kiste</button></div>' +
+      '<span class="count" id="count"></span></div>' +
+      '<div class="main' + (S.selected ? "" : " nodetail") + '" id="smain"><div class="list" id="list"></div><aside class="detail" id="detail"' + (S.selected ? "" : " hidden") + "></aside></div></div>";
+    ["place", "genre", "size", "tag"].forEach(function (k) { var el = $("#f-" + k); if (el) { el.value = S.filter[k]; if (el.value !== S.filter[k]) S.filter[k] = ""; } });
+    function stile() {
+      var st = {}; W.items.forEach(function (i) { if (!S.filter.genre || sGenre(i) === S.filter.genre) { var v = sStil(i); if (v) st[v] = 1; } });
+      if (S.filter.style && !st[S.filter.style]) S.filter.style = "";
+      $("#f-style").innerHTML = opts(st, "Alle Stile"); $("#f-style").value = S.filter.style;
+    }
+    stile();
+    var t;
+    $("#sq").oninput = function (e) { clearTimeout(t); t = setTimeout(function () { S.q = e.target.value; sMerken(); sListe(); }, 150); };
+    ["place", "genre", "style", "size", "tag"].forEach(function (k) {
+      var el = $("#f-" + k); if (el) el.onchange = function () { S.filter[k] = el.value; if (k === "genre") stile(); sMerken(); renderSammlung(); };
+    });
+    if ($("#f-weg")) $("#f-weg").onclick = function () { S.q = ""; S.filter = { place: "", genre: "", style: "", size: "", tag: "" }; sMerken(); renderSammlung(); };
+    $$(".seg button").forEach(function (b) { b.onclick = function () { S.view = b.dataset.view; sMerken(); sListe(); }; });
+    document.onkeydown = function (e) {
+      if (e.key === "Escape" && S.selected) { sWaehle(null); return; }
+      if (S.view === "kiste" && window.MOPRKiste && MOPRKiste.key(e)) { e.preventDefault(); return; }
+      if ((e.key === "ArrowDown" || e.key === "ArrowUp") && S.selected && document.activeElement.tagName !== "INPUT") {
+        var l = sSichtbar(), k = l.findIndex(function (x) { return x.id === S.selected; }), n = l[k + (e.key === "ArrowDown" ? 1 : -1)];
+        if (n) { e.preventDefault(); sWaehle(n.id, true); }
+      }
+    };
+    sListe();
+    if (S.selected) sDetail();
+  }
+  function sSichtbar() {
+    var q = S.q.trim().toLowerCase(), F = S.filter;
+    var l = W.items.filter(function (i) {
+      if (F.place && sOrt(i) !== F.place) return false;
+      if (F.genre && sGenre(i) !== F.genre) return false;
+      if (F.style && sStil(i) !== F.style) return false;
+      if (F.size && sGroesse(i) !== F.size) return false;
+      if (F.tag && (i.tag_ids || []).indexOf(F.tag) < 0) return false;
+      if (!q) return true;
+      return [i.artist, i.title, i.label, i.catno, i.notes].some(function (v) { return v && String(v).toLowerCase().indexOf(q) >= 0; });
+    });
+    var col = SCOLS.find(function (c) { return c.key === S.sort.key && c.sort; }) || SCOLS[1], dir = S.sort.dir;
+    l.sort(function (a, b) {
+      var x = col.sort(a), y = col.sort(b), c = typeof x === "number" && typeof y === "number" ? x - y : collator.compare(String(x), String(y));
+      return (c || collator.compare(sortName(a.artist), sortName(b.artist)) || collator.compare(a.title, b.title)) * dir;
+    });
+    return l;
+  }
+  function sListe() {
+    var l = sSichtbar(), box = $("#list");
+    $("#count").textContent = l.length === W.items.length ? zahl(l.length) + " Platten" : zahl(l.length) + " von " + zahl(W.items.length) + " Platten";
+    $$(".seg button").forEach(function (b) { b.classList.toggle("on", b.dataset.view === S.view); });
+    if (!l.length) { box.innerHTML = '<div class="empty">' + (W.items.length ? "Keine Platte passt zu Suche und Filter." : "Noch keine Platten. In der Werkstatt Discogs verbinden und importieren – oder am iPhone scannen.") + "</div>"; return; }
+    if (S.view === "kiste" && window.MOPRKiste) {
+      MOPRKiste.render(box, l, { esc: esc, sortName: sortName, cleanArtist: cleanArtist, path: sPfad, collator: collator,
+        locations: W.locations, inboxName: function () { return W.inbox; }, bestandName: BESTAND, select: function (id) { sWaehle(id); } });
+      return;
+    }
+    if (S.view === "wall") {
+      box.innerHTML = '<div class="wall">' + l.map(function (i) {
+        return '<div class="tile' + (i.id === S.selected ? " sel" : "") + '" data-id="' + esc(i.id) + '"><div class="img">' + (i.cover_url ? '<img loading="lazy" alt="" src="' + esc(i.cover_url) + '">' : '<span class="ph">' + esc(cleanArtist(i.artist).slice(0, 24)) + "</span>") + "</div>" +
+          '<div class="t">' + esc(i.title) + '</div><div class="a">' + esc(cleanArtist(i.artist)) + "</div></div>";
+      }).join("") + "</div>";
+    } else {
+      box.innerHTML = "<table><thead><tr>" + SCOLS.map(function (c) {
+        return "<th" + (c.sort ? ' data-sort="' + c.key + '"' : "") + (S.sort.key === c.key ? ' class="sorted"' : "") + ">" + esc(c.label) + (S.sort.key === c.key ? (S.sort.dir > 0 ? " ▴" : " ▾") : "") + "</th>";
+      }).join("") + "</tr></thead><tbody>" + l.map(sZeile).join("") + "</tbody></table>";
+      $$("th[data-sort]").forEach(function (th) { th.onclick = function () { var k = th.dataset.sort; S.sort = { key: k, dir: S.sort.key === k ? -S.sort.dir : 1 }; sMerken(); sListe(); }; });
+    }
+    $$("#list [data-id]").forEach(function (el) { el.onclick = function () { sWaehle(el.dataset.id); }; });
+    if (S.selected) { var sel = app.querySelector('#list [data-id="' + S.selected + '"]'); if (sel && !sel.dataset.gesehen) { sel.scrollIntoView({ block: "center" }); } }
+  }
+  function sZeile(i) {
+    var g = sGenre(i), st = sStil(i);
+    return '<tr data-id="' + esc(i.id) + '"' + (i.id === S.selected ? ' class="sel"' : "") + ">" +
+      '<td class="cover">' + (i.cover_url ? '<img loading="lazy" alt="" src="' + esc(i.cover_url) + '">' : '<span class="ph"></span>') + "</td>" +
+      '<td class="artist">' + esc(cleanArtist(i.artist)) + "</td><td>" + esc(i.title) + (i.is_new ? ' <span class="pill new">neu</span>' : "") + "</td>" +
+      '<td class="muted">' + esc(i.label || "") + '</td><td class="muted num">' + esc(i.catno || "") + '</td><td class="num">' + esc(i.year || "") + "</td>" +
+      '<td><span class="pill">' + esc(sGroesse(i)) + '</span></td><td class="muted">' + esc(g) + (st && st !== g ? " · " + esc(st) : "") + "</td>" +
+      "<td>" + (i.location_id ? '<span class="fachschild">' + esc(fachKurz(i.location_id)) + "</span>" : '<span class="muted">' + esc(ohneFachText(i)) + "</span>") + "</td>" +
+      '<td class="muted">' + esc(i.condition_media || "") + '</td><td class="muted num">' + esc(sDatum(i.created_at)) + "</td></tr>";
+  }
+  function sWaehle(id, scroll) {
+    S.selected = id; sMerken();
+    $$("#list [data-id]").forEach(function (el) { el.classList.toggle("sel", el.dataset.id === id); });
+    $("#smain").classList.toggle("nodetail", !id); $("#detail").hidden = !id;
+    if (!id) return;
+    if (scroll) { var el = app.querySelector('#list [data-id="' + id + '"]'); if (el) el.scrollIntoView({ block: "nearest" }); }
+    sDetail();
+  }
+  async function sDetail() {
+    var i = W.items.find(function (x) { return x.id === S.selected; }); if (!i) return;
+    var box = $("#detail"), tags = (i.tag_ids || []).map(function (t) { return W.tags[t] && W.tags[t].name; }).filter(Boolean);
+    function z(k, v) { return v ? "<dt>" + esc(k) + "</dt><dd>" + esc(v) + "</dd>" : ""; }
+    box.innerHTML = '<button class="btn close" id="close" aria-label="Schließen">✕</button>' +
+      (i.cover_url ? '<img class="big" alt="" src="' + esc(i.cover_url) + '">' : '<div class="big"></div>') +
+      "<h2>" + esc(i.title) + '</h2><div class="by">' + esc(cleanArtist(i.artist)) + "</div>" +
+      '<div class="dortzeile"><span class="fachschild gross">' + esc(i.location_id ? fachKurz(i.location_id) : ohneFachText(i)) + "</span>" +
+      '<span class="muted klein">' + esc(i.location_id ? sPfad(i.location_id) + (i.position ? " · " + i.position : "") : i.is_new ? "noch nicht eingeräumt" : "steht irgendwo, Fach unbekannt") + "</span></div>" +
+      '<div class="reihe dk"><button class="btn primary" id="d-wo">' + (i.location_id ? "Im Lager zeigen" : "Im Lager zeigen") + '</button><button class="btn" id="d-um">' + (i.location_id ? "Umräumen" : "Einräumen") + "</button></div>" +
+      '<div class="chips">' + (i.condition_media ? '<span class="chip">' + esc(i.condition_media) + "</span>" : "") + '<span class="chip">' + esc(sGroesse(i)) + "</span>" +
+      (i.is_new ? '<span class="chip">Neu</span>' : "") + (i.favorite ? '<span class="chip">★ Liebling</span>' : "") + tags.map(function (t) { return '<span class="chip">' + esc(t) + "</span>"; }).join("") + "</div>" +
+      "<h3>Meine Platte</h3><dl>" + z("Sortiert unter", i.sort_genre) + z("Zustand Platte", i.condition_media) + z("Zustand Hülle", i.condition_sleeve) +
+      z("Gekauft", [sDatum(i.purchased_at), sEuro(i.purchase_price), i.purchased_from].filter(Boolean).join(" · ")) + z("Zuletzt gehört", sDatum(i.last_played_at)) +
+      z("Erfasst", sDatum(i.created_at)) + z("Notiz", i.notes) + "</dl>" +
+      "<h3>Pressung</h3><dl>" + z("Label", i.label) + z("Kat.-Nr.", i.catno) + z("Jahr", i.year) + z("Land", i.country) + z("Format", i.format) +
+      z("Genre", (i.genres || []).join(", ")) + z("Stil", (i.styles || []).join(", ")) + z("Matrix", i.matrix) + "</dl>" +
+      '<h3>Tracks</h3><div id="tracks" class="muted">Lade …</div>' +
+      '<p class="attr">Data provided by <a target="_blank" rel="noopener" href="https://www.discogs.com/release/' + encodeURIComponent(i.discogs_release_id) + '">Discogs</a>.</p>' +
+      '<p class="muted klein">Zustand, Notiz, Tags und Gehört änderst du am iPhone.</p>';
+    $("#close").onclick = function () { sWaehle(null); };
+    $("#d-wo").onclick = function () { W.bereich = "lager"; store("bereich", "lager"); wo(i.id); };
+    $("#d-um").onclick = function () { W.bereich = "lager"; store("bereich", "lager"); wo(i.id, true); };
+    var rid = i.discogs_release_id;
+    if (!(rid in TRACKS)) { var r = await sb.from("releases").select("tracklist").eq("discogs_id", rid).maybeSingle(); TRACKS[rid] = (r && r.data && r.data.tracklist) || []; }
+    if (S.selected !== i.id || !$("#tracks")) return;
+    var tr = TRACKS[rid], tb = $("#tracks"); tb.className = "";
+    tb.innerHTML = tr.length ? '<ul class="tracks">' + tr.map(function (t) {
+      return t.heading ? '<li class="kopf"><b>' + esc(t.title || "") + "</b></li>" : '<li><span class="pos">' + esc(t.position || "") + "</span><span>" + esc(t.title || "") + (t.artist ? ' <span class="muted">– ' + esc(cleanArtist(t.artist)) + "</span>" : "") + '</span><span class="dur">' + esc(t.duration || "") + "</span></li>";
+    }).join("") + "</ul>" : '<span class="muted">Keine Trackliste gespeichert.</span>';
+  }
 
   // =====================================================================
   // LAGER
@@ -265,6 +475,7 @@
       stapel.map(function (l) { return '<button class="qk' + (W.quelle === l.id ? " on" : "") + '" data-q="' + esc(l.id) + '">' + esc(fachKurz(l.id)) + " <b>" + zahl(m[l.id].length) + "</b></button>"; }).join("") +
       (W.dc ? '<button class="qk' + (W.quelle === "ordner" ? " on" : "") + '" data-q="ordner">Discogs-Ordner</button>' : "");
     var titel, liste;
+    if (W.quelle === "ordner" && !W.dc) W.quelle = "neu";
     if (W.quelle === "ordner") {
       W.liste = []; W.wahl = {};
       box.innerHTML = '<input type="search" id="q" placeholder="Platte suchen – wo steht sie?" value="">' + '<div class="qknoepfe">' + knoepfe + "</div>" +
@@ -312,6 +523,8 @@
       // Ziehen ohne Ablegen (auch ein „Klick mit Wackeln“ in Safari): Auswahl bleibt, Knöpfe erscheinen
       c.ondragend = function () { $$(".fach.drop").forEach(function (g) { g.classList.remove("drop"); }); if (!W.busy) setTimeout(function () { if (!W.busy) renderLager(); }, 50); };
     });
+    // gewählte Platte sichtbar halten (z. B. „Umräumen“ aus der Sammlung bei 100 Neuzugängen)
+    if (W.letzte && W.wahl[W.letzte]) { var gw = app.querySelector('.cv[data-id="' + W.letzte + '"]'); if (gw) gw.scrollIntoView({ block: "nearest" }); }
     aktionenBinden();
   }
 
@@ -477,14 +690,16 @@
   }
 
   // „Wo steht sie?“: Raum wechseln, Fach leuchtet, Inhalt links
-  function wo(id) {
+  function wo(id, umraeumen) {
     var i = W.items.find(function (x) { return x.id === id; }); if (!i) return;
-    if (!i.location_id) { W.quelle = i.is_new ? "neu" : "bestand"; W.q = ""; melden(i.is_new ? "„" + i.title + "“ liegt bei " + beiInbox() + "." : "„" + i.title + "“ hat noch kein Fach (" + BESTAND + ")."); render(); return; }
+    W.wahl = {}; W.ziel = null; if (umraeumen) { W.wahl[id] = 1; W.letzte = id; }
+    var umText = umraeumen ? " Jetzt rechts das neue Fach anklicken und links bestätigen." : "";
+    if (!i.location_id) { W.quelle = i.is_new ? "neu" : "bestand"; W.q = ""; W.licht = null; melden((i.is_new ? "„" + i.title + "“ liegt bei " + beiInbox() + "." : "„" + i.title + "“ hat noch kein Fach (" + BESTAND + ").") + umText); render(); return; }
     var l = W.locations[i.location_id], raum = raumVon(i.location_id) || (l && l.kind === "case" && !l.parent_id ? "unterwegs" : W.raum);
     W.raum = raum; store("raum", raum); W.vb = null;
     var ziel = l && l.kind === "compartment" ? l.id : l && l.kind === "case" ? l.id : (W.locations[l && l.parent_id] && W.locations[l.parent_id].kind === "case" ? l.parent_id : l.id);
     W.licht = ziel; W.quelle = i.location_id; W.q = ""; W.zuMoebel = ziel;
-    melden("„" + i.title + "“ steht in " + fachKurz(i.location_id) + ".");
+    melden("„" + i.title + "“ steht in " + fachKurz(i.location_id) + "." + umText);
     render();
   }
 

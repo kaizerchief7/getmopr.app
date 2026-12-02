@@ -240,3 +240,23 @@ footer.legal { padding: 4px 22px; }
 .schritte .reihe { margin-top: 2px; }
 .kistensvg { max-height: 220px; }
 .pfade { margin: 0; padding-left: 18px; font-size: 14px; } .pfade b { font-family: "Courier Prime", monospace; }
+
+/* ---------- Sammlung im Desktop (02.12.) ---------- */
+.samm { display: grid; grid-template-rows: auto 1fr; height: 100%; min-height: 0; }
+.samm .main { min-height: 0; height: 100%; }
+.samm .list { height: 100%; }
+.samm .tile .img .ph { display: flex; height: 100%; align-items: center; justify-content: center; text-align: center; padding: 10px; background: var(--kraft200); color: var(--kraft-ink); font: 700 13px "Courier Prime", monospace; }
+.fachschild { display: inline-block; font: 700 12px "Courier Prime", monospace; letter-spacing: .04em; background: var(--kraft200); color: var(--kraft-ink); padding: 2px 7px; border-radius: 3px; white-space: nowrap; }
+.fachschild.gross { font-size: 16px; padding: 4px 10px; }
+.dortzeile { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 12px 0 8px; }
+.reihe.dk { margin: 6px 0 12px; }
+.tracks li.kopf { display: block; color: var(--muted); padding-top: 8px; }
+.who .link { color: var(--muted); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; cursor: pointer; padding: 0; }
+.who .link:hover { color: var(--text, #F2EDE4); }
+.legal a { color: inherit; }
+/* Einführung / Hilfe */
+.intro { position: fixed; inset: 0; background: rgba(8, 20, 21, .72); display: flex; align-items: center; justify-content: center; z-index: 50; }
+.introkarte { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 28px 32px; max-width: 620px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+.introkarte h2 { font-family: "Archivo XC"; font-size: 32px; margin: 0 0 6px; }
+.introliste { margin: 16px 0; padding-left: 22px; line-height: 1.5; }
+.introliste li { margin-bottom: 8px; }
