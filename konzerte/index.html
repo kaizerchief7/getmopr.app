@@ -577,6 +577,8 @@ function heute() { var d = new Date(); return d.getFullYear() + "-" + pad(d.getM
 function fmt(iso) { var t = new Date(iso + "T12:00:00"); return { day: t.getDate(), mon: MON[t.getMonth()], wd: WD[t.getDay()], year: t.getFullYear() }; }
 function enc(s) { return encodeURIComponent(s); }
 // Namen in der Ansprache (Go Georges 02.12.): Kürzel bleibt Zeichen, Sätze nennen den Namen – fehlt er, steht das Kürzel
+// Karten (Georges 02.12. abends): „GW ×4 · 2 frei“ statt „GW ×6“ – karten = alle Karten, frei = davon für andere
+function plaetze(p) { return Math.max(p.status === "nein" ? 0 : 1, (p.karten || 0) - (p.karte === "hab" ? p.frei || 0 : 0)); }
 function nameVon(k) { var f = DATA && (DATA.freunde || []).filter(function (x) { return x.kuerzel === k; })[0]; return (f && f.name) || k || ""; }
 function vonWem(k) { var n = nameVon(k); return /[sxzß]$/i.test(n) ? n + "’" : n + "s"; }
 function plural(n, a, b) { return n + " " + (n === 1 ? a : b); }
@@ -777,9 +779,9 @@ function info(p, c) {
   if (p.status === "nein") return p.frei > 0 ? "kann nicht · gibt " + plural(p.frei, "Karte", "Karten") + " ab" : "kann nicht";
   var t = { hab: "hat Karte", selbst: "holt sich selbst eine", mit: c && c.besteller && c.bestell_stand === "offen" && c.besteller !== p.kuerzel ? "steht auf " + vonWem(c.besteller) + " Zettel" : "wartet auf einen Besteller" }[p.karte] || "Karte noch offen";
   if (c && c.besteller === p.kuerzel && c.bestell_stand === "offen") t = "bestellt für alle";
-  if (p.karten > 1) t += " · +" + (p.karten - 1) + " Begleitung";
+  if (plaetze(p) > 1) t += " · +" + (plaetze(p) - 1) + " Begleitung";
   if (p.gekauft_von) t += " · gekauft von " + nameVon(p.gekauft_von) + (p.betrag != null ? " (" + eur(p.betrag) + (p.bezahlt ? ", bezahlt" : ", offen") + ")" : "");
-  else if (p.von) t += " (von " + p.von + ")";
+  else if (p.von) t += " (von " + nameVon(p.von) + ")";
   if (p.frei > 0) t += " · " + p.frei + " frei";
   if (p.karte === "hab" && kaufText(p)) t += " · " + kaufText(p);
   return t;
@@ -1036,7 +1038,7 @@ function rowHtml(c, t) {
   if (warDabei) badges = '<span class="stamp">WAR DABEI</span>' + badges;
   // Kürzel-Raster (Georges 30.11.): 3 gleich breite Plätze je Zeile, „AH ×3“ belegt genau 2. ×n = Person + Begleitung ohne eigenen Eintrag; Freunde laufen über „gekauft von“ (Georges 30.11.) – Mehrfach zuerst, Lücken füllt das Raster
   var chips = act.filter(function (p) { return p.karten > 1; }).concat(act.filter(function (p) { return !(p.karten > 1); }))
-    .map(function (p) { var n = p.karten; return '<span class="' + chipKl(p, c) + (n > 1 ? " mehr" : "") + '">' + esc(p.kuerzel) + (n > 1 ? " ×" + n : "") + "</span>"; }).join("");
+    .map(function (p) { var n = plaetze(p); return '<span class="' + chipKl(p, c) + (n > 1 ? " mehr" : "") + '">' + esc(p.kuerzel) + (n > 1 ? " ×" + n : "") + "</span>"; }).join("");
   return '<button type="button" class="row' + (today ? " today" : "") + (nn.neu || nn.ab.length ? " neu" : "") + (BREIT.matches && view.id === c.id && view.screen !== "list" ? " sel" : "") + '" data-act="open" data-id="' + c.id + '">' +
     (c.termin_offen ? '<span class="date" aria-hidden="true"><small>neu</small><b>?</b><small>Termin</small></span>'
       : '<span class="date" aria-hidden="true"><small>' + f.wd + "</small>" + (c.festival && c.bis && c.bis !== c.datum ? '<b class="rng">' + f.day + "–" + fmt(c.bis).day + "</b>" : "<b>" + f.day + "</b>") + "<small>" + f.mon + (f.year !== new Date().getFullYear() ? " " + String(f.year).slice(2) : "") + "</small></span>") +
@@ -1059,8 +1061,8 @@ function viewDetail(c) {
   var t = heute(), past = !kommt(c, t), m = mein(c);
   var act = c.leute.filter(function (p) { return p.status === "fix" || p.status === "geplant"; });
   var vl = c.leute.filter(function (p) { return p.status === "eventuell"; }).length;
-  var karten = act.reduce(function (a, p) { return a + p.karten; }, 0);
-  var kartenDa = act.reduce(function (a, p) { return a + (p.karte === "hab" ? p.karten : 0); }, 0);
+  var karten = act.reduce(function (a, p) { return a + plaetze(p); }, 0);
+  var kartenDa = act.reduce(function (a, p) { return a + (p.karte === "hab" ? plaetze(p) : 0); }, 0);
   var fd0 = fmt(c.datum), q = ortSuche(c);
   var anfahrt = "https://www.google.com/maps/search/?api=1&query=" + enc(q);
   var ticketsUrl = c.ticket_link || "https://www.google.com/search?q=" + enc([c.band, c.ort, pad(fd0.day) + "." + c.datum.slice(5, 7) + "." + fd0.year, "Tickets"].filter(Boolean).join(" "));
@@ -1144,7 +1146,7 @@ function meinTicket(c, m, ticketsUrl) {
   var offen = !m || view.ichAuf || view.bestellForm || (ja && !m.karte && !ichBest);
   if (fremd && offen) { h += bestellBlock(c, m); }
   if (!offen) {
-    var txt, mehr = m.karten > 1 ? " · +" + (m.karten - 1) : "";
+    var txt, mehr = (plaetze(m) > 1 ? " · +" + (plaetze(m) - 1) : "") + (m.karte === "hab" && m.frei > 0 && m.status !== "nein" ? " · " + m.frei + " frei" : "");
     if (m.status === "nein") txt = m.frei > 0 ? "Kann nicht · " + plural(m.frei, "Karte", "Karten") + " frei" : "Kann nicht";
     else if (m.status === "eventuell") txt = "Vielleicht";
     else if (ichBest) txt = "Ich bestell für alle" + mehr;
@@ -1178,8 +1180,8 @@ function meinTicket(c, m, ticketsUrl) {
     if (m.karte === "hab" && !m.gekauft_von) h += kaufFelder("mein", m.kauf_bei || "", m.kauf_form || "", "kaufort");
     if (m.karte === "selbst" || !m.karte) h += '<div class="zeile">' + (c.preis ? '<span class="meta">Preis ' + esc(c.preis) + "</span>" : "") + '<a class="tlink" href="' + esc(ticketsUrl) + '" target="_blank" rel="noopener noreferrer">Tickets ›</a></div>';
     if (m.karten > 1 || m.frei > 0 || view.begl) {
-      h += '<div class="steprow"><span>Begleitung (ohne App)</span><button class="step" type="button" data-act="anzahl" data-v="-1" aria-label="Eine Begleitung weniger">−</button><b>+' + (m.karten - 1) + '</b><button class="step" type="button" data-act="anzahl" data-v="1" aria-label="Eine Begleitung mehr">+</button></div>';
-      if (m.karte === "hab") h += '<div class="steprow"><span>Davon frei für andere</span><button class="step" type="button" data-act="frei" data-v="-1" aria-label="Eine freie Karte weniger">−</button><b>' + m.frei + '</b><button class="step" type="button" data-act="frei" data-v="1" aria-label="Eine freie Karte mehr">+</button></div>';
+      h += '<div class="steprow"><span>Begleitung (ohne App)</span><button class="step" type="button" data-act="anzahl" data-v="-1" aria-label="Eine Begleitung weniger">−</button><b>+' + (plaetze(m) - 1) + '</b><button class="step" type="button" data-act="anzahl" data-v="1" aria-label="Eine Begleitung mehr">+</button></div>';
+      if (m.karte === "hab") h += '<div class="steprow"><span>Dazu frei für andere</span><button class="step" type="button" data-act="frei" data-v="-1" aria-label="Eine freie Karte weniger">−</button><b>' + m.frei + '</b><button class="step" type="button" data-act="frei" data-v="1" aria-label="Eine freie Karte mehr">+</button></div>';
     }
     var lk = [];
     if (!(m.karten > 1 || m.frei > 0 || view.begl)) lk.push('<button class="back tl" type="button" data-act="begl">+ Begleitung</button>');
@@ -1235,6 +1237,9 @@ document.addEventListener("pointerdown", function (e) {
   inp.value = b.getAttribute("data-band");
   bandListe([]);
   inp.blur();
+});
+document.addEventListener("input", function (e) {
+  if (e.target && e.target.id === "bestellpreis") { view.bform = view.bform || {}; view.bform.preis = e.target.value; }
 });
 document.addEventListener("focusout", function (e) {
   if (e.target && e.target.name === "band") setTimeout(function () { clearTimeout(bandTimer); bandAbfrage++; bandListe([]); }, 150);
@@ -1702,7 +1707,7 @@ var A = {
   },
   bestelltok: function () {
     var c = konzert(view.id), f = view.bform || {};
-    api("bestellt", { konzert_id: view.id, preis: f.preis && f.preis.trim() ? f.preis.trim() : null, extra: view.extra || 0, kauf_bei: f.bei || null, kauf_form: f.form || null }).then(function () { view.extra = 0; view.pruef = false; view.bform = null; render(); toast("Eingetragen. " + (c ? c.band : "") + ": alle haben ihre Karte."); }, fehler);
+    api("bestellt", { konzert_id: view.id, preis: f.preis && f.preis.trim() ? f.preis.trim() : null, extra: view.extra || 0, kauf_bei: f.bei || null, kauf_form: f.form || null }).then(function () { view.extra = 0; view.pruef = false; view.bform = null; view.ichAuf = false; render(); toast("Eingetragen. " + (c ? c.band : "") + ": alle haben ihre Karte."); }, fehler);
   },
   nichtbekommen: function () {
     if (!confirm("Keine Karten bekommen? Alle auf der Liste bekommen Bescheid, ihre Karte steht wieder auf offen.")) return;
@@ -1775,12 +1780,16 @@ var A = {
     weiter().then(render, fehler);
   },
   anzahl: function (d) {
-    var c = konzert(view.id), m = mein(c), n = Math.max(1, Math.min(20, m.karten + Number(d.v)));
-    teilnahme(c, { karten: n, frei: Math.min(m.frei, n) }).then(render, fehler);
+    bformMerken();
+    var c = konzert(view.id), m = mein(c), fr = m.karte === "hab" ? m.frei || 0 : 0, pl = Math.max(1, Math.min(20, plaetze(m) + Number(d.v)));
+    teilnahme(c, { karten: Math.min(20, pl + fr), frei: fr }).then(render, fehler);
   },
   frei: function (d) {
-    var c = konzert(view.id), m = mein(c), f = Math.max(0, Math.min(m.karten, m.frei + Number(d.v)));
-    teilnahme(c, { frei: f }).then(render, fehler);
+    bformMerken();
+    var c = konzert(view.id), m = mein(c);
+    if (m.status === "nein") { var f0 = Math.max(0, Math.min(m.karten, m.frei + Number(d.v))); teilnahme(c, { frei: f0 }).then(render, fehler); return; }
+    var pl = plaetze(m), f = Math.max(0, Math.min(20 - pl, (m.frei || 0) + Number(d.v)));
+    teilnahme(c, { karten: pl + f, frei: f }).then(render, fehler);
   },
   austragen: function () { var c = konzert(view.id); teilnahme(c, { status: null }).then(render, fehler); },
   take: function (d) {
