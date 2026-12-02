@@ -108,7 +108,7 @@ footer.legal { padding: 4px 22px; }
 .aktion { position: sticky; bottom: 0; background: var(--raised); border: 1px solid var(--line); border-radius: var(--r-md); padding: 12px; margin: 0 0 10px;
   display: flex; flex-direction: column; gap: 8px; box-shadow: 0 -8px 20px rgba(0,0,0,.35); }
 .aktion .btn.primary { margin: 0; width: 100%; }
-.aktion .warn { background: rgba(233,178,63,.14); border-left: 3px solid var(--mustard); padding: 6px 8px; font-size: 14px; }
+.aktion .warn, .dc-karte > .warn { background: rgba(233,178,63,.14); border-left: 3px solid var(--mustard); padding: 6px 8px; font-size: 14px; }
 .aktion .reihe.aus { align-items: center; }
 .aktion .link { align-self: flex-start; }
 .undo { margin: 0 0 12px; width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 26px; padding: 10px 14px; cursor: pointer; font-size: 14px; }
@@ -132,3 +132,15 @@ footer.legal { padding: 4px 22px; }
 .okarte.leer { opacity: .45; cursor: default; }
 .plan { display: flex; flex-wrap: wrap; gap: 6px; }
 .plan span { font: 700 13px "Courier Prime", monospace; background: var(--kraft200); color: var(--kraft-ink); padding: 2px 7px; border-radius: 2px; }
+/* D4 Erstes Einräumen */
+.ee-schritte { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; }
+.ee-schritte li.ok::marker { content: "✓  "; color: var(--accent); font-weight: 700; }
+.ee-wahl { display: flex; flex-direction: column; gap: 6px; }
+.ee-wahl label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+.ee-tab { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ee-tab th { text-align: left; font: 700 12px "Courier Prime", monospace; text-transform: uppercase; color: var(--muted); padding: 4px 6px; border-bottom: 1px solid var(--line); }
+.ee-tab td { padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.ee-tab td:first-child b { font-family: "Courier Prime", monospace; }
+.ee-tab tr.warn td { background: rgba(200, 97, 58, .10); }
+.ee-tab input { width: 100%; min-width: 220px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 6px 8px; }
+.dc-karte .seg { flex-wrap: wrap; }

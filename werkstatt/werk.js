@@ -6,7 +6,7 @@
   "use strict";
   var SUPABASE_URL = "https://nazewbepsrjmvpkycymg.supabase.co";
   var SUPABASE_KEY = "sb_publishable_LmplLiX7PI3s5lvzhEL0xw_jw5P-pjt";
-  var COLUMNS = "id, discogs_release_id, artist, title, cover_url, location_id, format, size_override, is_new, created_at";
+  var COLUMNS = "id, discogs_release_id, discogs_instance_id, artist, title, cover_url, location_id, format, size_override, is_new, created_at, genres, styles, sort_genre";
   // Platten verschieben schreibt nur copies.location_id (+ is_new laut Neu-Regel); Heimatplatz setzt die Datenbank (copies_home_before)
   var LOC = "id, parent_id, name, kind, sort_order, grid_row, grid_col, grid_rows, grid_cols, capacity, kuerzel, aufbau, oberflaeche";
   var sb = window.MOPR_SB || supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -104,6 +104,8 @@
     await ladeOrte();
     var ein = await sb.from("nutzer_einstellungen").select("eingang_name").maybeSingle();
     W.inbox = (ein.data && ein.data.eingang_name) || "Neuzugänge";
+    var so = await sb.from("artist_sort").select("artist, sort_as");   // „Sortiert unter“ wie in der App
+    W.sortAs = {}; (so.data || []).forEach(function (x) { W.sortAs[String(x.artist).toLowerCase()] = x.sort_as; });
     if (!W.raum || !W.locations[W.raum]) W.raum = (raeume()[0] || {}).id || "unterwegs";
     await ladeDiscogs();
     await discogsRueckkehr();
@@ -405,6 +407,7 @@
   }
   async function rueckgaengig() {
     var u = W.undo.pop(); if (!u || W.busy) return;
+    if (u.batch) return vorgangZurueck(u);
     W.busy = true;
     var gruppen = {};
     u.vorher.forEach(function (v) { var k = (v.loc || "") + "|" + v.neu; (gruppen[k] = gruppen[k] || []).push(v.id); });
@@ -477,7 +480,7 @@
 
   function renderWerkstatt() {
     if (!W.sel) { var r0 = raeume()[0]; W.sel = r0 ? { typ: "raum", id: r0.id } : { typ: "neuRaum" }; }
-    var h = '<div class="werkbank"><aside class="baum"><button class="bz t0 dc' + (W.sel && W.sel.typ === "discogs" ? " on" : "") + '" id="dc-sel"><span class="bn">DISCOGS</span><span class="bc">' + (W.dc ? "verbunden" : "verbinden") + '</span></button><div class="baumkopf"><span>RÄUME</span><button class="btn klein" id="neuraum">+ Raum</button></div>';
+    var h = '<div class="werkbank"><aside class="baum"><button class="bz t0 dc' + (W.sel && W.sel.typ === "discogs" ? " on" : "") + '" id="dc-sel"><span class="bn">DISCOGS</span><span class="bc">' + (W.dc ? "verbunden" : "verbinden") + '</span></button><button class="bz t0 dc' + (W.sel && W.sel.typ === "einraeumen" ? " on" : "") + '" id="ee-sel"><span class="bn">ERSTES EINRÄUMEN</span><span class="bc">' + zahl(W.items.filter(ohnePlatz).length) + '</span></button><div class="baumkopf"><span>RÄUME</span><button class="btn klein" id="neuraum">+ Raum</button></div>';
     raeume().forEach(function (r, i, all) {
       h += zeile(r, "raum", 0);
       kinder(r.id).filter(function (k) { return k.kind === "shelf" || k.kind === "case"; }).forEach(function (k) { h += zeile(k, k.kind === "shelf" ? "regal" : "kiste", 1); });
@@ -491,6 +494,7 @@
     $("#main").innerHTML = h;
     $("#neuraum").onclick = function () { W.sel = { typ: "neuRaum" }; renderWerkstatt(); };
     $("#dc-sel").onclick = function () { W.sel = { typ: "discogs" }; renderWerkstatt(); };
+    $("#ee-sel").onclick = function () { W.sel = { typ: "einraeumen" }; renderWerkstatt(); };
     $$("[data-sel]").forEach(function (b) { b.onclick = function () { W.sel = { typ: b.dataset.typ, id: b.dataset.sel }; W.bau = false; renderWerkstatt(); }; });
     $$("[data-neu]").forEach(function (b) { b.onclick = function () {
       var t = b.dataset.neu; W.sel = t === "neuKisteOhne" ? { typ: "neuKiste", parent: null } : { typ: t, parent: W.sel.id }; renderWerkstatt(); }; });
@@ -506,6 +510,7 @@
   function renderForm() {
     var f = $("#form"), s = W.sel, l = s.id ? W.locations[s.id] : null;
     if (s.typ === "discogs") { formDiscogs(f); return; }
+    if (s.typ === "einraeumen") { formEinraeumen(f); return; }
     if (s.typ === "neuRaum") {
       f.innerHTML = '<h2>Neuer Raum</h2><p class="muted">Wo stehen deine Platten? Zum Beispiel Wohnzimmer, Musikzimmer, Keller.</p>' +
         feld("nm", "Name", "") + '<button class="btn primary" id="ok">Raum anlegen</button>';
@@ -869,6 +874,186 @@
     }
     W.ordnerWahl = null; W.ziel = null; W.busy = false; render();
   }
+
+  // ---------- D4: Erstes Einräumen (Konzept 01.12., Go 02.12.) ----------
+  // Ablauf: Vorbereitung (Discogs zuerst) → Was → Wohin → Wie stehen sie → Grenzplatten (optional) → Vorschau → Bestätigen.
+  // Gespeichert wird in EINEM Schritt (Datenbank-Funktion lager_einraeumen), ein Rückgängig für alles (lager_rueckgaengig).
+  function eeState() { if (!W.ee) W.ee = { quelle: "alle", regale: [], ordnung: "az", grenzen: {} }; return W.ee; }
+  function sortKuenstler(i) { var a = cleanArtist(i.artist); return W.sortAs && W.sortAs[a.toLowerCase()] || sortName(a); }
+  function klaeren(i) { var a = cleanArtist(i.artist).trim(); return !a || /^(various|various artists|verschiedene|v\.?a\.?|unknown artist)$/i.test(a); }
+  function genreVon(i) { return i.sort_genre || (i.genres || [])[0] || "~ohne Genre"; }
+  function stilVon(i) { return (i.styles || [])[0] || genreVon(i); }
+  function eeQuellen() {
+    var q = [{ id: "alle", name: "Alle Platten ohne festen Platz", platten: W.items.filter(ohnePlatz) },
+             { id: "neu", name: W.inbox, platten: W.items.filter(function (i) { return !i.location_id; }) }];
+    Object.values(W.locations).filter(function (l) { return l.kind === "stack"; }).forEach(function (st) {
+      q.push({ id: "st:" + st.id, name: st.name + (raumVon(st.id) ? " · " + W.locations[raumVon(st.id)].name : ""), platten: W.items.filter(function (i) { return i.location_id === st.id; }) });
+    });
+    (W.ordner || []).forEach(function (o) { var pl = ordnerPlatten(o.id); if (pl.length) q.push({ id: "or:" + o.id, name: "Discogs-Ordner „" + o.name + "“", platten: pl }); });
+    return q.filter(function (x) { return x.id === "alle" || x.platten.length; });
+  }
+  function eeRegale() {
+    var out = [];
+    raeume().forEach(function (r) { kinder(r.id).forEach(function (k) { if (k.kind === "shelf") out.push(k); }); });
+    return out;
+  }
+  // Fächer der gewählten Regale in Lese-Reihenfolge (A1, A2 … B1 …), nur Fächer, die Platten fassen, mit freiem Platz
+  function eeFaecher() {
+    var e = eeState(), m = inhalt(), out = [];
+    e.regale.forEach(function (rid) {
+      var regal = W.locations[rid]; if (!regal) return;
+      var erstes = kinder(rid).filter(function (k) { return k.kind === "compartment"; })
+        .sort(function (a, b) { return (a.grid_row || 0) - (b.grid_row || 0) || (a.grid_col || 0) - (b.grid_col || 0) || collator.compare(a.name, b.name); })[0];
+      if (!erstes) return;
+      faecherAb(erstes.id).forEach(function (f) { var frei = Math.max(0, f._kap - (m[f.id] || []).length); if (frei) out.push({ ort: f, frei: frei, kap: f._kap }); });
+    });
+    return out;
+  }
+  function eeSortiert() {
+    var e = eeState(), q = eeQuellen().filter(function (x) { return x.id === e.quelle; })[0] || eeQuellen()[0];
+    var pl = q.platten.filter(function (i) { return !klaeren(i); }), kl = q.platten.filter(klaeren);
+    var key = e.ordnung === "genre" ? genreVon : e.ordnung === "stil" ? stilVon : null;
+    if (e.ordnung !== "frei") pl.sort(function (a, b) {
+      return (key ? collator.compare(key(a), key(b)) : 0) || collator.compare(sortKuenstler(a), sortKuenstler(b)) ||
+        collator.compare(String(a.title || ""), String(b.title || ""));
+    });
+    if (e.ordnung === "frei") kl = []; // ohne Ordnung gibt es nichts zu klären
+    return { quelle: q, platten: e.ordnung === "frei" ? q.platten.slice() : pl, klaeren: kl };
+  }
+  // Verteilen: Grenzplatte = erste Platte eines Fachs (vom Nutzer); sonst füllt jedes Fach bis zur Kapazität
+  function eePlan() {
+    var e = eeState(), s = eeSortiert(), fa = eeFaecher(), L = s.platten, pos = {}, plan = [], p = 0;
+    L.forEach(function (i, n) { pos[i.id] = n; });
+    for (var k = 0; k < fa.length && p < L.length; k++) {
+      var f = fa[k], g = e.grenzen[f.ort.id];
+      if (g != null && pos[g] != null && pos[g] >= p) p = pos[g];
+      // nächste Grenzplatte: das Fach direkt davor nimmt alles bis dorthin (auch über/unter Kapazität), alle anderen füllen bis zur Kapazität
+      var ende = L.length, direkt = false;
+      for (var j = k + 1; j < fa.length; j++) { var g2 = e.grenzen[fa[j].ort.id]; if (g2 != null && pos[g2] != null && pos[g2] > p) { ende = pos[g2]; direkt = j === k + 1; break; } }
+      var bis = direkt ? ende : Math.min(ende, p + f.frei);
+      if (bis <= p) { plan.push({ f: f, platten: [] }); continue; }
+      plan.push({ f: f, platten: L.slice(p, bis), uebervoll: bis - p > f.frei, grenze: g != null });
+      p = bis;
+    }
+    return { s: s, plan: plan, rest: L.slice(p), faecher: fa };
+  }
+  function kurzname(i) { var a = cleanArtist(i.artist); return a.length > 18 ? a.slice(0, 17) + "…" : a; }
+  function formEinraeumen(f) {
+    var e = eeState(), ohne = W.items.filter(ohnePlatz).length, regale = eeRegale(), mitDiscogs = W.items.some(function (i) { return i.discogs_instance_id; });
+    var h = '<h2>Erstes Einräumen</h2><p class="muted">Deine Platten sind in MOPR – jetzt bekommen sie ihren Platz. MOPR verteilt sie in deine Regale, du bestätigst einmal, und alles lässt sich mit einem Klick zurücknehmen.</p>';
+    // Schritt 0: Reihenfolge (Georges 02.12.: wer Discogs hat, importiert zuerst)
+    var s1 = raeume().length && regale.length, s2 = !!W.dc && mitDiscogs;
+    h += '<div class="dc-karte"><h3>Bevor du loslegst</h3><ol class="ee-schritte">' +
+      '<li class="' + (s1 ? "ok" : "") + '"><b>Räume und Regale anlegen</b> – links unter RÄUME (Regal mit Raster, besondere Regale „genau nachbauen“).</li>' +
+      '<li class="' + (s2 ? "ok" : "") + '"><b>Discogs zuerst</b> – wer Discogs nutzt, importiert die Sammlung, bevor er einräumt. Tipp: Legst du bei Discogs in deiner Sammlung ein eigenes Feld „Lagerort“ an und trägst <i>vor</i> dem Import z. B. „Wohnzimmer / Tylko / B3“ ein, legt der Import die Platten gleich an ihren Platz (gleiche Namen wie hier, sonst entstehen neue Orte). Ordner bei Discogs (z. B. „Jazz“) kannst du hier als Quelle wählen.' +
+        (W.dc ? (mitDiscogs ? "" : ' <button class="link" id="ee-dc">Jetzt importieren ›</button>') : ' <button class="link" id="ee-dc">Discogs verbinden ›</button>') + "</li>" +
+      '<li><b>Den Rest einräumen</b> – hier, für alle Platten ohne festen Platz (' + zahl(ohne) + ").</li></ol></div>";
+    if (W.eeLetzter) h += '<div class="dc-karte"><p>Letzter Vorgang: <b>' + esc(W.eeLetzter.text) + '</b></p><button class="btn" id="ee-undo">Ganzen Vorgang rückgängig machen</button></div>';
+    if (!regale.length) { f.innerHTML = h + '<p class="muted">Lege zuerst ein Regal an, dann geht es hier weiter.</p>'; eeBinden(); return; }
+    if (!ohne) { f.innerHTML = h + '<p class="muted">Alle Platten haben einen festen Platz. 🎉</p>'; eeBinden(); return; }
+    if (W.dc && !W.ordner) ladeOrdner();
+    // 1 Was
+    h += '<div class="dc-karte"><h3>1 · Was einräumen?</h3><div class="ee-wahl">' + eeQuellen().map(function (q) {
+      return '<label><input type="radio" name="ee-q" value="' + esc(q.id) + '"' + (e.quelle === q.id ? " checked" : "") + "> " + esc(q.name) + " <span class=\"muted\">" + zahl(q.platten.length) + "</span></label>"; }).join("") + "</div></div>";
+    // 2 Wohin
+    h += '<div class="dc-karte"><h3>2 · Wohin?</h3><p class="muted klein">In dieser Reihenfolge, Fach für Fach wie gelesen (A1, A2 … dann B1 …). Volle Fächer werden übersprungen.</p><div class="ee-wahl">' + regale.map(function (r) {
+      var n = e.regale.indexOf(r.id);
+      return '<label><input type="checkbox" data-regal="' + esc(r.id) + '"' + (n >= 0 ? " checked" : "") + "> " + (n >= 0 ? "<b>" + (n + 1) + ".</b> " : "") + esc(r.name) + (r.kuerzel ? " (" + esc(r.kuerzel) + ")" : "") + ' <span class="muted">' + esc(W.locations[r.parent_id].name) + "</span></label>"; }).join("") + "</div></div>";
+    // 3 Wie
+    var ORD = [["az", "A–Z nach Künstler"], ["genre", "Genre, darin A–Z"], ["stil", "Stil, darin A–Z"], ["frei", "Ohne Ordnung"]];
+    h += '<div class="dc-karte"><h3>3 · Wie stehen sie?</h3><div class="seg" id="ee-ord">' + ORD.map(function (o) {
+      return '<button data-ord="' + o[0] + '" class="' + (e.ordnung === o[0] ? "on" : "") + '">' + o[1] + "</button>"; }).join("") +
+      '</div><p class="muted klein">' + (e.ordnung === "frei" ? "Die Platten kommen in der Reihenfolge, in der sie in MOPR sind." : "Künstler wie in der App „Sortiert unter“ (ohne „The“). Platten ohne Künstler oder „Various“ kommen in „Klären“ statt falsch einsortiert.") + "</p></div>";
+    if (!e.regale.length) { f.innerHTML = h + '<p class="muted">Wähle oben mindestens ein Regal.</p>'; eeBinden(); return; }
+    // 4 Vorschau mit Grenzplatten
+    var P = eePlan(), gesetzt = P.plan.filter(function (x) { return x.platten.length; }), L = P.s.platten;
+    h += '<div class="dc-karte"><h3>4 · Vorschau</h3><p class="muted klein">Stimmt ein Fach nicht mit deinem echten Regal überein? Trag die <b>Grenzplatte</b> ein – die vorderste Platte in diesem Fach. Der Rest richtet sich danach.</p>' +
+      '<datalist id="ee-liste">' + L.map(function (i, n) { return '<option value="' + esc(cleanArtist(i.artist) + " – " + (i.title || "")) + '">'; }).join("") + "</datalist>" +
+      '<table class="ee-tab"><thead><tr><th>Fach</th><th>von – bis</th><th>Platten</th><th>Grenzplatte (vorderste)</th></tr></thead><tbody>' +
+      P.plan.map(function (x) {
+        var pl = x.platten, a = pl[0], z = pl[pl.length - 1];
+        return '<tr class="' + (x.uebervoll ? "warn" : "") + '"><td><b>' + esc(fachKurz(x.f.ort.id)) + "</b></td><td>" + (a ? esc(kurzname(a)) + " – " + esc(kurzname(z)) : '<span class="muted">leer</span>') +
+          "</td><td>" + zahl(pl.length) + ' <span class="muted">/ ' + zahl(x.f.frei) + "</span>" + (x.uebervoll ? " ⚠" : "") + '</td><td><input list="ee-liste" class="ee-g" data-fach="' + esc(x.f.ort.id) + '" placeholder="' + (a ? esc(cleanArtist(a.artist) + " – " + (a.title || "")) : "") + '" value="' +
+          (x.grenze && a ? esc(cleanArtist(a.artist) + " – " + (a.title || "")) : "") + '">' + (x.grenze ? ' <button class="link klein" data-weg="' + esc(x.f.ort.id) + '">✕</button>' : "") + "</td></tr>";
+      }).join("") + "</tbody></table>";
+    if (P.rest.length) h += '<div class="warn">⚠ ' + zahl(P.rest.length) + " Platten passen nicht mehr in die gewählten Regale und bleiben, wo sie sind. Weiteres Regal wählen?</div>";
+    if (P.s.klaeren.length) h += '<div class="warn">Klären: ' + zahl(P.s.klaeren.length) + " Platten ohne Künstler oder „Various“ bleiben, wo sie sind (z. B. " + esc(P.s.klaeren.slice(0, 2).map(function (i) { return i.title; }).join(", ")) + ").</div>";
+    var vor = P.plan.filter(function (x) { return x.uebervoll; }).length;
+    if (vor) h += '<div class="warn">⚠ ' + vor + " Fächer werden laut Grenzplatten voller als ihre Kapazität. Das ist erlaubt – prüf es kurz.</div>";
+    var warnFormat = gesetzt.map(function (x) { return passtNicht(x.platten, x.f.ort.id); }).filter(Boolean)[0];
+    if (warnFormat) h += '<div class="warn">⚠ ' + esc(warnFormat) + "</div>";
+    var n = gesetzt.reduce(function (s, x) { return s + x.platten.length; }, 0);
+    h += '<div class="vorschau" id="ee-bild"></div>';
+    h += n ? '<button class="btn primary" id="ee-ok">' + zahl(n) + " Platten einräumen: " + esc(fachKurz(gesetzt[0].f.ort.id)) + " bis " + esc(fachKurz(gesetzt[gesetzt.length - 1].f.ort.id)) + "</button>" +
+      '<p class="muted klein">Ein Schritt, ein Rückgängig. Der Lagerort geht danach wie gewohnt an Discogs.</p>' : '<p class="muted">Nichts einzuräumen.</p>';
+    f.innerHTML = h + "</div>";
+    eeBild(P);
+    eeBinden(P);
+  }
+  function eeBild(P) {
+    var r0 = eeState().regale[0], regal = W.locations[r0]; if (!regal || !$("#ee-bild")) return;
+    var orte = {}, m = {}, alt = inhalt();
+    kinder(regal.id).forEach(function (k) { orte[String(k.name).toUpperCase()] = k; m[k.id] = (alt[k.id] || []).slice(); });
+    P.plan.forEach(function (x) { if (m[x.f.ort.id]) m[x.f.ort.id] = m[x.f.ort.id].concat(x.platten); });
+    var r = Z.regal(regal, 0, 0, { orte: orte, inhalt: m });
+    $("#ee-bild").innerHTML = '<p class="muted klein">So sieht ' + esc(regal.name) + " danach aus:</p>" + '<svg class="vsvg" viewBox="' + [-6, -r.h - 6, r.w + 12, r.h + 12].join(" ") + '" xmlns="http://www.w3.org/2000/svg">' +
+      '<defs><filter id="weich"><feGaussianBlur stdDeviation="1.2"/></filter></defs>' + r.svg + "</svg>";
+  }
+  function eeBinden(P) {
+    var e = eeState();
+    if ($("#ee-dc")) $("#ee-dc").onclick = function () { W.sel = { typ: "discogs" }; renderWerkstatt(); };
+    if ($("#ee-undo")) $("#ee-undo").onclick = function () { vorgangZurueck(W.eeLetzter); };
+    $$('input[name="ee-q"]').forEach(function (r) { r.onchange = function () { e.quelle = r.value; e.grenzen = {}; renderForm(); }; });
+    $$("[data-regal]").forEach(function (c) { c.onchange = function () {
+      var id = c.dataset.regal, i = e.regale.indexOf(id);
+      if (c.checked && i < 0) e.regale.push(id); if (!c.checked && i >= 0) e.regale.splice(i, 1); e.grenzen = {}; renderForm(); }; });
+    $$("#ee-ord button").forEach(function (b) { b.onclick = function () { e.ordnung = b.dataset.ord; e.grenzen = {}; renderForm(); }; });
+    if (!P) return;
+    var L = P.s.platten, nachText = {};
+    L.forEach(function (i) { var t = cleanArtist(i.artist) + " – " + (i.title || ""); if (!nachText[t]) nachText[t] = i.id; });
+    $$(".ee-g").forEach(function (inp) { inp.onchange = function () {
+      var id = nachText[inp.value.trim()];
+      if (!id) { melden("Diese Platte ist nicht in der Auswahl – bitte aus der Liste wählen."); render(); return; }
+      e.grenzen[inp.dataset.fach] = id; renderForm(); }; });
+    $$("[data-weg]").forEach(function (b) { b.onclick = function () { delete e.grenzen[b.dataset.weg]; renderForm(); }; });
+    if ($("#ee-ok")) $("#ee-ok").onclick = function () { eeSpeichern(P); };
+  }
+  async function eeSpeichern(P) {
+    if (W.busy) return; W.busy = true;
+    var moves = [], vorher = [];
+    P.plan.forEach(function (x) {
+      var neu = festerPlatz(x.f.ort.id) ? false : undefined;
+      x.platten.forEach(function (i) {
+        var mv = { copy_id: i.id, location_id: x.f.ort.id }; if (neu === false) mv.neu = false; moves.push(mv);
+        vorher.push({ i: i, loc: i.location_id || null, neu: !!i.is_new, nach: x.f.ort.id, aus: neu === false });
+      });
+    });
+    try {
+      var r = await sb.rpc("lager_einraeumen", { p_moves: moves, p_art: "einraeumen" });
+      if (r.error) throw r.error;
+      vorher.forEach(function (v) { v.i.location_id = v.nach; if (v.aus) v.i.is_new = false; });
+      var nf = P.plan.filter(function (x) { return x.platten.length; }).length, text = zahl(moves.length) + " Platten " + (nf === 1 ? "in 1 Fach" : "auf " + nf + " Fächer verteilt");
+      W.eeLetzter = { batch: r.data.batch_id, text: text, vorher: vorher.map(function (v) { return { id: v.i.id, loc: v.loc, neu: v.neu }; }) };
+      try { localStorage.setItem("mopr.werk.eeLetzter", JSON.stringify({ batch: r.data.batch_id, text: text })); } catch (e2) {}
+      W.undo.push(W.eeLetzter);
+      W.ee.grenzen = {};
+      melden("✓ " + text + ". Rückgängig geht oben oder hier mit einem Klick.");
+    } catch (e) { melden("Einräumen hat nicht geklappt – es wurde nichts verändert: " + fehlerText(e)); }
+    W.busy = false; render();
+  }
+  async function vorgangZurueck(u) {
+    if (!u || !u.batch || W.busy) return; W.busy = true;
+    try {
+      var r = await sb.rpc("lager_rueckgaengig", { p_batch: u.batch });
+      if (r.error) throw r.error;
+      W.undo = W.undo.filter(function (x) { return x.batch !== u.batch; });
+      W.eeLetzter = null; try { localStorage.removeItem("mopr.werk.eeLetzter"); } catch (e2) {}
+      melden("Rückgängig: " + zahl(r.data.zurueck) + " Platten zurück" + (r.data.uebersprungen ? ", " + zahl(r.data.uebersprungen) + " seither woanders hingestellt – die bleiben." : "."));
+      await loadAll(true); W.busy = false; return;
+    } catch (e) { melden("Rückgängig hat nicht geklappt: " + fehlerText(e)); }
+    W.busy = false; render();
+  }
+  try { var _ee = JSON.parse(localStorage.getItem("mopr.werk.eeLetzter") || "null"); if (_ee && _ee.batch) W.eeLetzter = _ee; } catch (e) {}
 
   // ---------- Start ----------
   sb.auth.onAuthStateChange(function (event, session) {
