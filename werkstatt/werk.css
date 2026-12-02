@@ -239,3 +239,4 @@ footer.legal { padding: 4px 22px; }
 .schritte li.spaeter { opacity: .7; }
 .schritte .reihe { margin-top: 2px; }
 .kistensvg { max-height: 220px; }
+.pfade { margin: 0; padding-left: 18px; font-size: 14px; } .pfade b { font-family: "Courier Prime", monospace; }

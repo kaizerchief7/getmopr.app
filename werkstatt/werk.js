@@ -1033,12 +1033,13 @@
         { titel: "Feld „Lagerort“ bei Discogs vorhanden", ok: x.feld === "gefunden", erledigt: "gefunden",
           text: "Eigenes Feld in deiner Discogs-Sammlung, Inhalt „Raum / Regal / Fach“ (auch „Standort“, „Regal“, „Shelf“).", knopf: W.dc ? '<button class="btn" id="ee-feld2">Bei Discogs nachsehen</button>' : '<button class="btn" id="ee-dc">Mit Discogs verbinden</button>' },
         { titel: "Sammlung importieren", ok: importOk, erledigt: zahl(x.ausDc) + " Platten übernommen", knopf: '<button class="btn" id="ee-dc">Sammlung importieren</button>' },
-        { titel: "Rest prüfen", ok: importOk && !bestand, erledigt: "alles hat ein Fach",
-          text: "Platten ohne Eintrag bei Discogs stehen danach unter „" + BESTAND + "“ – für sie gilt Fall D sortiert oder D durcheinander.", knopf: importOk ? '<button class="btn" id="ee-lager">' + zahl(bestand) + " im Lager ansehen</button>" : "" }
+        { titel: "Lagerort aus Discogs holen – auch für schon übernommene Platten", ok: importOk && !bestand, erledigt: "alles hat ein Fach",
+          text: "Der Import liest das Feld nur bei neuen Platten. Dieser Schritt holt es für alle Platten ohne Fach nach – nur in vorhandene Fächer, es entstehen keine neuen Orte; was nicht passt, bekommst du als Liste. Ein Rückgängig. Bei Discogs wird nichts geändert.",
+          knopf: importOk && x.feld === "gefunden" ? '<button class="btn primary" id="ee-hol">Lagerort aus Discogs holen</button>' : "" }
       ]);
-      if (importOk) h += '<div class="warn"><b>Wichtig:</b> Der Lagerort wird nur beim <b>ersten</b> Import einer Platte gelesen. Deine ' + zahl(x.ausDc) +
-        " schon übernommenen Platten bekommen ihn heute nicht nachträglich (Update der Serverfunktion ist geplant). Bis dahin geht es sortiert mit Fachgrenzen am schnellsten.</div>" +
-        '<div class="reihe"><button class="btn" data-antwort="lagerort" data-wert="nein">Stattdessen: ohne Lagerort weiter</button></div>';
+      h += holStatus();
+      if (importOk && bestand) h += '<p class="muted klein">Platten ohne Eintrag bei Discogs bleiben unter „' + BESTAND + '“ – für sie gilt Fall D sortiert oder D durcheinander.</p>' +
+        '<div class="reihe"><button class="btn" data-antwort="lagerort" data-wert="nein">Für den Rest: ohne Lagerort weiter</button></div>';
     } else if (F === "D sortiert") {
       h = fallKopf(F, "Pro Fach (oder Kiste) nur die vorderste Platte nennen – den Rest ergibt die Sortierung.", nFaecher ? "ca. " + nFaecher + " × 20 s, " + dauer(nFaecher * 20) : "ca. 20 s pro Fach", "Desktop");
       h += schritte([sImport, sRegale,
@@ -1060,7 +1061,45 @@
     }
     return h + "</div>";
   }
+  // #306: Lagerort aus Discogs holen (Serverfunktion discogs v21, seitenweise, ein Vorgang mit Rückgängig)
+  function holStatus() {
+    var d = W.dcHol; if (!d) return "";
+    if (d.laeuft) return '<div class="fortschritt"><div style="width:' + Math.round(100 * d.seite / Math.max(1, d.seiten)) + '%"></div></div><p class="klein">Seite ' + d.seite + " von " + d.seiten + " · " + zahl(d.sum.gesetzt) + " Platten bekommen ihr Fach …</p>";
+    var x = d.sum, liste = function (o) { return Object.keys(o).sort(function (a, b) { return o[b] - o[a]; }).slice(0, 8).map(function (k) { return "<li><b>" + esc(k) + "</b> · " + zahl(o[k]) + "</li>"; }).join(""); };
+    var nU = Object.keys(x.unbekannt).reduce(function (s, k) { return s + x.unbekannt[k]; }, 0), nG = Object.keys(x.ungenau).reduce(function (s, k) { return s + x.ungenau[k]; }, 0);
+    return '<div class="dc-karte ergebnis"><p>' + (d.fehler ? "⚠ Unterbrochen: " + esc(d.fehler) + "<br>" : "✓ ") + "<b>" + zahl(x.gesetzt) + "</b> Platten haben jetzt ihr Fach aus Discogs." +
+      (x.ohne ? " " + zahl(x.ohne) + " ohne Eintrag bei Discogs." : "") + (x.schon ? " " + zahl(x.schon) + " hatten schon ein Fach (unverändert)." : "") + "</p>" +
+      (nU ? '<p class="klein"><b>' + zahl(nU) + " Platten:</b> Pfad passt zu keinem Ort in MOPR – Namen hier oder bei Discogs angleichen, dann nochmal holen:</p><ul class=\"pfade\">" + liste(x.unbekannt) + "</ul>" : "") +
+      (nG ? '<p class="klein"><b>' + zahl(nG) + " Platten:</b> Pfad endet bei Raum oder Regal statt beim Fach:</p><ul class=\"pfade\">" + liste(x.ungenau) + "</ul>" : "") + "</div>";
+  }
+  async function lagerortHolen() {
+    if (W.busy) return; W.busy = true;
+    var batch = crypto.randomUUID(), sum = { gesetzt: 0, schon: 0, ohne: 0, nicht: 0, unbekannt: {}, ungenau: {} };
+    var plus = function (a, b) { Object.keys(b || {}).forEach(function (k) { a[k] = (a[k] || 0) + b[k]; }); };
+    W.dcHol = { laeuft: true, seite: 0, seiten: 1, sum: sum }; renderForm();
+    try {
+      for (var page = 1; ; page++) {
+        var r = await discogs("lagerort_holen", { page: page, batch: batch });
+        sum.gesetzt += r.gesetzt || 0; sum.schon += r.schon_mit_fach || 0; sum.ohne += r.ohne_eintrag || 0; sum.nicht += r.nicht_in_mopr || 0;
+        plus(sum.unbekannt, r.unbekannt); plus(sum.ungenau, r.ungenau);
+        W.dcHol = { laeuft: true, seite: page, seiten: r.pages || 1, sum: sum };
+        if ($("#form") && W.sel && W.sel.typ === "einraeumen") renderForm();
+        if (page >= (r.pages || 1)) break;
+        await new Promise(function (ok) { setTimeout(ok, 1100); });   // Discogs-Limit schonen
+      }
+      W.dcHol = { sum: sum };
+    } catch (e) { W.dcHol = { sum: sum, fehler: e.message }; }
+    if (sum.gesetzt) {
+      W.eeLetzter = { batch: batch, discogs: true, text: zahl(sum.gesetzt) + " Platten mit Lagerort aus Discogs" };
+      try { localStorage.setItem("mopr.werk.eeLetzter", JSON.stringify(W.eeLetzter)); } catch (e2) {}
+      W.undo.push(W.eeLetzter);
+      melden("✓ " + W.eeLetzter.text + ". Rückgängig geht mit einem Klick.");
+      W.busy = false; await loadAll(true); return;
+    }
+    W.busy = false; renderForm();
+  }
   function eeGemeinsam() {
+    if ($("#ee-hol")) $("#ee-hol").onclick = lagerortHolen;
     $$("[data-weg]").forEach(function (b) { b.onclick = function () { wegSetzen(b.dataset.weg); }; });
     $$("[data-antwort]").forEach(function (b) { b.onclick = function () { antwort(b.dataset.antwort, b.dataset.wert); }; });
     if ($("#weg-zurueck")) $("#weg-zurueck").onclick = function () { wegSetzen(null); };
@@ -1426,7 +1465,7 @@
   async function vorgangZurueck(u) {
     if (!u || !u.batch || W.busy) return; W.busy = true;
     try {
-      var r = await sb.rpc("lager_rueckgaengig", { p_batch: u.batch });
+      var r = u.discogs ? { data: await discogs("lagerort_zurueck", { batch: u.batch }) } : await sb.rpc("lager_rueckgaengig", { p_batch: u.batch });
       if (r.error) throw r.error;
       if (u.trenn && u.trenn.length) {
         for (var k = 0; k < u.trenn.length; k += 8) await Promise.all(u.trenn.slice(k, k + 8).map(function (x) { var v = Object.assign({}, x); delete v.id; return sb.from("locations").update(v).eq("id", x.id); }));
