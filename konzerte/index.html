@@ -63,6 +63,26 @@ h1.brand{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:2.125rem;
 .rside .badge,.chips .badge.st{border:0;border-radius:3px;font-family:ArchivoXC,"Arial Narrow",sans-serif;letter-spacing:.04em;text-transform:uppercase;box-shadow:0 1px 2px rgba(43,26,18,.25);transform:rotate(-2deg)}
 .rside .badge:nth-child(even){transform:rotate(1.5deg)}
 .rside .b-tipp{background:#C8B9A3;color:var(--ink)}
+/* Bestellzettel (02.12.): Kraftkarton, oben Perforation, Plakat-Schrift für Kopf und Summe */
+.zettel{position:relative;padding:14px 14px 12px;background:#E8DBC2;border-radius:6px;box-shadow:0 1px 3px rgba(43,26,18,.25);transform:rotate(-.4deg)}
+.zettel::before{content:"";position:absolute;left:10px;right:10px;top:6px;border-top:2px dotted rgba(43,26,18,.25)}
+.zkopf{display:flex;justify-content:space-between;gap:10px;padding-top:6px;font-family:ArchivoXC,"Arial Narrow",sans-serif;font-weight:600;font-size:1.0625rem;letter-spacing:.05em;text-transform:uppercase}
+.zkopf span:last-child{color:var(--muted)}
+.zliste{list-style:none;margin:8px 0 0;padding:0}
+.zliste li{display:flex;align-items:center;gap:10px;min-height:40px;border-bottom:1.5px dashed rgba(43,26,18,.22)}
+.zliste li b{min-width:2.6rem;font-family:ArchivoXC,"Arial Narrow",sans-serif;font-size:1.125rem;letter-spacing:.04em}
+.zliste li span{flex:1;font-size:0.9375rem;color:var(--muted)}
+.zliste li i{font-style:normal;min-width:2rem;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.zliste li.ich b{text-decoration:underline;text-decoration-color:var(--senf);text-decoration-thickness:3px;text-underline-offset:3px}
+.zliste li.zextra{gap:8px}.zliste li.zextra i{min-width:1.6rem;text-align:center}
+.zliste li.zextra .step{width:36px;height:36px;font-size:1.125rem}
+.zsumme{display:flex;justify-content:space-between;align-items:baseline;margin-top:8px;padding-top:8px;border-top:3px double rgba(43,26,18,.55);font-family:ArchivoXC,"Arial Narrow",sans-serif;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.zsumme b{font-size:1.625rem}
+.zhint{display:block;margin-top:6px}
+.pruef{display:flex;flex-direction:column;gap:10px;padding:14px;background:var(--surface);border:2px solid var(--ink);border-radius:12px}
+.ptitel{font-size:1.125rem}
+.zgefahr{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:2px}
+.zgefahr .back{padding:0;font-size:0.875rem;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
 .rside .b-sold,.chips .b-sold{background:var(--surface);color:var(--error);border:1.5px solid var(--error)}
 .rside .b-today{background:var(--accent);color:var(--on-accent)}
 .rside .b-tat{background:var(--ink);color:var(--bg)}
@@ -145,7 +165,9 @@ h1.brand{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:2.125rem;
 .vorschl[hidden]{display:none}
 .vorschl button{min-height:44px;padding:0 14px;border:0;border-top:1px solid var(--line);background:transparent;text-align:left;font-size:1rem;color:var(--ink);cursor:pointer}
 .vorschl button:first-child{border-top:0}
-.fld input[type=date],.fld input[type=time]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:left}
+.fld input[type=date],.fld input[type=time]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:left;line-height:44px}
+/* iPhone/Safari setzt Datum/Uhrzeit sonst mittig und zu hoch (Georges 02.12.) – links und senkrecht mittig wie die anderen Felder */
+.fld input::-webkit-date-and-time-value{text-align:left;margin:0;line-height:44px;min-height:44px}
 .fld input{width:100%;min-width:0;min-height:46px;padding:0 12px;border:1px solid var(--control-line);border-radius:12px;background:var(--surface);font-size:1rem}
 .fld input:focus,.seg:focus-visible,.row:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--petrol);outline-offset:2px}
 .check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:1rem}
@@ -855,7 +877,16 @@ function viewListe() {
 
 // Sammelbestellung: Karten für alle, die mitbestellen (+ eine für den Besteller)
 function bestellListe(c) { return c.leute.filter(function (p) { return p.karte === "mit" && (p.status === "fix" || p.status === "geplant") && p.kuerzel !== c.besteller; }); }
-function bestellZahl(c) { return bestellListe(c).reduce(function (a, p) { return a + Math.max(1, p.karten); }, 0) + 1; }
+// Bestellzettel (Go Georges 02.12.): Besteller zählt mit seiner Begleitung, jeder Mitbesteller mit seiner
+function bestellerKarten(c) { var b = c.leute.filter(function (p) { return p.kuerzel === c.besteller; })[0]; return !b || b.status === "nein" ? 1 : Math.max(1, b.karte === "hab" ? b.karten - (b.frei || 0) : b.karten); }
+function bestellZahl(c) { return bestellListe(c).reduce(function (a, p) { return a + Math.max(1, p.karten); }, 0) + bestellerKarten(c); }
+function euroTxt(n) { return n.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €"; }
+function zettelZeile(k, n, ich) { return '<li' + (ich ? ' class="ich"' : "") + '><b>' + esc(k) + "</b><span>" + (n > 1 ? "+ " + plural(n - 1, "Begleitung", "Begleitungen") : "") + "</span><i>" + n + "</i></li>"; }
+function bformMerken() {
+  var g = function (id) { var el = document.getElementById(id); return el ? el.value : null; };
+  var alt = view.bform || {};
+  view.bform = { preis: g("bestellpreis") != null ? g("bestellpreis") : alt.preis, bei: g("bestellbei") != null ? g("bestellbei") : alt.bei, form: g("bestellform") != null ? g("bestellform") : alt.form };
+}
 function bestellBlock(c, m) {
   var h = "", liste = bestellListe(c), ichBest = c.besteller === ME;
   var namen = liste.map(function (p) { return p.kuerzel + (p.karten > 1 ? " ×" + p.karten : ""); });
@@ -875,23 +906,40 @@ function bestellBlock(c, m) {
     return h;
   }
   if (c.bestell_stand === "bestellt") {
-    return '<span style="font-size:1rem;font-weight:700">✓ ' + esc(c.besteller) + " hat bestellt</span>";
+    var bezahltSchon = c.leute.some(function (p) { return p.gekauft_von === ME && (p.bezahlt || p.bezahlt_gemeldet); });
+    return '<span style="font-size:1rem;font-weight:700">✓ ' + (ichBest ? "Du hast" : esc(c.besteller) + " hat") + " bestellt</span>" +
+      (ichBest && !bezahltSchon ? '<div class="zgefahr"><button class="back" type="button" data-act="bestellzurueck">Versehen? „Bestellt“ zurücknehmen</button></div>' : "");
   }
-  // offen
-  h += '<div class="free" style="flex-direction:column;align-items:stretch;gap:8px"><span><b>Sammelbestellung: ' + esc(c.besteller) + "</b>" +
-    (frist ? " · mitbestellen bis " + frist.wd + " " + frist.day + ". " + frist.mon : "") + "</span>" +
-    "<span>" + (liste.length ? bestellZahl(c) + " Karten – " + esc([c.besteller].concat(namen).join(", ")) : "Noch niemand will mitbestellen.") + "</span>";
+  // offen: Bestellzettel (Go Georges 02.12.) – ein Zettel für alle, Gesamtzahl unten, „Bestellt“ erst nach Prüfen
+  var ex = ichBest ? (view.extra || 0) : 0, gesamt = bestellZahl(c) + ex, bk = bestellerKarten(c);
+  h += '<div class="zettel"><div class="zkopf"><span>Bestellzettel · ' + esc(c.besteller) + "</span>" + (frist ? "<span>bis " + frist.wd + " " + frist.day + ". " + frist.mon + "</span>" : "") + "</div>" +
+    '<ul class="zliste">' + zettelZeile(c.besteller, bk, c.besteller === ME) +
+    liste.map(function (p) { return zettelZeile(p.kuerzel, Math.max(1, p.karten), p.kuerzel === ME); }).join("");
+  if (ichBest) h += '<li class="zextra"><span>Extra (werden „frei“)</span><button class="step" type="button" data-act="bestellextra" data-v="-1" aria-label="Eine Extrakarte weniger">−</button><i>' + ex + '</i><button class="step" type="button" data-act="bestellextra" data-v="1" aria-label="Eine Extrakarte mehr">+</button></li>';
+  h += '</ul><div class="zsumme"><span>Zu bestellen</span><b>' + plural(gesamt, "Karte", "Karten") + "</b></div>" +
+    (liste.length ? "" : '<span class="hint zhint">Noch niemand will mitbestellen.</span>') + "</div>";
   if (ichBest) {
-    var ex = view.extra || 0;
-    h += '<div style="display:flex;gap:10px;align-items:flex-end"><label class="fld" style="flex:1"><span class="lbl">Preis je Karte</span><input id="bestellpreis" inputmode="decimal" placeholder="z. B. 34,90" value="' + esc(preisZahl(c.preis) != null ? String(preisZahl(c.preis)).replace(".", ",") : "") + '"></label></div>' +
-      kaufFelder("bestell", "", "") +
-      '<div class="steprow"><span>Karten extra (werden „frei“)</span><button class="step" type="button" data-act="bestellextra" data-v="-1" aria-label="Eine weniger">−</button><b>' + ex + '</b><button class="step" type="button" data-act="bestellextra" data-v="1" aria-label="Eine mehr">+</button></div>' +
-      '<button class="primary dunkel" type="button" data-act="bestelltok">Bestellt – ' + (bestellZahl(c) + ex) + " Karten</button>" +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="mini" type="button" data-act="nichtbekommen">Nicht bekommen</button><button class="mini" type="button" data-act="bestellweg">Doch nicht bestellen</button></div>';
+    var bf = view.bform || {}, preisVorschlag = bf.preis != null ? bf.preis : (preisZahl(c.preis) != null ? String(preisZahl(c.preis)).replace(".", ",") : "");
+    if (view.pruef) {
+      // Schritt 2: Zusammenfassung prüfen, dann erst schreiben
+      var pz = preisZahl(bf.preis), zeilen = [[c.besteller + " (du)", bk]].concat(liste.map(function (p) { return [p.kuerzel, Math.max(1, p.karten)]; }));
+      h += '<div class="pruef"><span class="over">Bitte prüfen</span><b class="ptitel">' + plural(gesamt, "Karte", "Karten") + (pz != null ? " à " + euroTxt(pz) + " = " + euroTxt(pz * gesamt) : " · ohne Preis") + "</b>" +
+        '<ul class="zliste">' + zeilen.map(function (z) { return "<li><b>" + esc(z[0]) + "</b><span>" + plural(z[1], "Karte", "Karten") + "</span><i>" + (pz != null && z[0].indexOf("(du)") < 0 ? euroTxt(pz * z[1]) : "") + "</i></li>"; }).join("") +
+        (ex ? "<li><b>Frei</b><span>" + plural(ex, "Karte", "Karten") + " bei dir</span><i></i></li>" : "") + "</ul>" +
+        '<span class="hint">Alle auf dem Zettel bekommen ihre Karte und den Betrag in der Abrechnung. Rückgängig geht, solange niemand bezahlt hat.</span>' +
+        '<button class="primary dunkel" type="button" data-act="bestelltok">Stimmt – Bestellt melden</button>' +
+        '<button class="back" type="button" data-act="bestellpruef" data-v="0" style="align-self:flex-start;padding:0">‹ Zurück zum Zettel</button></div>';
+    } else {
+      h += '<div class="free" style="flex-direction:column;align-items:stretch;gap:10px">' +
+        '<label class="fld"><span class="lbl">Preis je Karte</span><input id="bestellpreis" inputmode="decimal" placeholder="z. B. 34,90" value="' + esc(preisVorschlag) + '"></label>' +
+        kaufFelder("bestell", bf.bei || "", bf.form || "") +
+        '<button class="primary dunkel" type="button" data-act="bestellpruef" data-v="1">Bestellt – ' + plural(gesamt, "Karte", "Karten") + " prüfen …</button></div>" +
+        '<div class="zgefahr"><button class="back" type="button" data-act="nichtbekommen">Keine Karten bekommen</button><button class="back" type="button" data-act="bestellweg">Doch nicht bestellen</button></div>';
+    }
   } else if (!m || m.karte !== "mit") {
     h += '<span class="hint">Mit dabei? Oben bei „Meine Karte“ auf <b>Mitbestellen</b> tippen.</span>';
-  } else h += '<span class="hint">Du stehst auf der Liste. ' + esc(c.besteller) + " meldet sich, wenn bestellt ist.</span>";
-  return h + "</div>";
+  } else h += '<span class="hint">Du stehst drauf: <b>' + plural(Math.max(1, m.karten), "Karte", "Karten") + "</b>. " + esc(c.besteller) + " meldet sich, wenn bestellt ist.</span>";
+  return h;
 }
 
 function rowHtml(c, t) {
@@ -904,10 +952,10 @@ function rowHtml(c, t) {
   if (today && !c.termin_offen) badges += '<span class="badge b-today">Heute</span>';
   if (!act.length && kommt(c, t)) badges += '<span class="badge b-tat">Wer hat Lust?</span>';
   if (c.ausverkauft) badges += '<span class="badge b-sold">Ausverkauft</span>';
-  if (c.besteller && c.bestell_stand === "offen" && kommt(c, t)) badges += '<span class="badge b-frei">' + esc(c.besteller) + " bestellt · " + bestellZahl(c) + "</span>";
+  if (c.besteller && c.bestell_stand === "offen" && kommt(c, t)) badges += '<span class="badge b-frei">' + esc(c.besteller) + " bestellt</span>";   // Zahl nur im Konzert (Georges 02.12.)
   if ((!c.besteller || c.bestell_stand === "nicht") && kommt(c, t) && bestellListe(c).length) badges += '<span class="badge b-tat">Wer bestellt?</span>';
   if (fr > 0 && kommt(c, t)) badges += '<span class="badge b-frei">' + plural(fr, "Karte", "Karten") + ' frei</span>';
-  if (c.notizen && c.notizen.length) badges += '<span class="badge b-tipp">' + "Backstage · " + c.notizen.length + "</span>";
+  if (c.notizen && c.notizen.length) badges += '<span class="badge b-tipp">Backstage</span>';   // = es gibt Notizen, ohne Zahl (Georges 02.12.)
   var ich = mein(c), warDabei = !kommt(c, t) && ich && (ich.status === "fix" || ich.status === "geplant");
   if (warDabei) badges = '<span class="stamp">WAR DABEI</span>' + badges;
   // Kürzel-Raster (Georges 30.11.): 3 gleich breite Plätze je Zeile, „AH ×3“ belegt genau 2. ×n = Person + Begleitung ohne eigenen Eintrag; Freunde laufen über „gekauft von“ (Georges 30.11.) – Mehrfach zuerst, Lücken füllt das Raster
@@ -1318,7 +1366,7 @@ function toast(msg, bleibt) {
 // Zurück zur Liste = wieder an die Stelle, an der man war (Handy; am Desktop bleibt die Liste ohnehin stehen)
 function zurListe() { window.scrollTo(0, view.listY || 0); }
 function gehe(screen, id) {
-  view.bestellForm = false; view.extra = 0; view.merk = {};
+  view.bestellForm = false; view.extra = 0; view.merk = {}; view.pruef = false; view.bform = null;
   var vorher = view.screen;
   if (vorher === "list" && screen !== "list") view.listY = window.scrollY;
   view.screen = screen; view.id = id || null; render();
@@ -1533,12 +1581,27 @@ var A = {
     var f = document.getElementById("bestellfrist");
     api("bestellen", { konzert_id: view.id, frist: f && f.value ? f.value : null }).then(function () { view.bestellForm = false; render(); toast("Du bestellst. Die anderen bekommen Bescheid."); }, function (e) { if (e.status === 409) { api("laden").then(render); toast("Jemand anderes bestellt schon."); } else fehler(e); });
   },
-  bestellweg: function () { api("bestellen_weg", { konzert_id: view.id }).then(render, fehler); },
-  bestellextra: function (d) { view.extra = Math.max(0, Math.min(20, (view.extra || 0) + Number(d.v))); render(); },
+  bestellweg: function () {
+    if (!confirm("Doch nicht bestellen? Alle, die mitbestellen wollten, bleiben bei „Mitbestellen“ – jemand anderes kann übernehmen.")) return;
+    view.bform = null; view.pruef = false; view.extra = 0;
+    api("bestellen_weg", { konzert_id: view.id }).then(render, fehler);
+  },
+  bestellextra: function (d) { bformMerken(); view.extra = Math.max(0, Math.min(20, (view.extra || 0) + Number(d.v))); render(); },
+  bestellpruef: function (d) {
+    if (d.v === "1") {
+      bformMerken();
+      var pr = (view.bform.preis || "").trim();
+      if (pr && preisZahl(pr) == null) { toast("Preis bitte als Zahl, z. B. 34,90."); return; }
+    }
+    view.pruef = d.v === "1"; render();
+  },
+  bestellzurueck: function () {
+    if (!confirm("„Bestellt“ zurücknehmen? Alle stehen wieder auf dem Bestellzettel, die Beträge verschwinden aus der Abrechnung.")) return;
+    api("bestellt_zurueck", { konzert_id: view.id }).then(function () { render(); toast("Zurückgenommen – der Bestellzettel ist wieder offen."); }, fehler);
+  },
   bestelltok: function () {
-    var c = konzert(view.id), p = document.getElementById("bestellpreis");
-    if (!confirm("Bestellt melden? Alle auf der Liste bekommen ihre Karte und den Betrag in der Abrechnung.")) return;
-    api("bestellt", { konzert_id: view.id, preis: p && p.value.trim() ? p.value.trim() : null, extra: view.extra || 0, kauf_bei: (document.getElementById("bestellbei") || {}).value || null, kauf_form: (document.getElementById("bestellform") || {}).value || null }).then(function () { view.extra = 0; render(); toast("Eingetragen. " + (c ? c.band : "") + ": alle haben ihre Karte."); }, fehler);
+    var c = konzert(view.id), f = view.bform || {};
+    api("bestellt", { konzert_id: view.id, preis: f.preis && f.preis.trim() ? f.preis.trim() : null, extra: view.extra || 0, kauf_bei: f.bei || null, kauf_form: f.form || null }).then(function () { view.extra = 0; view.pruef = false; view.bform = null; render(); toast("Eingetragen. " + (c ? c.band : "") + ": alle haben ihre Karte."); }, fehler);
   },
   nichtbekommen: function () {
     if (!confirm("Keine Karten bekommen? Alle auf der Liste bekommen Bescheid, ihre Karte steht wieder auf offen.")) return;
