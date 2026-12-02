@@ -209,3 +209,22 @@ footer.legal { padding: 4px 22px; }
 .chip.on .muted { color: var(--on-accent); }
 .fg-einst.zu { flex-direction: row; align-items: center; justify-content: space-between; padding: 10px 16px; }
 .fg-kurz { font-size: 14px; }
+/* Dein Fall (02.12. abends): erst Discogs klären */
+.fakten { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; color: var(--muted); max-width: 880px; }
+.fakten b { color: var(--ink); font-weight: 600; }
+.frage.beantwortet { border-color: var(--line); }
+.frage h3 { font-size: 20px; }
+.wahl2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.wahlkarte { text-align: left; cursor: pointer; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: var(--r-md); padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.wahlkarte:hover { border-color: var(--muted); }
+.wahlkarte .wt { font: 800 22px/1.1 "Archivo XC", sans-serif; }
+.wahlkarte .wx { font-size: 14px; color: var(--muted); line-height: 1.3; }
+.wahlkarte.on { background: linear-gradient(var(--kraft100), var(--kraft200)); color: var(--kraft-ink); border-color: var(--mustard); box-shadow: 0 0 0 2px var(--mustard); }
+.wahlkarte.on .wx { color: var(--kraft-ink); }
+.fall { border: 2px solid var(--mustard); }
+.fallkopf { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.fallname { font: 800 30px/1 "Archivo XC", sans-serif; background: var(--kraft200); color: var(--kraft-ink); padding: 4px 12px 2px; border-radius: 3px; transform: rotate(-1.5deg); }
+.fallmeta { font: 700 13px "Courier Prime", monospace; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.fall .warn { background: rgba(233,178,63,.14); border-left: 3px solid var(--mustard); padding: 6px 8px; font-size: 14px; }
+.spaeter { max-width: 640px; }
+.dc-karte.fall, .dc-karte.frage { max-width: 880px; }

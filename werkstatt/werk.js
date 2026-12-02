@@ -735,7 +735,8 @@
     return r.data;
   }
   async function ladeDiscogs() {
-    var p = await sb.from("discogs_profiles").select("username, connected_at, auto_sync").maybeSingle();
+    var p = await sb.from("discogs_profiles").select("username, connected_at, auto_sync, location_field_id").maybeSingle();
+    if (p.error) p = await sb.from("discogs_profiles").select("username, connected_at, auto_sync").maybeSingle();
     W.dc = p.data || null;
     var c = await sb.from("copies").select("id, discogs_folder_id").not("discogs_folder_id", "is", null).range(0, 9999);
     W.ordnerVon = {}; (c.data || []).forEach(function (x) { W.ordnerVon[x.id] = x.discogs_folder_id; });
@@ -882,11 +883,8 @@
   }
 
   // =====================================================================
-  // EINRÄUMEN (Konzept Fassung 3, Go 02.12.): eine Frage, dann der passende Weg
-  //   sortiert       → Fachgrenzen: pro Fach die vorderste Platte, MOPR verortet den Rest (Desktop)
-  //   durcheinander  → Fach-Serie am iPhone (Auftrag #28), hier: Lager Fach für Fach
-  //   fehlt          → erst erfassen (Discogs-Import mit Lagerort-Feld oder iPhone)
-  //   ordnen         → Neu ordnen (früher D4): MOPR verteilt neu, Fach für Fach bis voll
+  // EINRÄUMEN (Konzept Fassung 3, Go 02.12.): erst klären, ob die Sammlung bei Discogs ist (und mit Lagerort),
+  // dann der passende Weg: D+ Import · D sortiert Fachgrenzen · D durcheinander / A1 Fach-Serie (iPhone, #28) · A2 erfassen + Neu ordnen
   // Gespeichert wird immer in EINEM Schritt (lager_einraeumen), ein Rückgängig für alles (lager_rueckgaengig).
   // =====================================================================
   function sortKuenstler(i) { var a = cleanArtist(i.artist); return W.sortAs && W.sortAs[a.toLowerCase()] || sortName(a); }
@@ -918,68 +916,108 @@
   function fgSichern() { try { localStorage.setItem("mopr.werk.fg." + W.user.id, JSON.stringify(W.fg)); } catch (e) {} }
   function wegSetzen(weg) { var g = fgState(); g.weg = weg; fgSichern(); W.meldung = ""; renderForm(); var f = $("#form"); if (f) f.scrollTop = 0; }
 
+  // ---------- Dein Fall: erst Discogs klären, dann der passende Weg (Tabelle „Die Fälle zu Ende gedacht“, Georges 02.12.) ----------
+  //   D+              Discogs, Lagerort dort eingetragen      → Import legt alles an (nur beim ersten Import!)
+  //   D, sortiert     Discogs ohne Lagerort, Regal sortiert   → Fachgrenzen (Desktop)
+  //   D, durcheinander Discogs, Regal unsortiert              → Fach-Serie „Fach füllen“ (iPhone)
+  //   A1              kein Discogs, Ordnung bleibt            → Fach-Serie, Scan legt neu an (iPhone)
+  //   A2              kein Discogs, alles neu einräumen       → erfassen (iPhone), dann Neu ordnen (Desktop)
+  var FRAGEN = ["discogs", "lagerort", "regal", "ordnung"];
+  function antworten() { var g = fgState(); if (!g.a) g.a = {}; return g.a; }
+  function antwort(k, v) {
+    var a = antworten(), i = FRAGEN.indexOf(k);
+    a[k] = v; FRAGEN.slice(i + 1).forEach(function (x) { delete a[x]; });   // spätere Antworten hängen an dieser
+    fgSichern(); renderForm();
+    var neu = $$("#form .frage, #form .fall").pop(); if (neu) neu.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+  function fall() {
+    var a = antworten();
+    if (a.discogs === "ja") return a.lagerort === "ja" ? "D+" : a.lagerort === "nein" ? (a.regal === "sortiert" ? "D sortiert" : a.regal === "durcheinander" ? "D durcheinander" : null) : null;
+    if (a.discogs === "nein") return a.ordnung === "behalten" ? "A1" : a.ordnung === "neu" ? "A2" : null;
+    return null;
+  }
   function formEinraeumen(f) {
     var g = fgState();
     f.classList.toggle("breit", g.weg === "sortiert");
     if (g.weg === "sortiert") return formFachgrenzen(f);
-    if (g.weg === "durcheinander" || g.weg === "fehlt") return formWeg(f, g.weg);
     if (g.weg === "ordnen") return formNeuOrdnen(f);
-    formEinstieg(f);
+    formFall(f);
   }
-  function zurueckKopf() { return '<button class="link klein zurueck" id="weg-zurueck">‹ Zurück zur Frage „Wie stehen deine Platten heute?“</button>'; }
+  function zurueckKopf() { return '<button class="link klein zurueck" id="weg-zurueck">‹ Zurück zu deinem Fall' + (fall() ? " (" + fall() + ")" : "") + "</button>"; }
   function letzterVorgang() {
     return W.eeLetzter ? '<div class="dc-karte ergebnis"><p>Letzter Vorgang: <b>' + esc(W.eeLetzter.text) + '</b></p><div class="reihe"><button class="btn" id="ee-undo">Ganzen Vorgang rückgängig machen</button>' +
       '<button class="btn" id="ee-lager">Im Lager ansehen</button></div></div>' : "";
   }
-  function wegKarte(weg, titel, text, meta) {
-    return '<button class="wegkarte" data-weg="' + weg + '"><span class="wt">' + titel + '</span><span class="wx">' + text + '</span><span class="wm">' + meta + "</span></button>";
+  function frage(k, nr, text, wahl, hilfe) {
+    var a = antworten();
+    return '<div class="dc-karte frage' + (a[k] ? " beantwortet" : "") + '"><h3>' + nr + " · " + text + '</h3><div class="wahl2">' + wahl.map(function (w) {
+      return '<button class="wahlkarte' + (a[k] === w[0] ? " on" : "") + '" data-antwort="' + k + '" data-wert="' + w[0] + '"><span class="wt">' + w[1] + '</span><span class="wx">' + w[2] + "</span></button>"; }).join("") +
+      "</div>" + (hilfe ? '<p class="muted klein">' + hilfe + "</p>" : "") + "</div>";
   }
-  function formEinstieg(f) {
-    var ohne = W.items.filter(ohnePlatz).length, regale = eeRegale();
-    var h = '<h2>Einräumen</h2><p class="muted">' + (!W.items.length ? "Noch keine Platten in MOPR – fang unten mit „Noch nicht in MOPR“ an." : ohne ? "<b>" + zahl(ohne) + "</b> " + (ohne === 1 ? "Platte hat" : "Platten haben") + " noch keinen festen Platz." : "Alle Platten haben einen festen Platz. 🎉") + "</p>" + letzterVorgang();
-    h += '<div class="frage"><h3>Wie stehen deine Platten heute?</h3><div class="wege">' +
-      wegKarte("sortiert", "Sortiert", "Im Regal nach A–Z oder Genre, darin A–Z. Du sagst pro Fach, welche Platte vorne steht – MOPR verortet den Rest.", "Desktop · ca. 10 Min. für 3.000 Platten") +
-      wegKarte("durcheinander", "Durcheinander", "Kein festes System. Du gehst Fach für Fach durch und scannst, was drinsteht.", "iPhone · ca. 3 Sek. pro Platte") +
-      wegKarte("fehlt", "Noch nicht in MOPR", "Die Platten sind noch nicht erfasst. Erst aus Discogs holen oder scannen.", "Discogs oder iPhone") +
-      '</div><p class="muted klein">Teils so, teils so? Fang mit den sortierten Regalen an – den Rest machst du danach.</p></div>' +
-      '<button class="link neuordnen" data-weg="ordnen">Lieber alles neu ordnen? Regal leeren und MOPR neu verteilen lassen ›</button>';
-    if (!regale.length) h += '<div class="dc-karte"><p>Lege zuerst links unter <b>RÄUME</b> einen Raum und ein Regal an – dann geht es hier weiter.</p></div>';
+  function dauer(sek) { var m = Math.round(sek / 60); return m < 90 ? "rund " + Math.max(1, m) + " Minuten" : "rund " + (Math.round(m / 30) / 2).toLocaleString("de-DE") + " Stunden"; }
+  function formFall(f) {
+    var a = antworten(), ohne = W.items.filter(ohnePlatz).length, ausDc = W.items.filter(function (i) { return i.discogs_instance_id; }).length, regale = eeRegale();
+    var feld = W.dc ? (W.dc.location_field_id ? "gefunden" : W.dc.location_field_id === null ? "nicht gefunden" : "unbekannt") : null;
+    var h = '<h2>Einräumen</h2><p class="muted">' + (!W.items.length ? "Noch keine Platten in MOPR." : ohne ? "<b>" + zahl(ohne) + "</b> " + (ohne === 1 ? "Platte hat" : "Platten haben") + " noch keinen festen Platz." : "Alle Platten haben einen festen Platz. 🎉") +
+      " Drei kurze Fragen, dann weißt du, wie es am schnellsten geht.</p>" + letzterVorgang();
+    // Was MOPR schon weiß – hilft beim Antworten, entscheidet aber nicht für dich
+    h += '<div class="fakten"><span>Discogs: <b>' + (W.dc ? "verbunden als " + esc(W.dc.username) : "nicht verbunden") + "</b></span>" +
+      (W.dc ? "<span>Von Discogs übernommen: <b>" + zahl(ausDc) + "</b> Platten</span><span>Feld „Lagerort“ bei Discogs: <b>" + feld + '</b> <button class="link klein" id="ee-feld">neu prüfen</button></span>' : "") + "</div>";
+    h += frage("discogs", 1, "Ist deine Sammlung bei Discogs?", [["ja", "Ja", "Ganz oder größtenteils. Was fehlt, erfasst du danach am iPhone."], ["nein", "Nein", "Die Platten sind noch nirgends erfasst."]],
+      W.dc && ausDc ? "MOPR sieht: " + zahl(ausDc) + " Platten kamen schon von Discogs." : "");
+    if (a.discogs === "ja") h += frage("lagerort", 2, "Steht bei Discogs schon, wo jede Platte steht?", [["ja", "Ja, im Feld „Lagerort“", "z. B. „Wohnzimmer / Kallax / B3“ (auch „Standort“, „Regal“, „Shelf“)."], ["nein", "Nein", "Discogs weiß nicht, wo sie stehen."]], "");
+    if (a.discogs === "ja" && a.lagerort === "nein") h += frage("regal", 3, "Wie stehen die Platten im Regal?", [["sortiert", "Sortiert", "A–Z nach Künstler oder erst Genre, dann A–Z."], ["durcheinander", "Durcheinander", "Kein festes System."]], "Teils so, teils so? Fang mit den sortierten Regalen an.");
+    if (a.discogs === "nein") h += frage("ordnung", 2, "Bleibt deine Ordnung im Regal, wie sie ist?", [["behalten", "Ja, so lassen", "MOPR erfasst Fach für Fach, was drinsteht."], ["neu", "Nein, alles neu einräumen", "Alles raus, MOPR hilft beim neuen System."]], "");
+    var F = fall();
+    if (F) h += ergebnis(F, { ohne: ohne, ausDc: ausDc, regale: regale, feld: feld });
+    h += '<p class="muted klein spaeter">Später für alle: Regal abfotografieren – die KI liest die Rücken. Ob das bei schmalen Rücken zuverlässig klappt, testen wir erst mit 2–3 Fotos.</p>' +
+      '<button class="link neuordnen" data-weg="ordnen">Neu ordnen öffnen (Regal leeren und MOPR neu verteilen lassen) ›</button>';
     f.innerHTML = h;
     eeGemeinsam();
   }
+  function fallKopf(F, loesung, aufwand, geraet) {
+    return '<div class="dc-karte fall"><div class="fallkopf"><span class="fallname">' + esc(F) + '</span><span class="fallmeta">' + aufwand + " · " + geraet + "</span></div><p>" + loesung + "</p>";
+  }
+  function ergebnis(F, x) {
+    var h, nFaecher = x.regale.reduce(function (s, r) { return s + regalFaecher(r.id).length; }, 0);
+    if (F === "D+") {
+      h = fallKopf(F, "Der Import liest das Discogs-Feld „Lagerort“ und legt Räume, Regale und Fächer selbst an. Namen wie hier in MOPR, sonst entstehen neue Orte. Trennzeichen „/“ oder „›“.", "0 Minuten", "Discogs");
+      if (!W.dc) h += '<div class="reihe"><button class="btn primary" id="ee-dc">Mit Discogs verbinden</button></div>';
+      else if (x.feld !== "gefunden") h += '<div class="warn">Bei Discogs haben wir noch kein Feld „Lagerort“ gefunden. Leg es in deiner Discogs-Sammlung als eigenes Feld an und trag die Plätze ein – dann oben „neu prüfen“.</div>';
+      if (W.dc && x.ausDc) h += '<div class="warn"><b>Wichtig:</b> Der Lagerort wird nur beim <b>ersten</b> Import einer Platte gelesen. Deine ' + zahl(x.ausDc) +
+        " schon übernommenen Platten bekommen ihn heute nicht nachträglich. Das Nachziehen braucht ein Update der Serverfunktion – kommt. Bis dahin geht es sortiert mit Fachgrenzen am schnellsten.</div>" +
+        '<div class="reihe"><button class="btn" data-antwort="lagerort" data-wert="nein">Stattdessen: ohne Lagerort weiter</button></div>';
+      else if (W.dc && x.feld === "gefunden") h += '<div class="reihe"><button class="btn primary" id="ee-dc">Sammlung jetzt importieren</button></div>';
+    } else if (F === "D sortiert") {
+      h = fallKopf(F, "<b>Fachgrenzen erfassen:</b> Regel je Regal wählen (A–Z oder Genre, dann A–Z) und pro Fach die vorderste Platte eintippen – die Liste schlägt vor. Danach sind alle verortet.",
+        nFaecher ? "ca. " + nFaecher + " Fächer × 20 s, " + dauer(nFaecher * 20) : "ca. 20 s pro Fach", "Desktop");
+      h += x.regale.length ? '<div class="reihe"><button class="btn primary" data-weg="sortiert">Fachgrenzen starten</button></div>'
+        : '<div class="warn">Lege zuerst links unter <b>RÄUME</b> deine Regale an (Raster oder genau nachgebaut) – dann geht es hier weiter.</div>';
+    } else if (F === "D durcheinander") {
+      h = fallKopf(F, "<b>Fach-Serie am iPhone:</b> Lager › Regal › Fach antippen › <b>Fach füllen</b> › jede Platte scannen oder 3 Buchstaben tippen. Gesucht wird nur in deiner Sammlung, die Treffer sind sofort eindeutig. Dann „Nächstes Fach“.",
+        "ca. " + zahl(x.ohne) + " × 3 s, " + dauer(x.ohne * 3), "iPhone") +
+        '<p class="muted klein">„Fach füllen“ kommt mit dem nächsten App-Update. Einzelne Fächer gehen schon jetzt hier im Lager: Fach anklicken, Platten markieren, bestätigen.</p><div class="reihe"><button class="btn" id="ee-lager">Zum Lager</button></div>';
+    } else if (F === "A1") {
+      h = fallKopf(F, "<b>Fach-Serie am iPhone:</b> Lager › Regal › Fach antippen › <b>Fach füllen</b> › jede Platte scannen. Jeder Scan legt die Platte neu an und sie steht sofort im richtigen Fach. Platten ohne Barcode findest du über die Discogs-Suche.",
+        "ca. 3 s pro Platte, plus Platten ohne Barcode", "iPhone") + '<p class="muted klein">„Fach füllen“ kommt mit dem nächsten App-Update.</p>';
+    } else {
+      h = fallKopf(F, "<b>1. Erfassen am iPhone:</b> alle Platten scannen – sie landen bei " + esc(beiInbox()) + ". <b>2. Neu ordnen hier am Desktop:</b> MOPR verteilt sie sortiert auf deine Regale, du räumst nach der Liste ein. Nur dafür ist der Planer gedacht.",
+        "wie A1, plus Einräumen", "iPhone, dann Desktop") + '<div class="reihe"><button class="btn primary" data-weg="ordnen">Neu ordnen öffnen</button></div>';
+    }
+    return h + "</div>";
+  }
   function eeGemeinsam() {
     $$("[data-weg]").forEach(function (b) { b.onclick = function () { wegSetzen(b.dataset.weg); }; });
+    $$("[data-antwort]").forEach(function (b) { b.onclick = function () { antwort(b.dataset.antwort, b.dataset.wert); }; });
     if ($("#weg-zurueck")) $("#weg-zurueck").onclick = function () { wegSetzen(null); };
     if ($("#ee-undo")) $("#ee-undo").onclick = function () { vorgangZurueck(W.eeLetzter); };
     if ($("#ee-lager")) $("#ee-lager").onclick = function () { W.bereich = "lager"; store("bereich", "lager"); W.quelle = "neu"; render(); };
     if ($("#ee-dc")) $("#ee-dc").onclick = function () { W.sel = { typ: "discogs" }; renderWerkstatt(); };
-    if ($("#ee-sortiert")) $("#ee-sortiert").onclick = function () { wegSetzen("sortiert"); };
-  }
-
-  // ---------- Wege ohne Desktop-Arbeit: durcheinander · noch nicht in MOPR ----------
-  function formWeg(f, weg) {
-    var h = zurueckKopf();
-    if (weg === "durcheinander") {
-      h += '<h2>Durcheinander</h2><p class="muted">Ohne festes System muss MOPR jede Platte einmal sehen. Am schnellsten geht das am iPhone, direkt vor dem Regal.</p>' +
-        '<div class="dc-karte"><h3>Am iPhone: Fach-Serie</h3><ol class="ee-schritte"><li><b>Lager</b> › Regal › Fach antippen › <b>Fach füllen</b></li>' +
-        "<li>Platte scannen – oder 3 Buchstaben tippen (gesucht wird nur in deiner Sammlung)</li><li>Fach leer? <b>Nächstes Fach</b> – weiter wie oben</li></ol>" +
-        '<p class="muted klein">Rund 3 Sekunden pro Platte. Kommt mit dem nächsten App-Update.</p></div>' +
-        '<div class="dc-karte"><h3>Hier am Desktop</h3><p class="muted">Für einzelne Fächer: im Lager ein Fach anklicken, links die Platten markieren, bestätigen.</p><div class="reihe"><button class="btn" id="ee-lager">Zum Lager</button></div></div>' +
-        '<div class="dc-karte"><p>Ein Regal ist doch sortiert? Das geht mit <b>Fachgrenzen</b> viel schneller.</p><div class="reihe"><button class="btn" id="ee-sortiert">Sortierte Regale zuerst</button></div></div>';
-    } else {
-      var mitDiscogs = W.items.some(function (i) { return i.discogs_instance_id; });
-      h += '<h2>Noch nicht in MOPR</h2><p class="muted">Erst kommen die Platten in MOPR, dann bekommen sie ihren Platz.</p>' +
-        '<div class="dc-karte"><h3>Mit Discogs</h3><p class="muted">Steht deine Sammlung bei Discogs, holst du sie mit einem Klick. ' +
-        "<b>Tipp:</b> Legst du bei Discogs in deiner Sammlung ein eigenes Feld „Lagerort“ an und trägst <i>vor</i> dem Import z. B. „Wohnzimmer / Kallax / B3“ ein, kommt jede Platte gleich an ihren Platz – " +
-        "mit denselben Namen wie hier, sonst entstehen neue Orte.</p>" +
-        (W.dc ? '<p class="muted klein">Verbunden als ' + esc(W.dc.username) + (mitDiscogs ? " · Sammlung schon übernommen." : ".") + "</p>" : "") +
-        '<div class="reihe"><button class="btn" id="ee-dc">' + (W.dc ? (mitDiscogs ? "Zu Discogs (erneut abgleichen)" : "Sammlung importieren") : "Mit Discogs verbinden") + "</button></div></div>" +
-        '<div class="dc-karte"><h3>Ohne Discogs</h3><p class="muted">Am iPhone Fach für Fach scannen: <b>Lager</b> › Regal › Fach › <b>Fach füllen</b>. Jede Platte wird dabei angelegt und steht sofort am richtigen Platz. Platten ohne Barcode findest du über die Suche.</p>' +
-        '<p class="muted klein">Kommt mit dem nächsten App-Update.</p></div>' +
-        '<div class="dc-karte"><p>Danach: Stehen die Platten sortiert im Regal, geht es mit <b>Fachgrenzen</b> in wenigen Minuten.</p><div class="reihe"><button class="btn" id="ee-sortiert">Zu den Fachgrenzen</button></div></div>';
-    }
-    f.innerHTML = h;
-    eeGemeinsam();
+    if ($("#ee-feld")) $("#ee-feld").onclick = async function () {
+      try { var r = await discogs("refresh_fields"); W.dc.location_field_id = r.location_field ? (W.dc.location_field_id || 1) : null; melden(r.location_field ? "Feld „Lagerort“ bei Discogs gefunden." : "Kein Feld „Lagerort“ bei Discogs gefunden."); }
+      catch (e) { melden("Nachsehen hat nicht geklappt: " + e.message); }
+      render();
+    };
   }
 
   // ---------- Sortiert: Fachgrenzen ----------
