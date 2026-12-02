@@ -144,3 +144,68 @@ footer.legal { padding: 4px 22px; }
 .ee-tab tr.warn td { background: rgba(200, 97, 58, .10); }
 .ee-tab input { width: 100%; min-width: 220px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 6px 8px; }
 .dc-karte .seg { flex-wrap: wrap; }
+
+/* ---------- Einräumen Fassung 3 (02.12.): Einstiegsfrage · Fachgrenzen · Neu ordnen ---------- */
+.zurueck { align-self: flex-start; }
+.frage { display: flex; flex-direction: column; gap: 12px; max-width: 880px; }
+.wege { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.wegkarte { text-align: left; cursor: pointer; border: 0; background: linear-gradient(var(--kraft100), var(--kraft200)); color: var(--kraft-ink);
+  border-radius: 6px 6px 2px 2px; padding: 16px 16px 12px; box-shadow: 0 4px 12px rgba(0,0,0,.4); display: flex; flex-direction: column; gap: 8px; transition: transform .12s; }
+.wegkarte:hover { transform: translateY(-3px); box-shadow: 0 8px 18px rgba(0,0,0,.45); }
+.wegkarte .wt { font: 800 26px/1 "Archivo XC", sans-serif; letter-spacing: .01em; }
+.wegkarte .wx { font-size: 15px; line-height: 1.35; flex: 1; }
+.wegkarte .wm { font: 700 12px "Courier Prime", monospace; letter-spacing: .06em; text-transform: uppercase; border-top: 1px dashed rgba(42,29,16,.35); padding-top: 8px; }
+.neuordnen { align-self: flex-start; font-size: 14px; }
+.ergebnis { border-color: var(--mustard); }
+.form.breit { max-width: 1320px; }
+.form.breit .dc-karte { max-width: none; }
+.fg-regale { display: flex; flex-direction: column; gap: 6px; }
+.fg-regal { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.fg-regal label { margin: 0; display: flex; gap: 8px; align-items: center; cursor: pointer; text-transform: none; font: 16px Archivo, sans-serif; color: var(--ink); letter-spacing: 0; }
+.fg-regal label i { font: normal 700 12px "Courier Prime", monospace; background: var(--kraft200); color: var(--kraft-ink); padding: 0 5px; border-radius: 2px; }
+.fg-regal select { width: auto; padding: 5px 8px; font-size: 14px; }
+.fg-zeile { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.fg-zeile > label, .fg-zeile > span { margin: 0; min-width: 150px; font: 600 13px "Archivo Condensed", sans-serif; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.fg-zeile select { width: auto; max-width: 520px; padding: 6px 10px; }
+.seg.klein button { padding: 5px 10px; font-size: 14px; }
+.fg-arbeit { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(340px, 1fr); gap: 14px; align-items: start; }
+.fg-bildkopf { display: flex; justify-content: space-between; align-items: baseline; }
+.fg-bild .vorschau { padding: 10px; }
+.fgsvg { width: 100%; max-height: 440px; display: block; }
+.fgsvg .fach.klick { cursor: pointer; }
+.fgsvg .fach.klick:hover .hit { fill: rgba(233,178,63,.18); }
+.fg-regalname { text-align: center; font: 700 13px "Courier Prime", monospace; letter-spacing: .12em; color: var(--muted); text-transform: uppercase; margin-top: 6px; }
+.fg-eingabe { position: sticky; top: 0; border-color: var(--mustard); }
+.fg-fach { align-self: flex-start; font: 800 34px/1 "Archivo XC", sans-serif; background: var(--kraft200); color: var(--kraft-ink); padding: 6px 14px 4px; border-radius: 3px; transform: rotate(-1.5deg); box-shadow: 0 3px 8px rgba(0,0,0,.35); }
+.fg-frage { font-size: 18px; }
+.fg-suche { position: relative; }
+.fg-suche input { font-size: 18px; padding: 12px 14px; border-color: var(--mustard); }
+.fg-vor { list-style: none; margin: 4px 0 0; padding: 0; position: absolute; left: 0; right: 0; z-index: 20; background: var(--raised); border: 1px solid var(--line); border-radius: var(--r-sm);
+  box-shadow: 0 12px 28px rgba(0,0,0,.5); max-height: 420px; overflow: auto; }
+.fg-vor:empty { display: none; }
+.fg-vor li { display: flex; gap: 10px; align-items: center; padding: 7px 10px; cursor: pointer; line-height: 1.25; }
+.fg-vor li.on, .fg-vor li:hover { background: var(--mustard); color: var(--on-accent); }
+.fg-vor li.on .muted, .fg-vor li:hover .muted { color: var(--on-accent); }
+.fg-vor li.nichts { cursor: default; color: var(--muted); }
+.fg-vor .img.klein, .fg-gesetzt .img.klein { width: 40px; flex: none; }
+.fg-gesetzt { display: flex; gap: 10px; align-items: center; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 8px 10px; }
+.fg-gesetzt span { flex: 1; line-height: 1.25; }
+.fg-naehe { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chip { border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 4px 10px; font-size: 13px; cursor: pointer; }
+.chip:hover { border-color: var(--mustard); background: var(--raised); }
+.fg-kontrolle { font-size: 15px; border-top: 1px solid var(--line); padding-top: 10px; }
+.warnwort { color: var(--mustard); font-weight: 600; }
+.fg-eingabe .warn { background: rgba(233,178,63,.14); border-left: 3px solid var(--mustard); padding: 6px 8px; font-size: 14px; }
+.fg-tab tbody tr[data-fgfach] { cursor: pointer; }
+.fg-tab tbody tr[data-fgfach]:hover td { background: var(--raised); }
+.fg-tab tr.fg-rk td { font: 800 18px "Archivo XC", sans-serif; padding-top: 14px; border-bottom: 2px solid var(--line); }
+.fg-tab tr.akt td { background: rgba(233,178,63,.18); }
+.fg-tab tr.akt td:first-child { box-shadow: inset 4px 0 0 var(--mustard); }
+.fg-tab tr.st-voll td, .fg-tab tr.st-fehlt td { background: rgba(200, 97, 58, .12); }
+.fg-tab tr.st-offen td:nth-child(n+2), .fg-tab tr.st-leer td:nth-child(n+2) { color: var(--muted); }
+@media (max-width: 1150px) { .fg-arbeit { grid-template-columns: 1fr; } .wege { grid-template-columns: 1fr; } }
+.fg-gruppen { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; width: 100%; padding: 2px 0 8px 30px; }
+.chip.on { background: var(--mustard); border-color: var(--mustard); color: var(--on-accent); }
+.chip.on .muted { color: var(--on-accent); }
+.fg-einst.zu { flex-direction: row; align-items: center; justify-content: space-between; padding: 10px 16px; }
+.fg-kurz { font-size: 14px; }
