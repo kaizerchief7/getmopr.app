@@ -79,6 +79,8 @@ h1.brand{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:2.125rem;
 .zsumme{display:flex;justify-content:space-between;align-items:baseline;margin-top:8px;padding-top:8px;border-top:3px double rgba(43,26,18,.55);font-family:ArchivoXC,"Arial Narrow",sans-serif;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
 .zsumme b{font-size:1.625rem}
 .zhint{display:block;margin-top:6px}
+.zstempel{position:absolute;top:10px;right:12px;padding:2px 10px;border:3px solid var(--petrol);border-radius:4px;color:var(--petrol);font-family:ArchivoXC,"Arial Narrow",sans-serif;font-weight:600;font-size:1.0625rem;letter-spacing:.08em;text-transform:uppercase;transform:rotate(-6deg);opacity:.85;pointer-events:none}
+.zliste li.zfrei b{color:var(--muted)}
 .pruef{display:flex;flex-direction:column;gap:10px;padding:14px;background:var(--surface);border:2px solid var(--ink);border-radius:12px}
 .ptitel{font-size:1.125rem}
 .zgefahr{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:2px}
@@ -972,21 +974,24 @@ function bestellBlock(c, m) {
     if (c.bestell_stand === "nicht") h += '<span class="hint">' + esc(nameVon(c.besteller)) + " hat keine Karten bekommen.</span>";
     if (view.bestellForm) {
       h += bestellFormular();
-    } else if (false) {
-      h += '<div class="free" style="flex-direction:column;align-items:stretch;gap:10px"><b>Du bestellst für alle</b>' +
-        '<span class="hint">Die Gruppe bekommt eine Mitteilung. Wer „Bestell mir eine mit“ tippt, steht auf deinem Zettel.</span>' +
-        '<label class="fld"><span class="lbl">Mitbestellen bis (optional)</span><input id="bestellfrist" type="date"></label>' +
-        '<div style="display:flex;gap:8px"><button class="primary dunkel" type="button" data-act="bestellen" style="flex:1">Gruppe Bescheid geben</button>' +
-        '<button class="mini" type="button" data-act="bestellabbruch">Abbrechen</button></div></div>';
     } else if (liste.length) {
       h += '<span class="hint"><b>' + esc(namen.join(", ")) + "</b>" + (liste.length > 1 ? " warten" : " wartet") + " auf einen Besteller – magst du für alle bestellen?</span>";
     }
     return h;
   }
   if (c.bestell_stand === "bestellt") {
+    // Der Zettel bleibt als Beleg: wer drauf war (Karte „von“ Besteller), freie Karten, Summe – abgestempelt
     var bezahltSchon = c.leute.some(function (p) { return p.gekauft_von === ME && (p.bezahlt || p.bezahlt_gemeldet); });
-    return '<span style="font-size:1rem;font-weight:700">✓ ' + (ichBest ? "Du hast" : esc(nameVon(c.besteller)) + " hat") + " bestellt</span>" +
-      (ichBest && !bezahltSchon ? '<div class="zgefahr"><button class="back" type="button" data-act="bestellzurueck">Versehen? „Bestellt“ zurücknehmen</button></div>' : "");
+    var b0 = c.leute.filter(function (p) { return p.kuerzel === c.besteller; })[0];
+    var drauf = c.leute.filter(function (p) { return p.kuerzel !== c.besteller && p.karte === "hab" && p.von === c.besteller && p.status !== "nein"; });
+    var frei0 = b0 && b0.karte === "hab" ? b0.frei || 0 : 0, summe = (b0 ? plaetze(b0) : 1) + frei0;
+    var zz = (b0 ? zettelZeile(c.besteller, plaetze(b0), c.besteller === ME) : "") + drauf.map(function (p) { summe += plaetze(p); return zettelZeile(p.kuerzel, plaetze(p), p.kuerzel === ME); }).join("") +
+      (frei0 ? '<li class="zfrei"><b>Frei</b><span>zu vergeben</span><i>' + frei0 + "</i></li>" : "");
+    h += '<div class="zettel"><span class="zstempel" aria-hidden="true">Bestellt</span><div class="zkopf"><span>Bestellzettel · ' + esc(nameVon(c.besteller)) + "</span></div>" +
+      '<ul class="zliste">' + zz + '</ul><div class="zsumme"><span>Bestellt ✓</span><b>' + plural(summe, "Karte", "Karten") + "</b></div></div>";
+    if (ichBest && !bezahltSchon) h += '<div class="zgefahr"><button class="back" type="button" data-act="bestellzurueck">Versehen? „Bestellt“ zurücknehmen</button></div>';
+    else if (!ichBest && m && drauf.indexOf(m) >= 0) h += '<span class="hint">Deine Karte liegt bei <b>' + esc(nameVon(c.besteller)) + "</b>.</span>";
+    return h;
   }
   // offen: Bestellzettel (Go Georges 02.12.) – ein Zettel für alle, Gesamtzahl unten, „Bestellt“ erst nach Prüfen
   var ex = ichBest ? (view.extra || 0) : 0, gesamt = bestellZahl(c) + ex, bk = bestellerKarten(c);
