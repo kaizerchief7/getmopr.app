@@ -250,18 +250,14 @@ h2.showname{background-image:radial-gradient(rgba(43,26,18,.09) 1px,transparent 
 .rt{position:relative;padding:6px 0 9px;border:0;background:none;cursor:pointer;font-family:ArchivoXC,"Arial Narrow",sans-serif;font-weight:600;font-size:1.375rem;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
 .rt sup{font-family:Archivo,sans-serif;font-size:.75rem;font-weight:700;letter-spacing:0;margin-left:3px;vertical-align:.7em}
 .rt.on{color:var(--ink)}.rt.on::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:4px;background:var(--senf);border-radius:2px}
-.reiter .nurmeine{margin-left:auto;align-self:center;display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0;border:0;background:none;color:var(--muted);font-size:0.9375rem;font-weight:600}
-.reiter .nurmeine .kn{width:34px;height:20px;border-radius:10px;background:var(--line);position:relative;flex:none;transition:background .15s}
-.reiter .nurmeine .kn::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--surface);transition:left .15s}
-.reiter .nurmeine.on{background:none;color:var(--ink)}.reiter .nurmeine.on .kn{background:var(--petrol)}.reiter .nurmeine.on .kn::after{left:16px}
-@media (prefers-reduced-motion:reduce){.reiter .nurmeine .kn,.reiter .nurmeine .kn::after{transition:none}}
+.suche .nurmeine{flex:none;display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0;border:0;background:none;color:var(--muted);font-size:0.9375rem;font-weight:600}
+.suche .nurmeine .kn{width:34px;height:20px;border-radius:10px;background:var(--line);position:relative;flex:none;transition:background .15s}
+.suche .nurmeine .kn::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--surface);transition:left .15s}
+.suche .nurmeine.on{background:none;color:var(--ink)}.suche .nurmeine.on .kn{background:var(--petrol)}.suche .nurmeine.on .kn::after{left:16px}
+@media (prefers-reduced-motion:reduce){.suche .nurmeine .kn,.suche .nurmeine .kn::after{transition:none}}
 /* Suche als kleines Ticket: gestrichelter Abriss-Rand, Kerben links und rechts wie an der Datumsspalte */
 .suche{position:relative}
 .suche input{border:1.5px dashed var(--control-line);background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%236A5848' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='M15.5 15.5 21 21'/%3E%3C/svg%3E") no-repeat 16px center;padding-left:44px;border-radius:8px}
-.suche::before,.suche::after{content:"";position:absolute;top:50%;width:16px;height:16px;margin-top:-8px;border-radius:50%;background:var(--bg);border:1.5px dashed var(--control-line);pointer-events:none}
-.suche::before{left:-8px;clip-path:inset(0 0 0 50%)}
-.suche:not(:has(.back))::after{right:-8px;clip-path:inset(0 50% 0 0)}
-.suche:has(.back)::after{display:none}
 @media (max-width:999px){.legrow{display:none}}
 /* Kürzel in der Liste: Etikett statt Pille (gleiche Form wie die Sticker, aber gerade und ruhig) – Konzertansicht bleibt wie sie ist (Georges 02.12.) */
 .chips.leute .chip,.legende .chip{border-radius:4px;font-family:ArchivoXC,"Arial Narrow",sans-serif;font-weight:600;font-size:1rem;letter-spacing:.06em;min-height:26px}
@@ -887,9 +883,10 @@ function viewListe() {
   var nArch = past.length + (ARCHIV_DA || view.nurMeine ? 0 : DATA.aeltere || 0);
   h += '<div class="reiter" role="tablist"><button type="button" role="tab" aria-selected="' + (view.tab === "kommend") + '" class="rt' + (view.tab === "kommend" ? " on" : "") + '" data-act="tab" data-v="kommend">On Tour' + (up.length ? "<sup>" + up.length + "</sup>" : "") + "</button>" +
     '<button type="button" role="tab" aria-selected="' + (view.tab === "archiv") + '" class="rt' + (view.tab === "archiv" ? " on" : "") + '" data-act="tab" data-v="archiv">Waren wir' + (nArch ? "<sup>" + nArch + "</sup>" : "") + "</button>" +
-    '<button type="button" class="nurmeine' + (view.nurMeine ? " on" : "") + '" data-act="nurmeine" aria-pressed="' + !!view.nurMeine + '"><span class="kn" aria-hidden="true"></span>Nur meine</button></div>' +
-    '<div class="suche"><input id="suche" type="search" enterkeyhint="search" autocomplete="off" placeholder="Band, Ort, Kürzel, Jahr" value="' + esc(view.q || "") + '">' +
+    "</div>" +
+    '<div class="suche"><input id="suche" type="search" enterkeyhint="search" autocomplete="off" placeholder="Suchen" aria-label="Suchen: Band, Ort, Kürzel, Jahr" value="' + esc(view.q || "") + '">' +
     (view.q ? '<button type="button" class="back" data-act="suchweg" aria-label="Suche löschen">✕</button>' : "") +
+    '<button type="button" class="nurmeine' + (view.nurMeine ? " on" : "") + '" data-act="nurmeine" aria-pressed="' + !!view.nurMeine + '"><span class="kn" aria-hidden="true"></span>Nur meine</button>' +
     "</div>" + '<div class="legrow"><span></span><button class="addtop" type="button" data-act="neu">+ Eintragen</button></div>';
 
   h += '<div id="lst" class="stack" style="gap:10px">' + listeInhalt() + "</div>";
