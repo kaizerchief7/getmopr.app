@@ -29,6 +29,10 @@
   function $$(s) { return Array.prototype.slice.call(app.querySelectorAll(s)); }
   function cleanArtist(a) { return String(a || "").replace(/\s*\(\d+\)/g, ""); }
   // „bei den Neuzugängen“ – bei eigenem Namen in Anführungszeichen
+  // Bestand ohne Fach (Go Georges 02.12. 14:34): Platten ohne Ort, die NICHT neu sind (z. B. Discogs-Import) – stehen irgendwo, Fach unbekannt.
+  // Neuzugänge = ohne Ort UND neu. Keine Datenbank-Änderung: location_id = null bleibt, unterschieden wird über is_new (Neu-Regel #208).
+  var BESTAND = "Bestand ohne Fach";
+  function ohneFachText(i) { return i.is_new ? W.inbox : BESTAND; }
   function beiInbox() { return W.inbox === "Neuzugänge" ? "den Neuzugängen" : "„" + W.inbox + "“"; }
   function zahl(n) { return Number(n || 0).toLocaleString("de-DE"); }
 
@@ -52,7 +56,7 @@
     return l && l.kind === "room" ? l.id : null;
   }
   function inhalt() {
-    var m = {}; W.items.forEach(function (i) { var k = i.location_id || "neu"; (m[k] = m[k] || []).push(i); });
+    var m = {}; W.items.forEach(function (i) { var k = i.location_id || (i.is_new ? "neu" : "bestand"); (m[k] = m[k] || []).push(i); });
     Object.keys(m).forEach(function (k) { m[k].sort(function (a, b) { return collator.compare(sortName(a.artist), sortName(b.artist)) || collator.compare(a.title, b.title); }); });
     return m;
   }
@@ -187,8 +191,14 @@
     // Namen über den Möbeln: gleiche Größe für alle, passend zur Raumbreite
     var fs = Math.max(2.5, Math.min(14, (x - 30) / 70));
     teile.forEach(function (t) {
+      var nm = String(t.l.name).toUpperCase() + (kuerzel && t.l.kuerzel ? " · " + t.l.kuerzel : ""), max = Math.max(3, Math.floor((t.r.w + 24) / (fs * 0.68)));
+      if (nm.length > max) {   // Ende behalten (Kiste 1, Kiste 2 … bleiben unterscheidbar)
+        var ende = nm.split(" ").pop();
+        nm = t.l.kuerzel && kuerzel ? t.l.kuerzel : ende.length + 2 < max ? nm.slice(0, max - ende.length - 2) + "… " + ende : nm.slice(0, max - 1) + "…";
+      }
+      t.nm = nm;
       s += t.r.svg + '<text x="' + (t.x + t.r.w / 2) + '" y="' + (boden - t.r.h - fs * .7) + '" text-anchor="middle" font-size="' + fs + '" class="moebelname">' +
-        esc(String(t.l.name).toUpperCase() + (kuerzel && t.l.kuerzel ? " · " + t.l.kuerzel : "")) + "</text>";
+        esc(t.nm) + "</text>";
       hMax = Math.max(hMax, t.r.h + fs * 2);
     });
     var breite = x - 30, pad = Math.max(20, fs * 6);
@@ -251,6 +261,7 @@
   function renderQuelle(m) {
     var box = $("#quelle"), stapel = Object.values(W.locations).filter(function (l) { return l.kind === "stack" && (m[l.id] || []).length; });
     var knoepfe = '<button class="qk' + (W.quelle === "neu" ? " on" : "") + '" data-q="neu">' + esc(W.inbox) + " <b>" + zahl((m.neu || []).length) + "</b></button>" +
+      ((m.bestand || []).length || W.quelle === "bestand" ? '<button class="qk' + (W.quelle === "bestand" ? " on" : "") + '" data-q="bestand" title="Platten aus deinem Bestand (z. B. von Discogs), die noch kein Fach haben">' + BESTAND + " <b>" + zahl((m.bestand || []).length) + "</b></button>" : "") +
       stapel.map(function (l) { return '<button class="qk' + (W.quelle === l.id ? " on" : "") + '" data-q="' + esc(l.id) + '">' + esc(fachKurz(l.id)) + " <b>" + zahl(m[l.id].length) + "</b></button>"; }).join("") +
       (W.dc ? '<button class="qk' + (W.quelle === "ordner" ? " on" : "") + '" data-q="ordner">Discogs-Ordner</button>' : "");
     var titel, liste;
@@ -271,6 +282,7 @@
       liste = q.length < 2 ? [] : W.items.filter(function (i) { return [i.artist, i.title].some(function (v) { return v && String(v).toLowerCase().indexOf(q) >= 0; }); }).slice(0, 200);
       titel = q.length < 2 ? "Mindestens zwei Buchstaben" : liste.length + " gefunden";
     } else if (W.quelle === "neu") { liste = m.neu || []; titel = W.inbox; }
+    else if (W.quelle === "bestand") { liste = m.bestand || []; titel = BESTAND; }
     else { liste = m[W.quelle] || []; titel = fachKurz(W.quelle); }
     W.liste = liste;
     // Auswahl nur aus der gezeigten Liste behalten
@@ -282,11 +294,11 @@
       '<div class="qtitel"><span>' + esc(titel) + "</span>" +
       (W.quelle !== "suche" && liste.length ? '<span class="qwahl"><button class="link" id="alle">Alle</button>' + (n ? ' · <button class="link" id="keine">Keine</button>' : "") + "</span>" : "") + "</div>" +
       (W.quelle === "suche" ? '<ul class="treffer">' + liste.map(function (i) {
-        return '<li data-id="' + esc(i.id) + '">' + cover(i, "klein") + '<span class="tt"><b>' + esc(cleanArtist(i.artist)) + "</b><br>" + esc(i.title) + '</span><span class="ort">' + esc(i.location_id ? fachKurz(i.location_id) : W.inbox) + "</span></li>"; }).join("") + "</ul>"
+        return '<li data-id="' + esc(i.id) + '">' + cover(i, "klein") + '<span class="tt"><b>' + esc(cleanArtist(i.artist)) + "</b><br>" + esc(i.title) + '</span><span class="ort">' + esc(i.location_id ? fachKurz(i.location_id) : ohneFachText(i)) + "</span></li>"; }).join("") + "</ul>"
         : liste.length ? '<div class="covers" id="covers">' + liste.map(function (i) {
           return '<div class="cv' + (W.wahl[i.id] ? " gew" : "") + '" draggable="true" data-id="' + esc(i.id) + '" title="' + esc(cleanArtist(i.artist) + " – " + i.title) + '">' + cover(i) +
             '<div class="ca">' + esc(cleanArtist(i.artist)) + "</div></div>"; }).join("") + "</div>"
-          : '<p class="muted leertext">' + (W.quelle === "neu" ? "Keine neuen Platten." : "Hier steht noch nichts.") + "</p>") +
+          : '<p class="muted leertext">' + (W.quelle === "neu" ? "Keine neuen Platten." : W.quelle === "bestand" ? "Jede Platte aus deinem Bestand hat ein Fach." : "Hier steht noch nichts.") + "</p>") +
       aktionsleiste(n);
     var t;
     $("#q").oninput = function (e) { clearTimeout(t); t = setTimeout(function () { W.q = e.target.value; W.quelle = W.q.trim() ? "suche" : "neu"; W.wahl = {}; W.ziel = null; renderQuelle(inhalt()); var el = $("#q"); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }, 180); };
@@ -325,10 +337,10 @@
         if (p) h += '<div class="warn">⚠ ' + esc(p) + "</div>";
         h += '<button class="btn primary" id="einr">' + (p ? "Trotzdem in " : "In ") + esc(fachKurz(W.ziel)) + " einräumen</button>";
       } else h += '<div class="muted klein">Rechts ein Fach wählen – oder die Platten aufs Fach ziehen.</div>';
-      var quelleOrt = W.quelle !== "neu" && W.quelle !== "suche" ? W.locations[W.quelle] : null;
+      var quelleOrt = W.locations[W.quelle] || null;
       if (quelleOrt) h += '<div class="reihe aus"><span class="muted klein">Ausräumen:</span>' +
         (quelleOrt.kind !== "stack" ? '<button class="btn klein" id="aus-stapel">Auf den Stapel</button>' : "") +
-        '<button class="btn klein" id="aus-neu">' + esc(W.inbox === "Neuzugänge" ? "Zu den Neuzugängen" : "Zu „" + W.inbox + "“") + "</button></div>";
+        '<button class="btn klein" id="aus-neu" title="Neue Platten gehen zu den Neuzugängen, alle anderen zu „Bestand ohne Fach“">Ohne Fach</button></div>';
       h += '<button class="link klein" id="abbr">Abbrechen</button></div>';
     }
     if (W.undo.length) {
@@ -339,7 +351,7 @@
   }
   function aktionenBinden() {
     if ($("#einr")) $("#einr").onclick = function () { einraeumen(Object.keys(W.wahl), W.ziel); };
-    if ($("#abbr")) $("#abbr").onclick = function () { W.wahl = {}; W.ziel = null; W.licht = W.quelle !== "neu" && W.quelle !== "suche" ? W.quelle : null; renderLager(); };
+    if ($("#abbr")) $("#abbr").onclick = function () { W.wahl = {}; W.ziel = null; W.licht = W.locations[W.quelle] ? W.quelle : null; renderLager(); };
     if ($("#aus-neu")) $("#aus-neu").onclick = function () { einraeumen(Object.keys(W.wahl), null); };
     if ($("#aus-stapel")) $("#aus-stapel").onclick = aufDenStapel;
     if ($("#undo")) $("#undo").onclick = rueckgaengig;
@@ -388,10 +400,10 @@
         if (r.error) throw r.error;
       }
       ids.forEach(function (id) { map[id].location_id = upd.location_id; if ("is_new" in upd) map[id].is_new = false; });
-      var wohin = ziel ? fachKurz(ziel) : W.inbox;
+      var wohin = ziel ? fachKurz(ziel) : "ohne Fach";
       W.undo.push({ text: ids.length + (ids.length === 1 ? " Platte" : " Platten") + " → " + wohin, vorher: vorher });
       if (W.undo.length > 20) W.undo.shift();
-      melden((ids.length === 1 ? "1 Platte" : ids.length + " Platten") + (ziel ? " in " + wohin + " eingeräumt." : " zurück bei " + beiInbox() + "."));
+      melden((ids.length === 1 ? "1 Platte" : ids.length + " Platten") + (ziel ? " in " + wohin + " eingeräumt." : " jetzt ohne Fach (" + W.inbox + " bzw. " + BESTAND + ")."));
     } catch (e) {
       melden("Das hat nicht geklappt: " + fehlerText(e) + " – bitte neu laden, dann siehst du den echten Stand.");
     }
@@ -400,7 +412,7 @@
   }
   async function aufDenStapel() {
     var raum = raumVon(W.quelle);
-    if (!raum) { melden("Ohne Raum gibt es keinen Stapel – die Platten gehen zu " + beiInbox() + "."); return einraeumen(Object.keys(W.wahl), null); }
+    if (!raum) { melden("Ohne Raum gibt es keinen Stapel – die Platten sind jetzt ohne Fach."); return einraeumen(Object.keys(W.wahl), null); }
     var st = kinder(raum).filter(function (k) { return k.kind === "stack"; })[0];
     if (!st) {
       var r = await sb.from("locations").insert({ name: "Stapel", kind: "stack", parent_id: raum, sort_order: naechsteOrdnung(raum) }).select(LOC).single();
@@ -467,7 +479,7 @@
   // „Wo steht sie?“: Raum wechseln, Fach leuchtet, Inhalt links
   function wo(id) {
     var i = W.items.find(function (x) { return x.id === id; }); if (!i) return;
-    if (!i.location_id) { W.quelle = "neu"; W.q = ""; melden("„" + i.title + "“ liegt bei " + beiInbox() + "."); render(); return; }
+    if (!i.location_id) { W.quelle = i.is_new ? "neu" : "bestand"; W.q = ""; melden(i.is_new ? "„" + i.title + "“ liegt bei " + beiInbox() + "." : "„" + i.title + "“ hat noch kein Fach (" + BESTAND + ")."); render(); return; }
     var l = W.locations[i.location_id], raum = raumVon(i.location_id) || (l && l.kind === "case" && !l.parent_id ? "unterwegs" : W.raum);
     W.raum = raum; store("raum", raum); W.vb = null;
     var ziel = l && l.kind === "compartment" ? l.id : l && l.kind === "case" ? l.id : (W.locations[l && l.parent_id] && W.locations[l.parent_id].kind === "case" ? l.parent_id : l.id);
@@ -764,7 +776,7 @@
     }
     var imp = W.import || {};
     f.innerHTML = '<h2>Discogs</h2><p class="muted">Verbunden als <b>' + esc(d.username) + "</b>" + (d.connected_at ? " seit " + new Date(d.connected_at).toLocaleDateString("de-DE") : "") + ".</p>" +
-      '<div class="dc-karte"><h3>Sammlung übernehmen</h3><p class="muted">Holt alle Platten aus deiner Discogs-Sammlung. Schon vorhandene werden übersprungen. Platten ohne Ort landen bei ' + esc(beiInbox()) + ".</p>" +
+      '<div class="dc-karte"><h3>Sammlung übernehmen</h3><p class="muted">Holt alle Platten aus deiner Discogs-Sammlung. Schon vorhandene werden übersprungen. Platten ohne Lagerort landen unter „' + BESTAND + '“ – sie stehen ja schon irgendwo, nur das Fach fehlt noch.</p>' +
       (imp.laeuft ? '<div class="fortschritt"><div style="width:' + Math.round(100 * imp.seite / Math.max(1, imp.seiten)) + '%"></div></div><p class="klein">' + esc(imp.text) + "</p>"
         : '<div class="reihe"><button class="btn primary halb" id="dc-samm">Sammlung importieren</button><button class="btn halb" id="dc-wun">Wunschliste importieren</button></div>' + (imp.text ? '<p class="klein">' + esc(imp.text) + "</p>" : "")) +
       '</div><div class="dc-karte"><h3>Ordner aufs Regal</h3><p class="muted">Hast du bei Discogs Ordner (z. B. „Jazz“, „Kallax oben“)? Im Lager unter „Discogs-Ordner“ ziehst du einen Ordner aufs Fach – seine Platten ohne Platz werden dort eingeräumt oder ab dort auf die nächsten Fächer verteilt.</p>' +
@@ -893,13 +905,29 @@
   function stilVon(i) { return (i.styles || [])[0] || genreVon(i); }
   function kurzname(i) { var a = cleanArtist(i.artist); return a.length > 18 ? a.slice(0, 17) + "…" : a; }
   function plattenText(i) { return cleanArtist(i.artist) + " – " + (i.title || ""); }
+  // Regale UND Kisten (Umzugskisten im Keller, Plattenkisten …): eine Kiste ohne Unterteilung zählt als ein Fach
   function eeRegale() {
     var out = [];
-    raeume().forEach(function (r) { kinder(r.id).forEach(function (k) { if (k.kind === "shelf") out.push(k); }); });
+    raeume().forEach(function (r) { kinder(r.id).forEach(function (k) { if (k.kind === "shelf" || k.kind === "case") out.push(k); }); });
+    kinder(null).forEach(function (k) { if (k.kind === "case") out.push(k); });
     return out;
+  }
+  function raumName(l) { var p = W.locations[l.parent_id]; return p ? p.name : "Unterwegs"; }
+  function zeichneEinheit(regal, orte, m, licht) {
+    if (regal.kind === "case") {
+      var n = (m[regal.id] || []).length + kinder(regal.id).reduce(function (s, k) { return s + (m[k.id] || []).length; }, 0);
+      return Z.kiste(regal, 0, 0, n, licht === regal.id || kinder(regal.id).some(function (k) { return k.id === licht; }));
+    }
+    return Z.regal(regal, 0, 0, { orte: orte, inhalt: m, licht: licht });
   }
   // Fächer eines Regals, die Platten fassen, in Lese-Reihenfolge (A1, A2 … B1 …), mit Kapazität _kap
   function regalFaecher(rid) {
+    var r = W.locations[rid]; if (!r) return [];
+    if (r.kind === "case") {
+      var ks = kinder(rid).filter(function (k) { return k.kind !== "stack"; });
+      if (!ks.length) { r._kap = r.capacity || 80; return [r]; }
+      return ks.map(function (k) { k._kap = k.capacity || r.capacity || 80; return k; });
+    }
     var erstes = kinder(rid).filter(function (k) { return k.kind === "compartment"; })
       .sort(function (a, b) { return (a.grid_row || 0) - (b.grid_row || 0) || (a.grid_col || 0) - (b.grid_col || 0) || collator.compare(a.name, b.name); })[0];
     return erstes ? faecherAb(erstes.id).filter(Boolean) : [];
@@ -907,9 +935,10 @@
   function fgState() {
     if (!W.fg) {
       var s = null; try { s = JSON.parse(localStorage.getItem("mopr.werk.fg." + W.user.id) || "null"); } catch (e) {}
-      W.fg = Object.assign({ weg: null, regale: [], regel: {}, quelle: "ohne", various: "v", grenzen: {}, ausnahmen: {}, gruppen: {}, aktiv: null }, s || {});
+      W.fg = Object.assign({ weg: null, regale: [], regel: {}, quelle: "bestand", various: "v", grenzen: {}, ausnahmen: {}, gruppen: {}, aktiv: null }, s || {});
       if (!W.fg.ausnahmen) W.fg.ausnahmen = {};
       if (!W.fg.gruppen) W.fg.gruppen = {};
+      if (W.fg.quelle === "ohne") W.fg.quelle = "bestand";
     }
     return W.fg;
   }
@@ -978,31 +1007,56 @@
   function fallKopf(F, loesung, aufwand, geraet) {
     return '<div class="dc-karte fall"><div class="fallkopf"><span class="fallname">' + esc(F) + '</span><span class="fallmeta">' + aufwand + " · " + geraet + "</span></div><p>" + loesung + "</p>";
   }
+  // Ergebnis = Checkliste in der richtigen Reihenfolge; MOPR hakt ab, was schon erledigt ist (Go Georges 02.12. 14:34)
+  function schritte(liste) {
+    var offen = false;
+    return '<ol class="schritte">' + liste.map(function (s) {
+      var jetzt = !s.ok && !offen; if (!s.ok) offen = true;
+      return '<li class="' + (s.ok ? "ok" : jetzt ? "jetzt" : "spaeter") + '"><div><b>' + s.titel + "</b>" + (s.ok && s.erledigt ? ' <span class="muted">· ' + s.erledigt + "</span>" : "") + "</div>" +
+        (s.text ? '<div class="muted klein">' + s.text + "</div>" : "") + (!s.ok && s.knopf ? '<div class="reihe">' + s.knopf + "</div>" : "") + "</li>"; }).join("") + "</ol>";
+  }
   function ergebnis(F, x) {
-    var h, nFaecher = x.regale.reduce(function (s, r) { return s + regalFaecher(r.id).length; }, 0);
+    var einheiten = x.regale, nFaecher = einheiten.reduce(function (s, r) { return s + regalFaecher(r.id).length; }, 0),
+      nRegal = einheiten.filter(function (r) { return r.kind === "shelf"; }).length, nKiste = einheiten.length - nRegal;
+    var regaleOk = !!nFaecher, importOk = !!(W.dc && x.ausDc);
+    var bestand = W.items.filter(function (i) { return !i.location_id && !i.is_new; }).length;
+    var sRegale = { titel: "Räume, Regale und Kisten anlegen", ok: regaleOk, erledigt: [nRegal ? nRegal + (nRegal === 1 ? " Regal" : " Regale") : "", nKiste ? nKiste + (nKiste === 1 ? " Kiste" : " Kisten") : "", nFaecher + " Fächer"].filter(Boolean).join(", "),
+      text: "Links unter RÄUME: Regal mit Raster oder genau nachgebaut; Umzugs- und Plattenkisten als Kiste (eine Kiste = ein Fach).", knopf: '<button class="btn" id="ee-bauen">In der Werkstatt anlegen</button>' };
+    var sImport = { titel: "Discogs verbinden und Sammlung importieren", ok: importOk, erledigt: zahl(x.ausDc) + " Platten übernommen",
+      text: "Ohne Lagerort landen sie unter „" + BESTAND + "“ – nicht bei den Neuzugängen, sie stehen ja schon irgendwo.", knopf: '<button class="btn" id="ee-dc">' + (W.dc ? "Sammlung importieren" : "Mit Discogs verbinden") + "</button>" };
+    var h;
     if (F === "D+") {
-      h = fallKopf(F, "Der Import liest das Discogs-Feld „Lagerort“ und legt Räume, Regale und Fächer selbst an. Namen wie hier in MOPR, sonst entstehen neue Orte. Trennzeichen „/“ oder „›“.", "0 Minuten", "Discogs");
-      if (!W.dc) h += '<div class="reihe"><button class="btn primary" id="ee-dc">Mit Discogs verbinden</button></div>';
-      else if (x.feld !== "gefunden") h += '<div class="warn">Bei Discogs haben wir noch kein Feld „Lagerort“ gefunden. Leg es in deiner Discogs-Sammlung als eigenes Feld an und trag die Plätze ein – dann oben „neu prüfen“.</div>';
-      if (W.dc && x.ausDc) h += '<div class="warn"><b>Wichtig:</b> Der Lagerort wird nur beim <b>ersten</b> Import einer Platte gelesen. Deine ' + zahl(x.ausDc) +
-        " schon übernommenen Platten bekommen ihn heute nicht nachträglich. Das Nachziehen braucht ein Update der Serverfunktion – kommt. Bis dahin geht es sortiert mit Fachgrenzen am schnellsten.</div>" +
+      h = fallKopf(F, "Der Import liest das Discogs-Feld „Lagerort“ und stellt jede Platte gleich an ihren Platz.", "0 Minuten fürs Einräumen", "Desktop");
+      h += schritte([
+        { titel: "Räume, Regale und Kisten anlegen – mit genau den Namen aus deinem Discogs-Feld", ok: regaleOk, erledigt: sRegale.erledigt,
+          text: "Steht bei Discogs „Wohnzimmer / Kallax / B3“, braucht es hier Raum „Wohnzimmer“, Regal „Kallax“, Fach „B3“. Sonst legt der Import eigene, leere Orte an.", knopf: sRegale.knopf },
+        { titel: "Feld „Lagerort“ bei Discogs vorhanden", ok: x.feld === "gefunden", erledigt: "gefunden",
+          text: "Eigenes Feld in deiner Discogs-Sammlung, Inhalt „Raum / Regal / Fach“ (auch „Standort“, „Regal“, „Shelf“).", knopf: W.dc ? '<button class="btn" id="ee-feld2">Bei Discogs nachsehen</button>' : '<button class="btn" id="ee-dc">Mit Discogs verbinden</button>' },
+        { titel: "Sammlung importieren", ok: importOk, erledigt: zahl(x.ausDc) + " Platten übernommen", knopf: '<button class="btn" id="ee-dc">Sammlung importieren</button>' },
+        { titel: "Rest prüfen", ok: importOk && !bestand, erledigt: "alles hat ein Fach",
+          text: "Platten ohne Eintrag bei Discogs stehen danach unter „" + BESTAND + "“ – für sie gilt Fall D sortiert oder D durcheinander.", knopf: importOk ? '<button class="btn" id="ee-lager">' + zahl(bestand) + " im Lager ansehen</button>" : "" }
+      ]);
+      if (importOk) h += '<div class="warn"><b>Wichtig:</b> Der Lagerort wird nur beim <b>ersten</b> Import einer Platte gelesen. Deine ' + zahl(x.ausDc) +
+        " schon übernommenen Platten bekommen ihn heute nicht nachträglich (Update der Serverfunktion ist geplant). Bis dahin geht es sortiert mit Fachgrenzen am schnellsten.</div>" +
         '<div class="reihe"><button class="btn" data-antwort="lagerort" data-wert="nein">Stattdessen: ohne Lagerort weiter</button></div>';
-      else if (W.dc && x.feld === "gefunden") h += '<div class="reihe"><button class="btn primary" id="ee-dc">Sammlung jetzt importieren</button></div>';
     } else if (F === "D sortiert") {
-      h = fallKopf(F, "<b>Fachgrenzen erfassen:</b> Regel je Regal wählen (A–Z oder Genre, dann A–Z) und pro Fach die vorderste Platte eintippen – die Liste schlägt vor. Danach sind alle verortet.",
-        nFaecher ? "ca. " + nFaecher + " Fächer × 20 s, " + dauer(nFaecher * 20) : "ca. 20 s pro Fach", "Desktop");
-      h += x.regale.length ? '<div class="reihe"><button class="btn primary" data-weg="sortiert">Fachgrenzen starten</button></div>'
-        : '<div class="warn">Lege zuerst links unter <b>RÄUME</b> deine Regale an (Raster oder genau nachgebaut) – dann geht es hier weiter.</div>';
+      h = fallKopf(F, "Pro Fach (oder Kiste) nur die vorderste Platte nennen – den Rest ergibt die Sortierung.", nFaecher ? "ca. " + nFaecher + " × 20 s, " + dauer(nFaecher * 20) : "ca. 20 s pro Fach", "Desktop");
+      h += schritte([sImport, sRegale,
+        { titel: "Fachgrenzen erfassen", ok: importOk && regaleOk && !bestand, erledigt: "alles hat ein Fach", text: zahl(bestand) + " Platten aus dem Bestand haben noch kein Fach.", knopf: '<button class="btn primary" data-weg="sortiert">Fachgrenzen starten</button>' }]);
     } else if (F === "D durcheinander") {
-      h = fallKopf(F, "<b>Fach-Serie am iPhone:</b> Lager › Regal › Fach antippen › <b>Fach füllen</b> › jede Platte scannen oder 3 Buchstaben tippen. Gesucht wird nur in deiner Sammlung, die Treffer sind sofort eindeutig. Dann „Nächstes Fach“.",
-        "ca. " + zahl(x.ohne) + " × 3 s, " + dauer(x.ohne * 3), "iPhone") +
-        '<p class="muted klein">„Fach füllen“ kommt mit dem nächsten App-Update. Einzelne Fächer gehen schon jetzt hier im Lager: Fach anklicken, Platten markieren, bestätigen.</p><div class="reihe"><button class="btn" id="ee-lager">Zum Lager</button></div>';
+      h = fallKopf(F, "Fach für Fach: jede Platte einmal scannen oder 3 Buchstaben tippen. Gesucht wird nur in deiner Sammlung, die Treffer sind sofort eindeutig.", "ca. " + zahl(bestand) + " × 3 s, " + dauer(bestand * 3), "iPhone");
+      h += schritte([sImport, sRegale,
+        { titel: "Am iPhone: Lager › Regal › Fach antippen › Fach füllen", ok: importOk && regaleOk && !bestand, erledigt: "alles hat ein Fach",
+          text: "„Fach füllen“ kommt mit dem nächsten App-Update. Einzelne Fächer gehen schon hier im Lager: Fach anklicken, Platten markieren, bestätigen.", knopf: '<button class="btn" id="ee-lager">Zum Lager</button>' }]);
     } else if (F === "A1") {
-      h = fallKopf(F, "<b>Fach-Serie am iPhone:</b> Lager › Regal › Fach antippen › <b>Fach füllen</b> › jede Platte scannen. Jeder Scan legt die Platte neu an und sie steht sofort im richtigen Fach. Platten ohne Barcode findest du über die Discogs-Suche.",
-        "ca. 3 s pro Platte, plus Platten ohne Barcode", "iPhone") + '<p class="muted klein">„Fach füllen“ kommt mit dem nächsten App-Update.</p>';
+      h = fallKopf(F, "Fach für Fach scannen – jeder Scan legt die Platte an und sie steht sofort im richtigen Fach. Platten ohne Barcode über die Suche.", "ca. 3 s pro Platte, plus Platten ohne Barcode", "iPhone");
+      h += schritte([sRegale, { titel: "Am iPhone: Lager › Regal › Fach antippen › Fach füllen", ok: false, text: "Kommt mit dem nächsten App-Update." }]);
     } else {
-      h = fallKopf(F, "<b>1. Erfassen am iPhone:</b> alle Platten scannen – sie landen bei " + esc(beiInbox()) + ". <b>2. Neu ordnen hier am Desktop:</b> MOPR verteilt sie sortiert auf deine Regale, du räumst nach der Liste ein. Nur dafür ist der Planer gedacht.",
-        "wie A1, plus Einräumen", "iPhone, dann Desktop") + '<div class="reihe"><button class="btn primary" data-weg="ordnen">Neu ordnen öffnen</button></div>';
+      h = fallKopf(F, "Erst erfassen, dann verteilt MOPR alles sortiert neu auf deine Regale und Kisten – du räumst nach der Liste ein.", "wie A1, plus Einräumen", "iPhone, dann Desktop");
+      h += schritte([sRegale,
+        { titel: "Am iPhone: „Bestand erfassen“ – alle Platten scannen", ok: !!bestand, erledigt: zahl(bestand) + " im Bestand ohne Fach",
+          text: "Sie landen unter „" + BESTAND + "“, nicht als neu. Kommt mit dem nächsten App-Update." },
+        { titel: "Neu ordnen", ok: false, knopf: '<button class="btn primary" data-weg="ordnen">Neu ordnen öffnen</button>' }]);
     }
     return h + "</div>";
   }
@@ -1011,8 +1065,10 @@
     $$("[data-antwort]").forEach(function (b) { b.onclick = function () { antwort(b.dataset.antwort, b.dataset.wert); }; });
     if ($("#weg-zurueck")) $("#weg-zurueck").onclick = function () { wegSetzen(null); };
     if ($("#ee-undo")) $("#ee-undo").onclick = function () { vorgangZurueck(W.eeLetzter); };
-    if ($("#ee-lager")) $("#ee-lager").onclick = function () { W.bereich = "lager"; store("bereich", "lager"); W.quelle = "neu"; render(); };
+    if ($("#ee-lager")) $("#ee-lager").onclick = function () { W.bereich = "lager"; store("bereich", "lager"); W.quelle = W.items.some(function (i) { return !i.location_id && !i.is_new; }) ? "bestand" : "neu"; render(); };
     if ($("#ee-dc")) $("#ee-dc").onclick = function () { W.sel = { typ: "discogs" }; renderWerkstatt(); };
+    if ($("#ee-bauen")) $("#ee-bauen").onclick = function () { var r0 = raeume()[0]; W.sel = r0 ? { typ: "raum", id: r0.id } : { typ: "neuRaum" }; renderWerkstatt(); };
+    if ($("#ee-feld2")) $("#ee-feld2").onclick = function () { $("#ee-feld").click(); };
     if ($("#ee-feld")) $("#ee-feld").onclick = async function () {
       try { var r = await discogs("refresh_fields"); W.dc.location_field_id = r.location_field ? (W.dc.location_field_id || 1) : null; melden(r.location_field ? "Feld „Lagerort“ bei Discogs gefunden." : "Kein Feld „Lagerort“ bei Discogs gefunden."); }
       catch (e) { melden("Nachsehen hat nicht geklappt: " + e.message); }
@@ -1024,10 +1080,7 @@
   var REGELN = [["az", "A–Z nach Künstler"], ["genre", "Genre, darin A–Z"], ["style", "Stil, darin A–Z"]];
   function fgRegel(rid) { var g = fgState(), r = W.locations[rid]; return g.regel[rid] || (r && /^(az|genre|style)$/.test(r.sort_system || "") ? r.sort_system : "az"); }
   function fgGruppe(regel, i) { return regel === "genre" ? genreVon(i) : regel === "style" ? stilVon(i) : ""; }
-  function fgQuellen() {
-    return [{ id: "ohne", name: "Ohne Ort, nicht als neu markiert (z. B. aus Discogs)", platten: W.items.filter(function (i) { return !i.location_id && !i.is_new; }) }]
-      .concat(eeQuellen().filter(function (q) { return q.id.slice(0, 3) !== "rg:"; }));
-  }
+  function fgQuellen() { return eeQuellen().filter(function (q) { return q.id.slice(0, 3) !== "rg:"; }); }
   function fgVergleich(a, b) { return collator.compare(sortKuenstler(a), sortKuenstler(b)) || collator.compare(String(a.title || ""), String(b.title || "")); }
   function fgPool() {
     var g = fgState(), qs = fgQuellen(), q = qs.filter(function (x) { return x.id === g.quelle; })[0] || qs[0];
@@ -1138,7 +1191,7 @@
     if (e) g.aktiv = e.ort.id;
     return e;
   }
-  function fgFachName(e) { var r = W.locations[e.regal]; return (r && r.kuerzel && eeRegale().length > 1 ? r.kuerzel + "·" : "") + e.ort.name; }
+  function fgFachName(e) { var r = W.locations[e.regal]; if (e.ort.id === e.regal) return r.name; return (r && r.kuerzel && eeRegale().length > 1 ? r.kuerzel + "·" : "") + e.ort.name; }
 
   function formFachgrenzen(f) {
     var g = fgState(), regale = eeRegale();
@@ -1153,7 +1206,7 @@
     else h += '<div class="dc-karte fg-einst"><h3>1 · Welche Regale sind sortiert – und wie?</h3><div class="fg-regale">' + regale.map(function (r) {
       var n = g.regale.indexOf(r.id), regel = fgRegel(r.id);
       return '<div class="fg-regal' + (n >= 0 ? " an" : "") + '"><label><input type="checkbox" data-fgregal="' + esc(r.id) + '"' + (n >= 0 ? " checked" : "") + "> " + (n >= 0 ? "<b>" + (n + 1) + ".</b> " : "") + esc(r.name) +
-        (r.kuerzel ? " <i>" + esc(r.kuerzel) + "</i>" : "") + ' <span class="muted">' + esc(W.locations[r.parent_id].name) + " · " + regalFaecher(r.id).length + " Fächer</span></label>" +
+        (r.kuerzel ? " <i>" + esc(r.kuerzel) + "</i>" : "") + ' <span class="muted">' + esc(raumName(r)) + " · " + (r.kind === "case" && regalFaecher(r.id)[0] === r ? "Kiste" : regalFaecher(r.id).length + " Fächer") + "</span></label>" +
         (n >= 0 ? '<select data-fgregel="' + esc(r.id) + '">' + REGELN.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === regel ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + "</select>" : "") +
         (n >= 0 && regel !== "az" ? fgGruppenWahl(r.id, regel) : "") + "</div>";
     }).join("") + "</div>";
@@ -1242,8 +1295,8 @@
     var orte = {}, m = {}, alt = inhalt(), plan = {};
     P.faecher.forEach(function (x) { if (x.regal === rid) plan[x.ort.id] = x.platten; });
     kinder(regal.id).forEach(function (k) { orte[String(k.name).toUpperCase()] = k; m[k.id] = (alt[k.id] || []).concat(plan[k.id] || []); });
-    var r = Z.regal(regal, 0, 0, { orte: orte, inhalt: m, licht: e ? e.ort.id : null });
-    box.innerHTML = '<svg class="vsvg fgsvg" viewBox="' + [-6, -r.h - 6, r.w + 12, r.h + 12].join(" ") + '" xmlns="http://www.w3.org/2000/svg"><defs><filter id="weich"><feGaussianBlur stdDeviation="1.2"/></filter></defs>' + r.svg + "</svg>" +
+    var r = zeichneEinheit(regal, orte, m, e ? e.ort.id : null);
+    box.innerHTML = '<svg class="vsvg fgsvg' + (regal.kind === "case" ? " kistensvg" : "") + '" viewBox="' + [-6, -r.h - 6, r.w + 12, r.h + 12].join(" ") + '" xmlns="http://www.w3.org/2000/svg"><defs><filter id="weich"><feGaussianBlur stdDeviation="1.2"/></filter></defs>' + r.svg + "</svg>" +
       '<div class="fg-regalname">' + esc(regal.name) + "</div>";
     $$("#fg-bild .fach.klick").forEach(function (el) { el.onclick = function () { fgGeheZu(el.dataset.loc); }; });
   }
@@ -1310,7 +1363,7 @@
     var g = fgState(), teile = P.faecher.filter(function (x) { return x.platten.length; }).map(function (x) {
       return { ort: x.ort, regal: x.regal, regel: x.regel, gruppe: x.gruppe, platten: x.platten, erste: x.erste }; });
     var alle = P.faecher.map(function (x) { return { ort: x.ort, regal: x.regal, regel: x.regel, gruppe: x.gruppe, platten: x.platten, erste: x.erste }; });
-    var proRegal = {}; teile.forEach(function (x) { var r = W.locations[x.regal]; proRegal[r.name] = (proRegal[r.name] || 0) + x.platten.length; });
+    var proRegal = {}; teile.forEach(function (x) { var r = W.locations[x.regal], k = r.kind === "case" ? "Kisten" : r.name; proRegal[k] = (proRegal[k] || 0) + x.platten.length; });
     var text = zahl(P.n) + " Platten verortet (" + Object.keys(proRegal).map(function (k) { return k + " " + zahl(proRegal[k]); }).join(" · ") + ")";
     var ok = await vorgangSpeichern(teile, "einraeumen", text, alle);
     if (ok) { g.grenzen = {}; g.ausnahmen = {}; g.aktiv = null; fgSichern(); }
@@ -1388,10 +1441,11 @@
   try { var _ee = JSON.parse(localStorage.getItem("mopr.werk.eeLetzter") || "null"); if (_ee && _ee.batch) W.eeLetzter = _ee; } catch (e) {}
 
   // ---------- Neu ordnen (früher D4 „Erstes Einräumen“): MOPR verteilt neu, Fach für Fach bis voll ----------
-  function eeState() { if (!W.ee) W.ee = { quelle: "alle", regale: [], ordnung: "az", grenzen: {} }; return W.ee; }
+  function eeState() { if (!W.ee) W.ee = { quelle: "bestand", regale: [], ordnung: "az", grenzen: {} }; return W.ee; }
   function eeQuellen() {
-    var q = [{ id: "alle", name: "Alle Platten ohne festen Platz", platten: W.items.filter(ohnePlatz) },
-             { id: "neu", name: W.inbox, platten: W.items.filter(function (i) { return !i.location_id; }) }];
+    var q = [{ id: "bestand", name: BESTAND, platten: W.items.filter(function (i) { return !i.location_id && !i.is_new; }) },
+             { id: "neu", name: W.inbox, platten: W.items.filter(function (i) { return !i.location_id && i.is_new; }) },
+             { id: "alle", name: "Alle Platten ohne festen Platz (auch Neuzugänge und Stapel)", platten: W.items.filter(ohnePlatz) }];
     Object.values(W.locations).filter(function (l) { return l.kind === "stack"; }).forEach(function (st) {
       q.push({ id: "st:" + st.id, name: st.name + (raumVon(st.id) ? " · " + W.locations[raumVon(st.id)].name : ""), platten: W.items.filter(function (i) { return i.location_id === st.id; }) });
     });
@@ -1401,7 +1455,7 @@
       var pl = W.items.filter(function (i) { return ids[i.location_id]; });
       if (pl.length) q.push({ id: "rg:" + r.id, name: "Alles aus „" + r.name + "“ neu ordnen", platten: pl });
     });
-    return q.filter(function (x) { return x.id === "alle" || x.platten.length; });
+    return q.filter(function (x) { return x.id === "bestand" || x.platten.length; });
   }
   function eeQuelle() { var e = eeState(), qs = eeQuellen(); return qs.filter(function (x) { return x.id === e.quelle; })[0] || qs[0]; }
   // Fächer der gewählten Regale; frei = Kapazität minus Platten, die dort bleiben (wer neu geordnet wird, zählt nicht)
@@ -1453,7 +1507,7 @@
       return '<label><input type="radio" name="ee-q" value="' + esc(q.id) + '"' + (eeQuelle().id === q.id ? " checked" : "") + "> " + esc(q.name) + " <span class=\"muted\">" + zahl(q.platten.length) + "</span></label>"; }).join("") + "</div></div>";
     h += '<div class="dc-karte"><h3>2 · Wohin?</h3><p class="muted klein">In dieser Reihenfolge, Fach für Fach wie gelesen (A1, A2 … dann B1 …). Volle Fächer werden übersprungen.</p><div class="ee-wahl">' + regale.map(function (r) {
       var n = e.regale.indexOf(r.id);
-      return '<label><input type="checkbox" data-regal="' + esc(r.id) + '"' + (n >= 0 ? " checked" : "") + "> " + (n >= 0 ? "<b>" + (n + 1) + ".</b> " : "") + esc(r.name) + (r.kuerzel ? " (" + esc(r.kuerzel) + ")" : "") + ' <span class="muted">' + esc(W.locations[r.parent_id].name) + "</span></label>"; }).join("") + "</div></div>";
+      return '<label><input type="checkbox" data-regal="' + esc(r.id) + '"' + (n >= 0 ? " checked" : "") + "> " + (n >= 0 ? "<b>" + (n + 1) + ".</b> " : "") + esc(r.name) + (r.kuerzel ? " (" + esc(r.kuerzel) + ")" : "") + ' <span class="muted">' + esc(raumName(r)) + "</span></label>"; }).join("") + "</div></div>";
     var ORD = [["az", "A–Z nach Künstler"], ["genre", "Genre, darin A–Z"], ["stil", "Stil, darin A–Z"], ["frei", "Ohne Ordnung"]];
     h += '<div class="dc-karte"><h3>3 · Wie sollen sie stehen?</h3><div class="seg" id="ee-ord">' + ORD.map(function (o) {
       return '<button data-ord="' + o[0] + '" class="' + (e.ordnung === o[0] ? "on" : "") + '">' + o[1] + "</button>"; }).join("") +
@@ -1490,7 +1544,7 @@
     P.s.quelle.platten.forEach(function (i) { weg[i.id] = 1; });
     kinder(regal.id).forEach(function (k) { orte[String(k.name).toUpperCase()] = k; m[k.id] = (alt[k.id] || []).filter(function (i) { return !weg[i.id]; }); });
     P.plan.forEach(function (x) { if (m[x.f.ort.id]) m[x.f.ort.id] = m[x.f.ort.id].concat(x.platten); });
-    var r = Z.regal(regal, 0, 0, { orte: orte, inhalt: m });
+    var r = zeichneEinheit(regal, orte, m, null);
     $("#ee-bild").innerHTML = '<p class="muted klein">So sieht ' + esc(regal.name) + " danach aus:</p>" + '<svg class="vsvg" viewBox="' + [-6, -r.h - 6, r.w + 12, r.h + 12].join(" ") + '" xmlns="http://www.w3.org/2000/svg">' +
       '<defs><filter id="weich"><feGaussianBlur stdDeviation="1.2"/></filter></defs>' + r.svg + "</svg>";
   }

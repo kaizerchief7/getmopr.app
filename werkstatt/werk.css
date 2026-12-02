@@ -228,3 +228,14 @@ footer.legal { padding: 4px 22px; }
 .fall .warn { background: rgba(233,178,63,.14); border-left: 3px solid var(--mustard); padding: 6px 8px; font-size: 14px; }
 .spaeter { max-width: 640px; }
 .dc-karte.fall, .dc-karte.frage { max-width: 880px; }
+/* Checkliste je Fall */
+.schritte { list-style: none; counter-reset: s; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.schritte li { counter-increment: s; position: relative; padding-left: 40px; display: flex; flex-direction: column; gap: 4px; }
+.schritte li::before { content: counter(s); position: absolute; left: 0; top: -2px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  font: 700 14px "Courier Prime", monospace; border: 1px solid var(--line); color: var(--muted); }
+.schritte li.ok::before { content: "✓"; background: var(--kraft200); color: var(--kraft-ink); border-color: var(--kraft200); }
+.schritte li.jetzt::before { background: var(--mustard); color: var(--on-accent); border-color: var(--mustard); }
+.schritte li.ok > div:first-child { color: var(--muted); }
+.schritte li.spaeter { opacity: .7; }
+.schritte .reihe { margin-top: 2px; }
+.kistensvg { max-height: 220px; }
