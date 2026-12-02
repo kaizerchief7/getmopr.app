@@ -304,7 +304,8 @@ h2.showname{background-image:radial-gradient(rgba(43,26,18,.09) 1px,transparent 
 .ichbox{padding:14px;background:var(--surface);border-radius:12px}
 .ichbox .segs2 .seg.voll{grid-column:1 / -1;border:2px solid var(--ink);font-weight:700}
 .freikarten{display:flex;flex-direction:column;gap:6px}
-.fliste{display:grid;grid-template-columns:repeat(auto-fill,minmax(10.5rem,1fr));gap:8px}
+.fliste{display:grid;grid-template-columns:1fr 1fr;gap:8px}.fliste>.fstub{min-width:0}
+@media (max-width:360px){.ticket.fstub .tk{width:2.25rem}.ticket.fstub::before,.ticket.fstub::after{left:calc(2.25rem - 7px)}.ticket.fstub .tt{padding:4px 6px}}
 .ticket.fstub{min-height:44px}.ticket.fstub .tk{width:2.75rem;font-size:1.0625rem;letter-spacing:0}.ticket.fstub::before,.ticket.fstub::after{left:calc(2.75rem - 7px)}
 .ticket.fstub .tt{padding:4px 10px;gap:0}.ticket.fstub .lb2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:0.6875rem}
 .ticket.fstub .fband{font-family:ArchivoXC,"Arial Narrow",sans-serif;font-weight:600;font-size:1rem;letter-spacing:.01em;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -918,12 +919,7 @@ function viewListe() {
       [nNeu ? plural(nNeu, "Konzert", "Konzerte") : "", nAb ? plural(nAb, "Absage", "Absagen") : ""].filter(Boolean).join(" · ") +
       ' <b aria-hidden="true">›</b></span><button class="mini" type="button" data-act="allesgesehen">Alle gesehen</button></div>');
   }
-  var ab = abrechnungDaten();
-  if (ab.bekomme > 0 || ab.schulde > 0) {
-    hinweise.push('<button type="button" class="neuinfo" data-act="meins"><span><b>Abrechnung:</b> ' +
-      (ab.bekomme > 0 ? "du bekommst " + eur(ab.bekomme) : "") + (ab.bekomme > 0 && ab.schulde > 0 ? " · " : "") +
-      (ab.schulde > 0 ? "du schuldest " + eur(ab.schulde) : "") + ' <b aria-hidden="true">›</b></span></button>');
-  }
+  // Abrechnung steht nicht mehr über der Liste (Georges 02.12. 22:03) – nur unter „Meins“
   // Namen (02.12.): einmal fragen, bis er eingetragen ist
   var ichF = ichFreund(), spaeter = false; try { spaeter = sessionStorage.getItem("konzerte.namespaeter") === "1"; } catch (e) {}
   if (ichF && !ichF.name && !spaeter) h += '<div class="namefrage"><b>Wie sollen dich die anderen nennen?</b><span class="hint">Vorname oder Spitzname – dein Kürzel ' + esc(ME) + ' bleibt.</span>' +
