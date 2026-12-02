@@ -781,7 +781,7 @@ function info(p, c) {
   if (p.status === "nein") return p.frei > 0 ? "kann nicht · gibt " + plural(p.frei, "Karte", "Karten") + " ab" : "kann nicht";
   var t = { hab: "hat Karte", selbst: "holt sich selbst eine", mit: c && c.besteller && c.bestell_stand === "offen" && c.besteller !== p.kuerzel ? "steht auf " + vonWem(c.besteller) + " Zettel" : "wartet auf einen Besteller" }[p.karte] || "Karte noch offen";
   if (c && c.besteller === p.kuerzel && c.bestell_stand === "offen") t = "bestellt für alle";
-  if (plaetze(p) > 1) t += " · +" + (plaetze(p) - 1) + " Begleitung";
+  if (plaetze(p) > 1) t += " · +" + plural(plaetze(p) - 1, "Begleitung", "Begleitungen");
   if (p.gekauft_von) t += " · gekauft von " + nameVon(p.gekauft_von) + (p.betrag != null ? " (" + eur(p.betrag) + (p.bezahlt ? ", bezahlt" : ", offen") + ")" : "");
   else if (p.von) t += " (von " + nameVon(p.von) + ")";
   if (p.frei > 0) t += " · " + p.frei + " frei";
@@ -952,7 +952,7 @@ function bestellListe(c) { return c.leute.filter(function (p) { return p.karte =
 function bestellerKarten(c) { var b = c.leute.filter(function (p) { return p.kuerzel === c.besteller; })[0]; return !b || b.status === "nein" ? 1 : Math.max(1, b.karte === "hab" ? b.karten - (b.frei || 0) : b.karten); }
 function bestellZahl(c) { return bestellListe(c).reduce(function (a, p) { return a + Math.max(1, p.karten); }, 0) + bestellerKarten(c); }
 function euroTxt(n) { return n.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €"; }
-function zettelZeile(k, n, ich) { return '<li' + (ich ? ' class="ich"' : "") + '><b>' + esc(k) + "</b><span>" + (n > 1 ? "+ " + plural(n - 1, "Begleitung", "Begleitungen") : "") + "</span><i>" + n + "</i></li>"; }
+function zettelZeile(k, n, ich) { return '<li' + (ich ? ' class="ich"' : "") + '><b>' + esc(k) + "</b><span>" + (n > 1 ? "+" + plural(n - 1, "Begleitung", "Begleitungen") : "") + "</span><i>" + n + "</i></li>"; }
 function bformMerken() {
   var g = function (id) { var el = document.getElementById(id); return el ? el.value : null; };
   var alt = view.bform || {};
@@ -1111,7 +1111,7 @@ function viewDetail(c) {
   if (!leute.length) h += '<span class="hint">Noch niemand – bisher nur ein Tipp.</span>';
   leute.forEach(function (p) {
     h += '<div class="person"><span class="' + chipKl(p, c) + '">' + esc(p.kuerzel) + '</span><span style="flex:1;font-size:0.9375rem">' +
-      (p.kuerzel === ME ? "ich · " : nameVon(p.kuerzel) !== p.kuerzel ? "<b>" + esc(nameVon(p.kuerzel)) + "</b> · " : "") + esc(past ? "war dabei" : (p.status === "nein" ? info(p) : STL[p.status] + " · " + info(p, c))) + "</span></div>";
+      (nameVon(p.kuerzel) !== p.kuerzel ? "<b>" + esc(nameVon(p.kuerzel)) + "</b> · " : "") + esc(past ? "war dabei" : (p.status === "nein" ? info(p) : STL[p.status] + " · " + info(p, c))) + "</span></div>";
   });
   h += "</section>";
 
@@ -1379,7 +1379,7 @@ function viewKauf(c) {
     h += '<div class="stack" style="gap:4px">';
     gewaehlt.forEach(function (f) {
       var n = sel[f.kuerzel];
-      h += '<div class="steprow"><span><b>' + esc(f.kuerzel) + "</b>" + (n > 1 ? ' <span class="meta">+' + (n - 1) + " Begleitung</span>" : "") + '</span><button class="step" type="button" data-act="kaufn" data-k="' + esc(f.kuerzel) + '" data-v="-1" aria-label="Eine Karte weniger für ' + esc(f.kuerzel) + '">−</button><b>' + n + '</b><button class="step" type="button" data-act="kaufn" data-k="' + esc(f.kuerzel) + '" data-v="1" aria-label="Eine Karte mehr für ' + esc(f.kuerzel) + '">+</button></div>';
+      h += '<div class="steprow"><span><b>' + esc(f.kuerzel) + "</b>" + (n > 1 ? ' <span class="meta">+' + plural(n - 1, "Begleitung", "Begleitungen") + "</span>" : "") + '</span><button class="step" type="button" data-act="kaufn" data-k="' + esc(f.kuerzel) + '" data-v="-1" aria-label="Eine Karte weniger für ' + esc(f.kuerzel) + '">−</button><b>' + n + '</b><button class="step" type="button" data-act="kaufn" data-k="' + esc(f.kuerzel) + '" data-v="1" aria-label="Eine Karte mehr für ' + esc(f.kuerzel) + '">+</button></div>';
     });
     h += '<div class="steprow"><span>Übrige Karten (frei)</span><button class="step" type="button" data-act="kauffrei" data-v="-1" aria-label="Eine freie Karte weniger">−</button><b>' + K.frei + '</b><button class="step" type="button" data-act="kauffrei" data-v="1" aria-label="Eine freie Karte mehr">+</button></div></div>';
   }
