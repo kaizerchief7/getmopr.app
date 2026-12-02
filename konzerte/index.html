@@ -1033,7 +1033,7 @@ function rowHtml(c, t) {
   if (c.besteller && c.bestell_stand === "offen" && kommt(c, t)) badges += '<span class="badge b-frei">' + esc(c.besteller) + " bestellt</span>";   // Zahl nur im Konzert (Georges 02.12.)
   if ((!c.besteller || c.bestell_stand === "nicht") && kommt(c, t) && bestellListe(c).length) badges += '<span class="badge b-tat">Wer bestellt?</span>';
   if (fr > 0 && kommt(c, t)) badges += '<span class="badge b-frei">' + plural(fr, "Karte", "Karten") + ' frei</span>';
-  if (c.notizen && c.notizen.length) badges += '<span class="badge b-tipp">Backstage</span>';   // = es gibt Notizen, ohne Zahl (Georges 02.12.)
+  if (c.notizen && c.notizen.length) badges += '<span class="badge b-tipp">Pinnwand</span>';   // = es gibt Notizen, ohne Zahl (Georges 02.12.; „Backstage“ verwirrte → „Pinnwand“)
   var ich = mein(c), warDabei = !kommt(c, t) && ich && (ich.status === "fix" || ich.status === "geplant");
   if (warDabei) badges = '<span class="stamp">WAR DABEI</span>' + badges;
   // Kürzel-Raster (Georges 30.11.): 3 gleich breite Plätze je Zeile, „AH ×3“ belegt genau 2. ×n = Person + Begleitung ohne eigenen Eintrag; Freunde laufen über „gekauft von“ (Georges 30.11.) – Mehrfach zuerst, Lücken füllt das Raster
@@ -1057,7 +1057,7 @@ function rowHtml(c, t) {
 
 function viewDetail(c) {
   // Konzertansicht neu (Entwurf 02.12.): vom Abend her gedacht – Wann/Wo/Wer spielt oben, dann meine Karte (nur offen, solange etwas zu tun ist),
-  // Guestlist, Backstage; Seltenes (Kalender, Reinhören) als Textlinks ganz unten. Keine Einzel-Kästen in eigener Zeile.
+  // Guestlist, Pinnwand; Seltenes (Kalender, Reinhören) als Textlinks ganz unten. Keine Einzel-Kästen in eigener Zeile.
   var t = heute(), past = !kommt(c, t), m = mein(c);
   var act = c.leute.filter(function (p) { return p.status === "fix" || p.status === "geplant"; });
   var vl = c.leute.filter(function (p) { return p.status === "eventuell"; }).length;
@@ -1110,8 +1110,8 @@ function viewDetail(c) {
   });
   h += "</section>";
 
-  // ---- Backstage: Notizen, Eingabe erst auf Tipp
-  h += '<section class="stack" style="gap:8px"><span class="over">Backstage</span>';
+  // ---- Pinnwand (bis 02.12. „Backstage“): Notizen, Eingabe erst auf Tipp
+  h += '<section class="stack" style="gap:8px"><span class="over">Pinnwand</span>';
   (c.notizen || []).forEach(function (n) {
     var d = new Date(n.am);
     h += '<div class="notiz"><span class="chip st-fix">' + esc(n.kuerzel) + "</span><p>" + esc(n.text) +
