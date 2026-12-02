@@ -990,7 +990,7 @@ function bestellBlock(c, m) {
     h += '<div class="zettel"><span class="zstempel" aria-hidden="true">Bestellt</span><div class="zkopf"><span>Bestellzettel · ' + esc(nameVon(c.besteller)) + "</span></div>" +
       '<ul class="zliste">' + zz + '</ul><div class="zsumme"><span>Bestellt ✓</span><b>' + plural(summe, "Karte", "Karten") + "</b></div></div>";
     if (ichBest && !bezahltSchon) h += '<div class="zgefahr"><button class="back" type="button" data-act="bestellzurueck">Versehen? „Bestellt“ zurücknehmen</button></div>';
-    else if (!ichBest && m && drauf.indexOf(m) >= 0) h += '<span class="hint">Deine Karte liegt bei <b>' + esc(nameVon(c.besteller)) + "</b>.</span>";
+    else if (!ichBest && m && drauf.indexOf(m) >= 0 && !(m.bezahlt || m.bezahlt_gemeldet)) h += '<span class="hint">Deine Karte liegt bei <b>' + esc(nameVon(c.besteller)) + "</b>.</span>";
     return h;
   }
   // offen: Bestellzettel (Go Georges 02.12.) – ein Zettel für alle, Gesamtzahl unten, „Bestellt“ erst nach Prüfen
@@ -1149,20 +1149,17 @@ function meinTicket(c, m, ticketsUrl) {
     h += '<div class="free"><span style="flex:1;font-size:0.9375rem;font-weight:600">' + esc(nameVon(p.kuerzel)) + " hat " + plural(p.frei, "Karte", "Karten") + ' frei</span>' +
       '<button class="take" type="button" data-act="take" data-id="' + c.id + '" data-von="' + esc(p.kuerzel) + '">Nehm ich</button></div>';
   });
-  var offen = !m || view.ichAuf || view.bestellForm || (ja && !m.karte && !ichBest);
+  // Ticket-Zeile nur, wenn ich ein Ticket habe (Georges 02.12. 21:26): „Ticket“ / „n Tickets“ + Quelle · Form (nur für mich).
+  // Ohne Ticket (Vielleicht, Nein, Ja ohne Karte, ich bestelle gerade) steht direkt die Auswahl da.
+  var hatTicket = ja && m.karte === "hab";
+  var offen = !hatTicket || view.ichAuf || view.bestellForm;
   if (fremd && offen) { h += bestellBlock(c, m); }
   if (!offen) {
-    var txt, mehr = m.karte === "hab" && m.frei > 0 && m.status !== "nein" ? " · " + m.frei + " frei" : "";
-    var nT = m.status === "nein" || m.status === "eventuell" ? 1 : m.karte === "hab" ? Math.max(1, m.karten || 1) : plaetze(m);
-    if (m.status === "nein") txt = m.frei > 0 ? "Kann nicht · " + plural(m.frei, "Karte", "Karten") + " frei" : "Kann nicht";
-    else if (m.status === "eventuell") txt = "Vielleicht";
-    else if (ichBest) txt = "Ich bestell für alle" + mehr;
-    else if (m.karte === "hab") txt = (m.gekauft_von ? "Karte liegt bei " + nameVon(m.gekauft_von) : "Hab Karte") + mehr;
-    else if (m.karte === "mit") txt = (fremd ? "Steh auf " + vonWem(c.besteller) + " Zettel" : nachBest ? "Bestellung ist schon raus" : "Warte, bis jemand bestellt") + mehr;
-    else if (m.karte === "selbst") txt = "Hol mir selbst eine" + mehr;
-    else txt = "Ja";
-    h += '<button type="button" class="ticket" data-act="ichauf"><span class="tk">' + esc(ME) + '</span><span class="tt"><i class="lb2">' + (nT > 1 ? nT + " Tickets" : "Ticket") + '</i><b>' + esc(txt) + "</b>" + (m.karte === "hab" && kaufText(m) ? '<small>' + esc(kaufText(m)) + "</small>" : "") + '</span><span class="aend">Ändern</span></button>';
-    if (m.karte === "selbst" && ja) h += '<div class="zeile">' + (c.preis ? '<span class="meta">Preis ' + esc(c.preis) + "</span>" : "") + '<a class="tlink" href="' + esc(ticketsUrl) + '" target="_blank" rel="noopener noreferrer">Tickets ›</a></div>';
+    var nT = Math.max(1, m.karten || 1), lab = nT > 1 ? nT + " Tickets" : "Ticket";
+    var erhalten = !!(m.bezahlt || m.bezahlt_gemeldet);   // „Bezahlt · Karte erhalten“ oder „Geld erhalten · Karte übergeben“ gehakt
+    var wo = [m.gekauft_von ? (erhalten ? "von " : "bei ") + nameVon(m.gekauft_von) : "", kaufText(m)].filter(Boolean).join(" · ");
+    h += '<button type="button" class="ticket" data-act="ichauf"><span class="tk">' + esc(ME) + '</span><span class="tt">' +
+      (wo ? '<i class="lb2">' + lab + "</i><b>" + esc(wo) + "</b>" : "<b>" + lab + "</b>") + '</span><span class="aend">Ändern</span></button>';
     return h + bestellBlock(c, m);
   }
   h += '<section class="stack ichbox" style="gap:10px"><span class="over">Gehst du hin?</span><div class="segs">';
@@ -1197,7 +1194,7 @@ function meinTicket(c, m, ticketsUrl) {
   }
   if (m && m.status === "nein" && m.karte === "hab") h += '<div class="steprow"><span>Freie Karten</span><button class="step" type="button" data-act="frei" data-v="-1" aria-label="Eine freie Karte weniger">−</button><b>' + m.frei + '</b><button class="step" type="button" data-act="frei" data-v="1" aria-label="Eine freie Karte mehr">+</button></div>';
   if (m && m.frei > 0) h += '<span class="hint">Personalisierte Karte? Namensänderung beim Ticketanbieter prüfen.</span>';
-  if (m && (m.status === "nein" || m.status === "eventuell" || m.karte)) h += '<button class="back tl fertig" type="button" data-act="ichzu">Fertig</button>';
+  if (hatTicket) h += '<button class="back tl fertig" type="button" data-act="ichzu">Fertig</button>';
   h += "</section>";
   return h + (fremd ? "" : bestellBlock(c, m));
 }
@@ -1765,6 +1762,11 @@ var A = {
   st: function (d) {
     var cz = konzert(view.id); if (cz && !kommt(cz, heute())) view.ichAuf = false;   // vergangen: nach der Wahl wieder als Zeile
     var c = konzert(view.id), m = mein(c) || {}, neu = { status: d.v };
+    var aktiv = m.status === d.v || (d.v === "fix" && m.status === "geplant");
+    if (aktiv && kommt(c, heute())) {
+      if (m.karte === "hab" || c.besteller === ME) return;   // mit Ticket/Bestellung nicht versehentlich austragen
+      teilnahme(c, { status: null }).then(render, fehler); return;
+    }
     if (d.v === "nein" && m.karte === "hab") neu.frei = m.karten || 1;
     if (d.v !== "nein" && m.status === "nein") neu.frei = 0;
     teilnahme(c, neu).then(function () {
