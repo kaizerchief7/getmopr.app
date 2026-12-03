@@ -9,7 +9,7 @@
   var COLUMNS = "id, discogs_release_id, discogs_instance_id, artist, title, label, catno, year, country, format, cover_url, location_id, position, " +
     "condition_media, condition_sleeve, notes, created_at, genres, styles, favorite, tag_ids, matrix, purchased_at, purchase_price, " +
     "purchased_from, last_played_at, is_new, size_override, sort_genre";
-  var VERSION = "Desktop-Testversion 02.12.2026";
+  var VERSION = "Desktop-Testversion 03.12.2026";
   // Platten verschieben schreibt nur copies.location_id (+ is_new laut Neu-Regel); Heimatplatz setzt die Datenbank (copies_home_before)
   var LOC = "id, parent_id, name, kind, sort_order, grid_row, grid_col, grid_rows, grid_cols, capacity, kuerzel, aufbau, oberflaeche";
   var sb = window.MOPR_SB || supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -21,7 +21,7 @@
 
   var W = {
     user: null, items: [], locations: {}, inbox: "Neuzugänge",
-    bereich: load("bereich") || "lager", raum: load("raum") || null, quelle: load("quelle") || "neu", q: "", licht: null,
+    bereich: load("bereich") || "sammlung", raum: load("raum") || null, quelle: load("quelle") || "neu", q: "", licht: null,
     sel: ladeJson("sel"), vb: null, meldung: "", busy: false, wahl: {}, ziel: null, undo: [], tags: {},
     login: { step: "mail", email: "", busy: false, error: "" }
   };
@@ -121,7 +121,8 @@
       // Stand von vorher (02.12.: „sobald ich die Werkstatt verlasse, ist sie weg“) – nur übernehmen, was es noch gibt
       if (W.sel && W.sel.id && !W.locations[W.sel.id]) W.sel = null;
       if (W.sel && W.sel.parent && !W.locations[W.sel.parent]) W.sel = null;
-      if (["neu", "bestand", "ordner"].indexOf(W.quelle) < 0 && !W.locations[W.quelle]) W.quelle = "neu";
+      if (W.sel && W.sel.typ === "einraeumen") { W.sel = null; if (W.bereich === "werkstatt") W.bereich = "einraeumen"; }   // #310: Einräumen ist jetzt ein eigener Bereich
+      if (["neu", "bestand"].indexOf(W.quelle) < 0 && String(W.quelle).slice(0, 3) !== "or:" && !W.locations[W.quelle]) W.quelle = "neu";
       try { var u = JSON.parse(sessionStorage.getItem("mopr.werk.undo." + W.user.id) || "[]"); if (Array.isArray(u)) W.undo = u; } catch (e) {}
       if (S.selected && !W.items.some(function (i) { return i.id === S.selected; })) S.selected = null;
     }
@@ -146,7 +147,7 @@
     var fb = "mailto:hello@getmopr.app?subject=" + encodeURIComponent("MOPR Desktop – Feedback") + "&body=" + encodeURIComponent("\n\n\n—\n" + VERSION + " · Bereich: " + W.bereich + " · " + navigator.userAgent);
     app.innerHTML = '<div class="wk-shell">' +
       '<header class="top"><span class="logo">M<span class="o"></span>PR</span><nav class="tabs">' +
-      tab("lager", "Lager") + tab("werkstatt", "Werkstatt") + tab("sammlung", "Sammlung") +
+      tab("sammlung", "Sammlung") + tab("lager", "Lager") + tab("einraeumen", "Einräumen") + tab("werkstatt", "Werkstatt") +
       '<button class="tab" disabled title="kommt später">Plattenzimmer</button></nav>' +
       '<div class="who"><span class="test">Testversion</span><button class="link" id="hilfe">Hilfe</button><a class="link" href="' + esc(fb) + '">Feedback</a>' +
       esc(W.user.email || "") + ' <button class="btn" id="logout">Abmelden</button></div></header>' +
@@ -157,13 +158,14 @@
     $("#logout").onclick = function () { sb.auth.signOut(); };
     $("#hilfe").onclick = function () { W.intro = true; render(); };
     $$("[data-bereich]").forEach(function (b) { b.onclick = function () { W.bereich = b.dataset.bereich; store("bereich", W.bereich); W.meldung = ""; render(); }; });
-    if (W.bereich === "werkstatt") renderWerkstatt(); else if (W.bereich === "sammlung") renderSammlung(); else renderLager();
+    if (W.bereich === "werkstatt") renderWerkstatt(); else if (W.bereich === "sammlung") renderSammlung(); else if (W.bereich === "einraeumen") renderEinraeumen(); else renderLager();
     // Stand merken: Auswahl in der Werkstatt, Quelle im Lager, Rückgängig der Sitzung (überlebt Neuladen im selben Tab)
     store("sel", JSON.stringify(W.sel || null)); store("quelle", W.quelle === "suche" ? "neu" : W.quelle);
     try { sessionStorage.setItem("mopr.werk.undo." + W.user.id, JSON.stringify(W.undo.slice(-20))); } catch (e) {}
     if (W.intro) introBinden();
     if (W.meldung) setTimeout(function () { var m = $("#meldung"); if (m) m.classList.add("weg"); }, 3500);
   }
+  function zuBereich(b) { W.bereich = b; store("bereich", b); W.meldung = W.meldung || ""; render(); }
   function tab(k, t) { return '<button class="tab' + (W.bereich === k ? " on" : "") + '" data-bereich="' + k + '">' + t + "</button>"; }
   function melden(t) { W.meldung = t; }
 
@@ -171,10 +173,10 @@
   function einfuehrung() {
     return '<div class="intro" id="intro"><div class="introkarte"><h2>So funktioniert der Desktop</h2>' +
       '<p class="muted">Am Schreibtisch richtest du ein, am iPhone hast du danach alles dabei. Gleiche Daten, gleiche Regeln.</p><ol class="introliste">' +
-      "<li><b>Werkstatt</b> – Räume, Regale, Kisten und Taschen anlegen, so wie sie bei dir stehen. Discogs verbinden.</li>" +
-      "<li><b>Werkstatt › Einräumen</b> – MOPR fragt, wie deine Platten heute stehen, und hakt Schritt für Schritt ab, bis jede Platte ein Fach hat.</li>" +
-      "<li><b>Lager</b> – Platten links wählen, rechts ein Fach anklicken, bestätigen. Oder einfach hinziehen. Alles hat Rückgängig.</li>" +
-      "<li><b>Sammlung</b> – suchen, filtern, Tabelle, Cover-Wand oder Kiste. „Wo steht sie?“ zeigt das Fach im Lager.</li></ol>" +
+      "<li><b>Sammlung</b> – suchen, filtern, Tabelle oder Cover-Wand. „Im Lager zeigen“ zeigt das Fach.</li>" +
+      "<li><b>Lager</b> – der Alltag: Platten links wählen (aus jedem Ort), rechts ein Fach anklicken, bestätigen. Oder hinziehen. Alles hat Rückgängig.</li>" +
+      "<li><b>Einräumen</b> – einmal am Anfang: mit oder ohne Discogs bekommt jede Platte ihr Fach. Schritt für Schritt.</li>" +
+      "<li><b>Werkstatt</b> – Räume, Regale, Kisten und Taschen anlegen, so wie sie bei dir stehen. Discogs verbinden.</li></ol>" +
       '<p class="muted klein">Fehler oder Ideen: oben „Feedback“. Diese Hilfe findest du jederzeit oben unter „Hilfe“.</p>' +
       '<div class="reihe"><button class="btn primary" id="intro-ok">' + (raeume().length ? "Verstanden" : "Los geht’s: ersten Raum anlegen") + "</button></div></div></div>";
   }
@@ -191,7 +193,7 @@
   // SAMMLUNG (02.12.: aus /app übernommen – ein Desktop statt zwei Seiten)
   // =====================================================================
   var S = ladeJson("samm") || {};
-  S = { view: S.view || "table", q: S.q || "", sort: S.sort || { key: "artist", dir: 1 },
+  S = { view: S.view === "wall" ? "wall" : "table", breiten: S.breiten || null, q: S.q || "", sort: S.sort || { key: "artist", dir: 1 },
     filter: Object.assign({ place: "", genre: "", style: "", size: "", tag: "" }, S.filter || {}), selected: S.selected || null };
   var TRACKS = {};
   function sMerken() { store("samm", JSON.stringify(S)); }
@@ -234,7 +236,7 @@
       '<select id="f-size" aria-label="Format">' + opts(groessen, "Alle Formate") + "</select>" +
       (Object.keys(W.tags).length ? '<select id="f-tag" aria-label="Tag">' + tagOpts + "</select>" : "") +
       ((S.q || Object.keys(S.filter).some(function (k) { return S.filter[k]; })) ? '<button class="link" id="f-weg">Filter zurücksetzen</button>' : "") +
-      '<div class="seg"><button data-view="table">Tabelle</button><button data-view="wall">Cover-Wand</button><button data-view="kiste">Kiste</button></div>' +
+      '<div class="seg"><button data-view="table">Tabelle</button><button data-view="wall">Cover-Wand</button></div>' +
       '<span class="count" id="count"></span></div>' +
       '<div class="main' + (S.selected ? "" : " nodetail") + '" id="smain"><div class="list" id="list"></div><aside class="detail" id="detail"' + (S.selected ? "" : " hidden") + "></aside></div></div>";
     ["place", "genre", "size", "tag"].forEach(function (k) { var el = $("#f-" + k); if (el) { el.value = S.filter[k]; if (el.value !== S.filter[k]) S.filter[k] = ""; } });
@@ -253,7 +255,6 @@
     $$(".seg button").forEach(function (b) { b.onclick = function () { S.view = b.dataset.view; sMerken(); sListe(); }; });
     document.onkeydown = function (e) {
       if (e.key === "Escape" && S.selected) { sWaehle(null); return; }
-      if (S.view === "kiste" && window.MOPRKiste && MOPRKiste.key(e)) { e.preventDefault(); return; }
       if ((e.key === "ArrowDown" || e.key === "ArrowUp") && S.selected && document.activeElement.tagName !== "INPUT") {
         var l = sSichtbar(), k = l.findIndex(function (x) { return x.id === S.selected; }), n = l[k + (e.key === "ArrowDown" ? 1 : -1)];
         if (n) { e.preventDefault(); sWaehle(n.id, true); }
@@ -285,24 +286,43 @@
     $("#count").textContent = l.length === W.items.length ? zahl(l.length) + " Platten" : zahl(l.length) + " von " + zahl(W.items.length) + " Platten";
     $$(".seg button").forEach(function (b) { b.classList.toggle("on", b.dataset.view === S.view); });
     if (!l.length) { box.innerHTML = '<div class="empty">' + (W.items.length ? "Keine Platte passt zu Suche und Filter." : "Noch keine Platten. In der Werkstatt Discogs verbinden und importieren – oder am iPhone scannen.") + "</div>"; return; }
-    if (S.view === "kiste" && window.MOPRKiste) {
-      MOPRKiste.render(box, l, { esc: esc, sortName: sortName, cleanArtist: cleanArtist, path: sPfad, collator: collator,
-        locations: W.locations, inboxName: function () { return W.inbox; }, bestandName: BESTAND, select: function (id) { sWaehle(id); } });
-      return;
-    }
     if (S.view === "wall") {
       box.innerHTML = '<div class="wall">' + l.map(function (i) {
         return '<div class="tile' + (i.id === S.selected ? " sel" : "") + '" data-id="' + esc(i.id) + '"><div class="img">' + (i.cover_url ? '<img loading="lazy" alt="" src="' + esc(i.cover_url) + '">' : '<span class="ph">' + esc(cleanArtist(i.artist).slice(0, 24)) + "</span>") + "</div>" +
           '<div class="t">' + esc(i.title) + '</div><div class="a">' + esc(cleanArtist(i.artist)) + "</div></div>";
       }).join("") + "</div>";
     } else {
-      box.innerHTML = "<table><thead><tr>" + SCOLS.map(function (c) {
-        return "<th" + (c.sort ? ' data-sort="' + c.key + '"' : "") + (S.sort.key === c.key ? ' class="sorted"' : "") + ">" + esc(c.label) + (S.sort.key === c.key ? (S.sort.dir > 0 ? " ▴" : " ▾") : "") + "</th>";
+      var B = S.breiten;
+      box.innerHTML = '<table class="stab' + (B ? " fest" : "") + '">' + (B ? "<colgroup>" + SCOLS.map(function (c) { return '<col style="width:' + (B[c.key] || 120) + 'px">'; }).join("") + "</colgroup>" : "") + "<thead><tr>" + SCOLS.map(function (c) {
+        return "<th" + (c.sort ? ' data-sort="' + c.key + '"' : "") + (S.sort.key === c.key ? ' class="sorted"' : "") + ' data-col="' + c.key + '">' + esc(c.label) + (S.sort.key === c.key ? (S.sort.dir > 0 ? " ▴" : " ▾") : "") +
+          (c.key !== "cover" ? '<span class="griff" title="Breite ziehen · Doppelklick = alle Spalten zurücksetzen"></span>' : "") + "</th>";
       }).join("") + "</tr></thead><tbody>" + l.map(sZeile).join("") + "</tbody></table>";
-      $$("th[data-sort]").forEach(function (th) { th.onclick = function () { var k = th.dataset.sort; S.sort = { key: k, dir: S.sort.key === k ? -S.sort.dir : 1 }; sMerken(); sListe(); }; });
+      $$("th[data-sort]").forEach(function (th) { th.onclick = function (e) { if (e.target.classList.contains("griff") || W.spGezogen) return; var k = th.dataset.sort; S.sort = { key: k, dir: S.sort.key === k ? -S.sort.dir : 1 }; sMerken(); sListe(); }; });
+      spaltenZiehen();
     }
     $$("#list [data-id]").forEach(function (el) { el.onclick = function () { sWaehle(el.dataset.id); }; });
     if (S.selected) { var sel = app.querySelector('#list [data-id="' + S.selected + '"]'); if (sel && !sel.dataset.gesehen) { sel.scrollIntoView({ block: "center" }); } }
+  }
+  // #312 Spaltenbreite mit der Maus ziehen (gemerkt); Doppelklick auf einen Griff = zurück auf automatisch
+  function spaltenZiehen() {
+    $$("th .griff").forEach(function (g) {
+      g.ondblclick = function (e) { e.stopPropagation(); S.breiten = null; sMerken(); sListe(); };
+      g.onpointerdown = function (e) {
+        e.preventDefault(); e.stopPropagation();
+        var tab = g.closest("table"), ths = Array.prototype.slice.call(tab.querySelectorAll("thead th"));
+        if (!S.breiten) {   // erstes Ziehen: heutige Breiten übernehmen, ab jetzt feste Spalten
+          S.breiten = {}; ths.forEach(function (th) { S.breiten[th.dataset.col] = Math.round(th.getBoundingClientRect().width); });
+          var cg = document.createElement("colgroup");
+          ths.forEach(function (th) { var c = document.createElement("col"); c.style.width = S.breiten[th.dataset.col] + "px"; cg.appendChild(c); });
+          tab.insertBefore(cg, tab.firstChild); tab.classList.add("fest");
+        }
+        var key = g.parentNode.dataset.col, x0 = e.clientX, w0 = S.breiten[key] || 120, col = tab.querySelectorAll("col")[ths.indexOf(g.parentNode)];
+        W.spGezogen = false;
+        function mv(ev) { var w = Math.max(40, Math.min(700, w0 + ev.clientX - x0)); S.breiten[key] = w; if (col) col.style.width = w + "px"; W.spGezogen = true; }
+        function up() { document.removeEventListener("pointermove", mv); document.removeEventListener("pointerup", up); sMerken(); setTimeout(function () { W.spGezogen = false; }, 0); }
+        document.addEventListener("pointermove", mv); document.addEventListener("pointerup", up);
+      };
+    });
   }
   function sZeile(i) {
     var g = sGenre(i), st = sStil(i);
@@ -358,23 +378,22 @@
   // LAGER
   // =====================================================================
   function renderLager() {
-    var m = inhalt(), raumOpts = raeume().map(function (r) { return '<option value="' + esc(r.id) + '"' + (r.id === W.raum ? " selected" : "") + ">" + esc(r.name.toUpperCase()) + "</option>"; }).join("");
-    var unterwegs = kinder(null).filter(function (l) { return l.kind === "case"; });
-    if (unterwegs.length) raumOpts += '<option value="unterwegs"' + (W.raum === "unterwegs" ? " selected" : "") + ">UNTERWEGS</option>";
+    var m = inhalt(), unterwegs = kinder(null).filter(function (l) { return l.kind === "case"; });
+    var raumTabs = raeume().map(function (r) { return [r.id, r.name]; }).concat(unterwegs.length ? [["unterwegs", "Unterwegs"]] : []).map(function (x) {
+      return '<button class="raumtab' + (x[0] === W.raum ? " on" : "") + '" data-raum="' + esc(x[0]) + '">' + esc(String(x[1]).toUpperCase()) + "</button>"; }).join("");
     var moebel = W.raum === "unterwegs" ? unterwegs : kinder(W.raum).filter(function (l) { return l.kind === "shelf" || l.kind === "case"; });
     var nRegal = moebel.filter(function (l) { return l.kind === "shelf"; }).length, nKiste = moebel.length - nRegal;
     var nPl = W.raum === "unterwegs" ? unterwegs.reduce(function (s, l) { return s + plattenIn(l.id); }, 0) : plattenIn(W.raum);
     $("#main").innerHTML = '<div class="lager">' +
       '<aside class="quelle" id="quelle"></aside>' +
-      '<section class="buehne"><div class="raumkopf"><label class="sr" for="raum">Raum</label>' +
-      '<div class="pappschild"><select id="raum">' + raumOpts + '</select></div>' +
+      '<section class="buehne"><div class="raumkopf"><div class="raumtabs" role="tablist" aria-label="Raum">' + raumTabs + "</div>" +
       '<div class="raumzeile">' + [nRegal ? nRegal + (nRegal === 1 ? " REGAL" : " REGALE") : "", nKiste ? nKiste + (nKiste === 1 ? " KISTE/TASCHE" : " KISTEN & TASCHEN") : "", zahl(nPl) + " PLATTEN"].filter(Boolean).join(" · ") + "</div></div>" +
       (W.ordnerWahl && W.quelle === "ordner" ? '<div class="streifen">ORDNER EINRÄUMEN · ' + (W.ziel ? "AB " + esc(fachKurz(W.ziel)) + " – LINKS BESTÄTIGEN" : "FACH WÄHLEN ODER HINZIEHEN") + "</div>" : "") +
       (Object.keys(W.wahl).length ? '<div class="streifen">' + Object.keys(W.wahl).length + (Object.keys(W.wahl).length === 1 ? " PLATTE" : " PLATTEN") + " EINRÄUMEN · " +
         (W.ziel ? "ZIEL " + esc(fachKurz(W.ziel)) + " – LINKS BESTÄTIGEN" : "FACH WÄHLEN ODER HINZIEHEN") + "</div>" : "") +
       '<div class="raum" id="raumbild"></div>' +
       '<div class="raumhilfe">Mausrad = Zoom · Ziehen = verschieben · Doppelklick = ganzes Zimmer · Fach anklicken = Inhalt links</div></section></div>';
-    $("#raum").onchange = function () { W.raum = this.value; store("raum", W.raum); W.vb = null; W.licht = null; if (W.quelle !== "suche") W.quelle = "neu"; render(); };
+    $$("[data-raum]").forEach(function (b) { b.onclick = function () { if (W.raum === b.dataset.raum) return; W.raum = b.dataset.raum; store("raum", W.raum); W.vb = null; W.licht = null; W.ziel = null; render(); }; });
     zeichneRaum(moebel, m);
     renderQuelle(m);
   }
@@ -472,8 +491,8 @@
     var box = $("#quelle"), stapel = Object.values(W.locations).filter(function (l) { return l.kind === "stack" && (m[l.id] || []).length; });
     var knoepfe = '<button class="qk' + (W.quelle === "neu" ? " on" : "") + '" data-q="neu">' + esc(W.inbox) + " <b>" + zahl((m.neu || []).length) + "</b></button>" +
       ((m.bestand || []).length || W.quelle === "bestand" ? '<button class="qk' + (W.quelle === "bestand" ? " on" : "") + '" data-q="bestand" title="Platten aus deinem Bestand (z. B. von Discogs), die noch kein Fach haben">' + BESTAND + " <b>" + zahl((m.bestand || []).length) + "</b></button>" : "") +
-      stapel.map(function (l) { return '<button class="qk' + (W.quelle === l.id ? " on" : "") + '" data-q="' + esc(l.id) + '">' + esc(fachKurz(l.id)) + " <b>" + zahl(m[l.id].length) + "</b></button>"; }).join("") +
-      (W.dc ? '<button class="qk' + (W.quelle === "ordner" ? " on" : "") + '" data-q="ordner">Discogs-Ordner</button>' : "");
+      stapel.map(function (l) { return '<button class="qk' + (W.quelle === l.id ? " on" : "") + '" data-q="' + esc(l.id) + '">' + esc(fachKurz(l.id)) + " <b>" + zahl(m[l.id].length) + "</b></button>"; }).join("");
+    knoepfe += vonWahl(m);
     var titel, liste;
     if (W.quelle === "ordner" && !W.dc) W.quelle = "neu";
     if (W.quelle === "ordner") {
@@ -494,6 +513,8 @@
       titel = q.length < 2 ? "Mindestens zwei Buchstaben" : liste.length + " gefunden";
     } else if (W.quelle === "neu") { liste = m.neu || []; titel = W.inbox; }
     else if (W.quelle === "bestand") { liste = m.bestand || []; titel = BESTAND; }
+    else if (String(W.quelle).slice(0, 3) === "or:") { var fid = Number(W.quelle.slice(3)), o = (W.ordner || []).filter(function (x) { return x.id === fid; })[0];
+      liste = ordnerPlatten(fid).sort(function (a, b) { return fgVergleich(a, b); }); titel = "Discogs „" + (o ? o.name : "…") + "“ · ohne Fach"; }
     else { liste = m[W.quelle] || []; titel = fachKurz(W.quelle); }
     W.liste = liste;
     // Auswahl nur aus der gezeigten Liste behalten
@@ -514,6 +535,7 @@
     var t;
     $("#q").oninput = function (e) { clearTimeout(t); t = setTimeout(function () { W.q = e.target.value; W.quelle = W.q.trim() ? "suche" : "neu"; W.wahl = {}; W.ziel = null; renderQuelle(inhalt()); var el = $("#q"); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }, 180); };
     $$(".qk").forEach(function (b) { b.onclick = function () { W.quelle = b.dataset.q; W.q = ""; W.wahl = {}; W.ziel = null; W.licht = null; renderLager(); }; });
+    vonBinden();
     $$(".treffer li").forEach(function (li) { li.onclick = function () { wo(li.dataset.id); }; });
     if ($("#alle")) $("#alle").onclick = function () { liste.forEach(function (i) { W.wahl[i.id] = 1; }); renderLager(); };
     if ($("#keine")) $("#keine").onclick = function () { W.wahl = {}; W.ziel = null; renderLager(); };
@@ -528,6 +550,40 @@
     aktionenBinden();
   }
 
+  // #313 „Aus einem anderen Ort“: jedes Fach, jede Kiste/Tasche, Verliehen und die Discogs-Ordner (Platten ohne Fach)
+  function vonWahl(m) {
+    var gruppen = [], ohneRaum = [];
+    raeume().forEach(function (r) {
+      var o = unterbaum(r.id).map(function (id) { return W.locations[id]; }).filter(function (l) { return l && l.kind !== "room" && l.kind !== "shelf" && l.kind !== "stack" && (m[l.id] || []).length; });
+      if (o.length) gruppen.push([r.name, o]);
+    });
+    Object.values(W.locations).forEach(function (l) { if (!raumVon(l.id) && l.kind !== "room" && l.kind !== "stack" && (m[l.id] || []).length) ohneRaum.push(l); });
+    if (ohneRaum.length) gruppen.push(["Unterwegs & verliehen", ohneRaum]);
+    var h = gruppen.map(function (g) { return '<optgroup label="' + esc(g[0]) + '">' + g[1].sort(function (a, b) { return collator.compare(fachKurz(a.id), fachKurz(b.id)); }).map(function (l) {
+      return '<option value="' + esc(l.id) + '"' + (W.quelle === l.id ? " selected" : "") + ">" + esc(fachKurz(l.id)) + " (" + zahl(m[l.id].length) + ")</option>"; }).join("") + "</optgroup>"; }).join("");
+    if (W.dc) {
+      if (!W.ordner) ladeOrdner();
+      var od = (W.ordner || []).map(function (o) { var n = ordnerPlatten(o.id).length; return n ? '<option value="or:' + o.id + '"' + (W.quelle === "or:" + o.id ? " selected" : "") + ">" + esc(o.name) + " (" + zahl(n) + " ohne Fach)</option>" : ""; }).join("");
+      if (od) h += '<optgroup label="Discogs-Ordner">' + od + "</optgroup>";
+    }
+    var an = W.locations[W.quelle] || String(W.quelle).slice(0, 3) === "or:";
+    return '<select id="von" class="vonwahl' + (an ? " on" : "") + '" aria-label="Platten aus einem anderen Ort"><option value="">' + (h ? "Aus einem anderen Ort …" : "Sonst ist nichts eingeräumt") + "</option>" + h + "</select>";
+  }
+  function vonBinden() {
+    var s = $("#von"); if (!s) return;
+    s.onchange = function () {
+      var v = s.value; if (!v) return;
+      W.quelle = v; W.q = ""; W.wahl = {}; W.ziel = null;
+      var l = W.locations[v];
+      if (l) {
+        var r = raumVon(v), top = l; while (top.parent_id && W.locations[top.parent_id] && W.locations[top.parent_id].kind !== "room") top = W.locations[top.parent_id];
+        W.raum = r || (top.kind === "case" ? "unterwegs" : W.raum); store("raum", W.raum); W.vb = null;
+        W.licht = l.kind === "compartment" || l.kind === "case" ? l.id : null; W.zuMoebel = W.licht;
+      } else W.licht = null;
+      renderLager();
+    };
+  }
+
   // ---------- D2: Auswählen → Ort bestimmen → Bestätigen ----------
   function waehlen(id, bereich) {
     var l = W.liste || [];
@@ -540,6 +596,16 @@
     renderLager();
   }
   function gewaehlt() { return W.items.filter(function (i) { return W.wahl[i.id]; }); }
+  // Mehr gewählt, als ins Ziel-Fach passt → ab hier füllen, dann die nächsten Fächer (Lese-Reihenfolge), Reihenfolge wie links gezeigt
+  function lagerVerteilen() {
+    var z = W.locations[W.ziel]; if (!z || (z.kind !== "compartment" && z.kind !== "case")) return null;
+    var ids = W.wahl, A = (W.liste || []).filter(function (i) { return ids[i.id]; }); if (A.length < 2) return null;
+    var weg = {}; A.forEach(function (i) { weg[i.id] = 1; });
+    var fa = wdFaecherAb(W.ziel, weg); if (!fa.length || A.length <= fa[0].frei) return null;
+    var plan = [], p = 0;
+    fa.forEach(function (f) { if (p >= A.length || !f.frei) return; plan.push({ f: f, platten: A.slice(p, p + f.frei) }); p += f.frei; });
+    return plan.length > 1 ? { plan: plan, rest: A.slice(p) } : null;
+  }
 
   function aktionsleiste(n) {
     var h = "";
@@ -548,7 +614,13 @@
       if (W.ziel) {
         var p = passtNicht(gewaehlt(), W.ziel);
         if (p) h += '<div class="warn">⚠ ' + esc(p) + "</div>";
-        h += '<button class="btn primary" id="einr">' + (p ? "Trotzdem in " : "In ") + esc(fachKurz(W.ziel)) + " einräumen</button>";
+        var vp = lagerVerteilen();
+        if (vp) {
+          h += '<div class="plan">' + vp.plan.map(function (x) { return "<span>" + esc(fachKurz(x.f.ort.id)) + " <b>" + x.platten.length + "</b></span>"; }).join("") + "</div>" +
+            (vp.rest.length ? '<div class="warn">⚠ ' + vp.rest.length + " passen ab hier nicht mehr hinein und bleiben, wo sie sind.</div>" : "") +
+            '<button class="btn primary" id="verteilen">' + zahl(n - vp.rest.length) + " verteilen: " + esc(fachKurz(vp.plan[0].f.ort.id)) + " bis " + esc(fachKurz(vp.plan[vp.plan.length - 1].f.ort.id)) + "</button>" +
+            '<button class="btn klein" id="einr">Alle in ' + esc(fachKurz(W.ziel)) + " (übervoll)</button>";
+        } else h += '<button class="btn primary" id="einr">' + (p ? "Trotzdem in " : "In ") + esc(fachKurz(W.ziel)) + " einräumen</button>";
       } else h += '<div class="muted klein">Rechts ein Fach wählen – oder die Platten aufs Fach ziehen.</div>';
       var quelleOrt = W.locations[W.quelle] || null;
       if (quelleOrt) h += '<div class="reihe aus"><span class="muted klein">Ausräumen:</span>' +
@@ -564,6 +636,12 @@
   }
   function aktionenBinden() {
     if ($("#einr")) $("#einr").onclick = function () { einraeumen(Object.keys(W.wahl), W.ziel); };
+    if ($("#verteilen")) $("#verteilen").onclick = async function () {
+      var vp = lagerVerteilen(); if (!vp) return;
+      var teile = vp.plan.map(function (x) { return { ort: x.f.ort, platten: x.platten }; }), nn = teile.reduce(function (s2, x) { return s2 + x.platten.length; }, 0);
+      var ok = await vorgangSpeichern(teile, W.locations[W.quelle] ? "umraeumen" : "einraeumen", zahl(nn) + " Platten → " + fachKurz(teile[0].ort.id) + " bis " + fachKurz(teile[teile.length - 1].ort.id));
+      if (ok) { W.wahl = {}; W.ziel = null; } render();
+    };
     if ($("#abbr")) $("#abbr").onclick = function () { W.wahl = {}; W.ziel = null; W.licht = W.locations[W.quelle] ? W.quelle : null; renderLager(); };
     if ($("#aus-neu")) $("#aus-neu").onclick = function () { einraeumen(Object.keys(W.wahl), null); };
     if ($("#aus-stapel")) $("#aus-stapel").onclick = aufDenStapel;
@@ -711,7 +789,7 @@
 
   function renderWerkstatt() {
     if (!W.sel) { var r0 = raeume()[0]; W.sel = r0 ? { typ: "raum", id: r0.id } : { typ: "neuRaum" }; }
-    var h = '<div class="werkbank"><aside class="baum"><button class="bz t0 dc' + (W.sel && W.sel.typ === "discogs" ? " on" : "") + '" id="dc-sel"><span class="bn">DISCOGS</span><span class="bc">' + (W.dc ? "verbunden" : "verbinden") + '</span></button><button class="bz t0 dc' + (W.sel && W.sel.typ === "einraeumen" ? " on" : "") + '" id="ee-sel"><span class="bn">EINRÄUMEN</span><span class="bc">' + zahl(W.items.filter(ohnePlatz).length) + '</span></button><div class="baumkopf"><span>RÄUME</span><button class="btn klein" id="neuraum">+ Raum</button></div>';
+    var h = '<div class="werkbank"><aside class="baum"><button class="bz t0 dc' + (W.sel && W.sel.typ === "discogs" ? " on" : "") + '" id="dc-sel"><span class="bn">DISCOGS</span><span class="bc">' + (W.dc ? "verbunden" : "verbinden") + '</span></button><div class="baumkopf"><span>RÄUME</span><button class="btn klein" id="neuraum">+ Raum</button></div>';
     raeume().forEach(function (r, i, all) {
       h += zeile(r, "raum", 0);
       kinder(r.id).filter(function (k) { return k.kind === "shelf" || k.kind === "case"; }).forEach(function (k) { h += zeile(k, k.kind === "shelf" ? "regal" : "kiste", 1); });
@@ -725,7 +803,6 @@
     $("#main").innerHTML = h;
     $("#neuraum").onclick = function () { W.sel = { typ: "neuRaum" }; renderWerkstatt(); };
     $("#dc-sel").onclick = function () { W.sel = { typ: "discogs" }; renderWerkstatt(); };
-    $("#ee-sel").onclick = function () { W.sel = { typ: "einraeumen" }; renderWerkstatt(); };
     $$("[data-sel]").forEach(function (b) { b.onclick = function () { W.sel = { typ: b.dataset.typ, id: b.dataset.sel }; W.bau = false; renderWerkstatt(); }; });
     $$("[data-neu]").forEach(function (b) { b.onclick = function () {
       var t = b.dataset.neu; W.sel = t === "neuKisteOhne" ? { typ: "neuKiste", parent: null } : { typ: t, parent: W.sel.id }; renderWerkstatt(); }; });
@@ -739,9 +816,9 @@
   }
 
   function renderForm() {
+    if (W.bereich === "einraeumen") { renderEinraeumenInhalt(); return; }
     var f = $("#form"), s = W.sel, l = s.id ? W.locations[s.id] : null;
     if (s.typ === "discogs") { formDiscogs(f); return; }
-    if (s.typ === "einraeumen") { formEinraeumen(f); return; }
     if (s.typ === "neuRaum") {
       f.innerHTML = '<h2>Neuer Raum</h2><p class="muted">Wo stehen deine Platten? Zum Beispiel Wohnzimmer, Musikzimmer, Keller.</p>' +
         feld("nm", "Name", "") + '<button class="btn primary" id="ok">Raum anlegen</button>';
@@ -1030,7 +1107,7 @@
     }
     W.ordnerLaedt = false;
     // nur die gerade sichtbare Ansicht neu zeichnen (früher sprang die Werkstatt hier ins Lager)
-    if (W.bereich === "werkstatt") { if ($("#form")) renderForm(); } else renderLager();
+    if (W.bereich === "werkstatt" || W.bereich === "einraeumen") { if ($("#form")) renderForm(); } else if (W.bereich === "lager") renderLager();
   }
   function ohnePlatz(i) { if (!i.location_id) return true; var l = W.locations[i.location_id]; return l && l.kind === "stack"; }
   function ordnerPlatten(fid) { return W.items.filter(function (i) { return W.ordnerVon[i.id] === fid && ohnePlatz(i); }); }
@@ -1182,12 +1259,14 @@
   }
   function formEinraeumen(f) {
     var g = fgState();
-    f.classList.toggle("breit", g.weg === "sortiert");
+    f.classList.toggle("breit", g.weg === "sortiert" || g.weg === "wand");
+    f.classList.toggle("wandmodus", g.weg === "wand");
     if (g.weg === "sortiert") return formFachgrenzen(f);
     if (g.weg === "ordnen") return formNeuOrdnen(f);
+    if (g.weg === "wand") return formWand(f);
     formFall(f);
   }
-  function zurueckKopf() { return '<button class="link klein zurueck" id="weg-zurueck">‹ Zurück zu deinem Fall' + (fall() ? " (" + fall() + ")" : "") + "</button>"; }
+  function zurueckKopf() { return ""; }   // seit #315 führt die Leiste links (Dein Weg · Plattenwand · Fachgrenzen · Neu ordnen)
   function letzterVorgang() {
     return W.eeLetzter ? '<div class="dc-karte ergebnis"><p>Letzter Vorgang: <b>' + esc(W.eeLetzter.text) + '</b></p><div class="reihe"><button class="btn" id="ee-undo">Ganzen Vorgang rückgängig machen</button>' +
       '<button class="btn" id="ee-lager">Im Lager ansehen</button></div></div>' : "";
@@ -1214,8 +1293,7 @@
     if (a.discogs === "nein") h += frage("ordnung", 2, "Bleibt deine Ordnung im Regal, wie sie ist?", [["behalten", "Ja, so lassen", "MOPR erfasst Fach für Fach, was drinsteht."], ["neu", "Nein, alles neu einräumen", "Alles raus, MOPR hilft beim neuen System."]], "");
     var F = fall();
     if (F) h += ergebnis(F, { ohne: ohne, ausDc: ausDc, regale: regale, feld: feld });
-    h += '<p class="muted klein spaeter">Später für alle: Regal abfotografieren – die KI liest die Rücken. Ob das bei schmalen Rücken zuverlässig klappt, testen wir erst mit 2–3 Fotos.</p>' +
-      '<button class="link neuordnen" data-weg="ordnen">Neu ordnen öffnen (Regal leeren und MOPR neu verteilen lassen) ›</button>';
+
     f.innerHTML = h;
     eeGemeinsam();
   }
@@ -1236,7 +1314,7 @@
     var regaleOk = !!nFaecher, importOk = !!(W.dc && x.ausDc);
     var bestand = W.items.filter(function (i) { return !i.location_id && !i.is_new; }).length;
     var sRegale = { titel: "Räume, Regale und Kisten anlegen", ok: regaleOk, erledigt: [nRegal ? nRegal + (nRegal === 1 ? " Regal" : " Regale") : "", nKiste ? nKiste + (nKiste === 1 ? " Kiste" : " Kisten") : "", nFaecher + " Fächer"].filter(Boolean).join(", "),
-      text: "Links unter RÄUME: Regal mit Raster oder genau nachgebaut; Umzugs- und Plattenkisten als Kiste (eine Kiste = ein Fach).", knopf: '<button class="btn" id="ee-bauen">In der Werkstatt anlegen</button>' };
+      text: "In der Werkstatt: Regal mit Raster oder genau nachgebaut; Umzugs- und Plattenkisten als Kiste (eine Kiste = ein Fach).", knopf: '<button class="btn" id="ee-bauen">In der Werkstatt anlegen</button>' };
     var sImport = { titel: "Discogs verbinden und Sammlung importieren", ok: importOk, erledigt: zahl(x.ausDc) + " Platten übernommen",
       text: "Ohne Lagerort landen sie unter „" + BESTAND + "“ – nicht bei den Neuzugängen, sie stehen ja schon irgendwo.", knopf: '<button class="btn" id="ee-dc">' + (W.dc ? "Sammlung importieren" : "Mit Discogs verbinden") + "</button>" };
     var h;
@@ -1258,12 +1336,12 @@
     } else if (F === "D sortiert") {
       h = fallKopf(F, "Pro Fach (oder Kiste) nur die vorderste Platte nennen – den Rest ergibt die Sortierung.", nFaecher ? "ca. " + nFaecher + " × 20 s, " + dauer(nFaecher * 20) : "ca. 20 s pro Fach", "Desktop");
       h += schritte([sImport, sRegale,
-        { titel: "Fachgrenzen erfassen", ok: importOk && regaleOk && !bestand, erledigt: "alles hat ein Fach", text: zahl(bestand) + " Platten aus dem Bestand haben noch kein Fach.", knopf: '<button class="btn primary" data-weg="sortiert">Fachgrenzen starten</button>' }]);
+        { titel: "Fachgrenzen erfassen", ok: importOk && regaleOk && !bestand, erledigt: "alles hat ein Fach", text: zahl(bestand) + " Platten aus dem Bestand haben noch kein Fach. Lieber selbst sortieren und zuweisen? Dann die Plattenwand.", knopf: '<button class="btn primary" data-weg="sortiert">Fachgrenzen starten</button><button class="btn" data-weg="wand">Plattenwand</button>' }]);
     } else if (F === "D durcheinander") {
       h = fallKopf(F, "Fach für Fach: jede Platte einmal scannen oder 3 Buchstaben tippen. Gesucht wird nur in deiner Sammlung, die Treffer sind sofort eindeutig.", "ca. " + zahl(bestand) + " × 3 s, " + dauer(bestand * 3), "iPhone");
       h += schritte([sImport, sRegale,
         { titel: "Am iPhone: Lager › Regal › Fach antippen › Fach füllen", ok: importOk && regaleOk && !bestand, erledigt: "alles hat ein Fach",
-          text: "„Fach füllen“ kommt mit dem nächsten App-Update. Einzelne Fächer gehen schon hier im Lager: Fach anklicken, Platten markieren, bestätigen.", knopf: '<button class="btn" id="ee-lager">Zum Lager</button>' }]);
+          text: "„Fach füllen“ kommt mit dem nächsten App-Update. Hier am Desktop: Plattenwand – sortieren und filtern, Platten markieren, Fach anklicken.", knopf: '<button class="btn primary" data-weg="wand">Plattenwand öffnen</button>' }]);
     } else if (F === "A1") {
       h = fallKopf(F, "Fach für Fach scannen – jeder Scan legt die Platte an und sie steht sofort im richtigen Fach. Platten ohne Barcode über die Suche.", "ca. 3 s pro Platte, plus Platten ohne Barcode", "iPhone");
       h += schritte([sRegale, { titel: "Am iPhone: Lager › Regal › Fach antippen › Fach füllen", ok: false, text: "Kommt mit dem nächsten App-Update." }]);
@@ -1298,7 +1376,7 @@
         sum.gesetzt += r.gesetzt || 0; sum.schon += r.schon_mit_fach || 0; sum.ohne += r.ohne_eintrag || 0; sum.nicht += r.nicht_in_mopr || 0;
         plus(sum.unbekannt, r.unbekannt); plus(sum.ungenau, r.ungenau);
         W.dcHol = { laeuft: true, seite: page, seiten: r.pages || 1, sum: sum };
-        if ($("#form") && W.sel && W.sel.typ === "einraeumen") renderForm();
+        if ($("#form") && W.bereich === "einraeumen") renderForm();
         if (page >= (r.pages || 1)) break;
         await new Promise(function (ok) { setTimeout(ok, 1100); });   // Discogs-Limit schonen
       }
@@ -1320,14 +1398,238 @@
     if ($("#weg-zurueck")) $("#weg-zurueck").onclick = function () { wegSetzen(null); };
     if ($("#ee-undo")) $("#ee-undo").onclick = function () { vorgangZurueck(W.eeLetzter); };
     if ($("#ee-lager")) $("#ee-lager").onclick = function () { W.bereich = "lager"; store("bereich", "lager"); W.quelle = W.items.some(function (i) { return !i.location_id && !i.is_new; }) ? "bestand" : "neu"; render(); };
-    if ($("#ee-dc")) $("#ee-dc").onclick = function () { W.sel = { typ: "discogs" }; renderWerkstatt(); };
-    if ($("#ee-bauen")) $("#ee-bauen").onclick = function () { var r0 = raeume()[0]; W.sel = r0 ? { typ: "raum", id: r0.id } : { typ: "neuRaum" }; renderWerkstatt(); };
+    if ($("#ee-dc")) $("#ee-dc").onclick = function () { W.sel = { typ: "discogs" }; zuBereich("werkstatt"); };
+    if ($("#ee-bauen")) $("#ee-bauen").onclick = function () { var r0 = raeume()[0]; W.sel = r0 ? { typ: "raum", id: r0.id } : { typ: "neuRaum" }; zuBereich("werkstatt"); };
     if ($("#ee-feld2")) $("#ee-feld2").onclick = function () { $("#ee-feld").click(); };
     if ($("#ee-feld")) $("#ee-feld").onclick = async function () {
       try { var r = await discogs("refresh_fields"); W.dc.location_field_id = r.location_field ? (W.dc.location_field_id || 1) : null; melden(r.location_field ? "Feld „Lagerort“ bei Discogs gefunden." : "Kein Feld „Lagerort“ bei Discogs gefunden."); }
       catch (e) { melden("Nachsehen hat nicht geklappt: " + e.message); }
       render();
     };
+  }
+
+  // =====================================================================
+  // BEREICH EINRÄUMEN (#310, #315, Georges 03.12.: „eigener Reiter, bewusst hingehen, klare Gliederung“)
+  // Schritt-Leiste ① Discogs ② Regale ③ Einräumen ④ Kontrolle · links die Wege · rechts der Inhalt (#form)
+  // =====================================================================
+  var WEGE = [[null, "Dein Weg", "3 Fragen – MOPR sagt, wie es am schnellsten geht"], ["wand", "Plattenwand", "Sortieren, filtern, markieren, Fach anklicken"],
+    ["sortiert", "Fachgrenzen", "Sortiertes Regal: pro Fach die vorderste Platte"], ["ordnen", "Neu ordnen", "MOPR verteilt alles neu"]];
+  function renderEinraeumen() {
+    $("#main").innerHTML = '<div class="einr"><div class="schrittleiste" id="schritte"></div><div class="einr-body"><nav class="einr-nav" id="einr-nav"></nav>' +
+      '<section class="form einr-form" id="form"></section></div></div>';
+    renderEinraeumenInhalt();
+  }
+  function renderEinraeumenInhalt() {
+    if (!$("#einr-nav")) { renderEinraeumen(); return; }
+    var g = fgState(), weg = g.weg || null;
+    $("#einr-nav").innerHTML = WEGE.map(function (w) {
+      return '<button class="ewg' + (w[0] === weg ? " on" : "") + '" data-ewg="' + (w[0] || "") + '"><span class="ewt">' + w[1] + '</span><span class="ewx">' + w[2] + "</span></button>"; }).join("");
+    $$("[data-ewg]").forEach(function (b) { b.onclick = function () { wegSetzen(b.dataset.ewg || null); }; });
+    $("#schritte").innerHTML = schrittLeiste();
+    $$("[data-schritt]").forEach(function (b) { b.onclick = function () {
+      var k = b.dataset.schritt;
+      if (k === "discogs") { W.sel = { typ: "discogs" }; zuBereich("werkstatt"); }
+      else if (k === "regale") { var r0 = raeume()[0]; W.sel = r0 ? { typ: "raum", id: r0.id } : { typ: "neuRaum" }; zuBereich("werkstatt"); }
+      else if (k === "lager") { W.quelle = W.items.some(function (i) { return !i.location_id && !i.is_new; }) ? "bestand" : "neu"; zuBereich("lager"); }
+    }; });
+    formEinraeumen($("#form"));
+  }
+  function schrittLeiste() {
+    var ausDc = W.items.filter(function (i) { return i.discogs_instance_id; }).length, reg = eeRegale(), nF = reg.reduce(function (s, r) { return s + regalFaecher(r.id).length; }, 0);
+    var ohne = W.items.filter(ohnePlatz).length, mit = W.items.length - ohne;
+    var S1 = { k: "discogs", t: "Discogs", ok: !!(W.dc && ausDc), x: W.dc ? (ausDc ? zahl(ausDc) + " übernommen" : "verbunden, noch nicht importiert") : "optional · verbinden" };
+    var S2 = { k: "regale", t: "Regale", ok: !!nF, x: nF ? reg.length + (reg.length === 1 ? " Regal/Kiste" : " Regale & Kisten") + " · " + nF + " Fächer" : "anlegen" };
+    var S3 = { k: "", t: "Einräumen", ok: !!W.items.length && !ohne, x: W.items.length ? zahl(mit) + " von " + zahl(W.items.length) + " haben ein Fach" : "noch keine Platten" };
+    var S4 = { k: "lager", t: "Kontrolle", ok: false, x: "im Lager ansehen ›" };
+    var proz = W.items.length ? Math.round(100 * mit / W.items.length) : 0;
+    return [S1, S2, S3, S4].map(function (x, i) {
+      return '<button class="sl' + (x.ok ? " ok" : "") + (x.k ? "" : " hier") + '"' + (x.k ? ' data-schritt="' + x.k + '"' : " disabled") + '><span class="sln">' + (x.ok ? "✓" : i + 1) + '</span><span class="slt"><b>' + x.t + "</b><span>" + x.x + "</span></span></button>";
+    }).join('<span class="slpfeil">›</span>') + '<div class="slbalken" title="' + proz + ' % eingeräumt"><div style="width:' + proz + '%"></div></div>';
+  }
+
+  // ---------- Plattenwand (#316/#317): Quelle sortieren/filtern, markieren, Fach anklicken = ab hier füllen ----------
+  var WSORT = [["az", "A–Z Künstler"], ["genre", "Genre, darin A–Z"], ["stil", "Stil, darin A–Z"], ["jahr", "Jahr"], ["erfasst", "Reihenfolge wie erfasst"]];
+  function wdState() {
+    if (!W.wd) {
+      var s = null; try { s = JSON.parse(localStorage.getItem("mopr.werk.wd." + W.user.id) || "null"); } catch (e) {}
+      W.wd = Object.assign({ quelle: "bestand", sort: "az", q: "", genre: "", format: "", wahl: {}, start: null, grenzen: {}, regal: null, grenzeFuer: null }, s || {});
+    }
+    return W.wd;
+  }
+  function wdSichern() { try { var c = Object.assign({}, W.wd); delete c.grenzeFuer; localStorage.setItem("mopr.werk.wd." + W.user.id, JSON.stringify(c)); } catch (e) {} }
+  function wdQuellen() {
+    var q = eeQuellen().map(function (x) { return x.id.slice(0, 3) === "or:" ? Object.assign({}, x, { name: x.name + " · ohne Fach" }) : x; });
+    // dazu jeder einzelne Ort mit Platten (Fach, Kiste, Tasche, Verliehen) – „das muss aus allen Orten gehen“
+    var m = inhalt();
+    Object.values(W.locations).filter(function (l) { return l.kind !== "room" && l.kind !== "shelf" && l.kind !== "stack" && (m[l.id] || []).length; })
+      .sort(function (a, b) { return collator.compare(ortLang(a.id), ortLang(b.id)); })
+      .forEach(function (l) { q.push({ id: "loc:" + l.id, name: ortLang(l.id), platten: m[l.id] }); });
+    return q;
+  }
+  function ortLang(id) { var r = raumVon(id); return (r ? W.locations[r].name : "Unterwegs") + " › " + fachKurz(id); }
+  function wdQuelle() { var w = wdState(), qs = wdQuellen(); return qs.filter(function (x) { return x.id === w.quelle; })[0] || qs[0]; }
+  function wdListe() {
+    var w = wdState(), q = wdQuelle(), t = fgNorm(w.q).split(" ").filter(Boolean);
+    var l = q.platten.filter(function (i) {
+      if (w.genre && genreVon(i) !== w.genre) return false;
+      if (w.format && sGroesse(i) !== w.format) return false;
+      if (!t.length) return true;
+      var x = fgNorm(cleanArtist(i.artist) + " " + sortKuenstler(i) + " " + i.title + " " + (i.label || ""));
+      return t.every(function (s) { return x.indexOf(s) >= 0; });
+    });
+    var key = w.sort === "genre" ? genreVon : w.sort === "stil" ? stilVon : null;
+    l.sort(w.sort === "jahr" ? function (a, b) { return (a.year || 9999) - (b.year || 9999) || fgVergleich(a, b); }
+      : w.sort === "erfasst" ? function (a, b) { return collator.compare(String(a.created_at), String(b.created_at)); }
+      : function (a, b) { return (key ? collator.compare(key(a), key(b)) : 0) || fgVergleich(a, b); });
+    return l;
+  }
+  // Fächer ab dem Start-Fach in Lese-Reihenfolge (A1, A2 … B1 …), danach die nächsten Regale/Kisten wie im Lager
+  function wdFaecherAb(start, weg) {
+    // nur im selben Raum weiter (nie ungefragt in die DJ-Tasche oder ein anderes Zimmer)
+    var m = inhalt(), alle = [], raum = raumVon(start) || null;
+    eeRegale().forEach(function (r) { if ((raumVon(r.id) || null) !== raum) return; regalFaecher(r.id).forEach(function (f) { alle.push({ f: f, regal: r.id }); }); });
+    if (!raum) alle = alle.filter(function (x) { return x.regal === (W.locations[start].kind === "case" && !W.locations[start].parent_id ? start : W.locations[start].parent_id); });
+    var i = alle.findIndex(function (x) { return x.f.id === start; }); if (i < 0) return [];
+    return alle.slice(i).map(function (x) {
+      var bleibt = (m[x.f.id] || []).filter(function (p) { return !weg[p.id]; }).length;
+      return { ort: x.f, regal: x.regal, kap: x.f._kap, frei: Math.max(0, x.f._kap - bleibt), leerVorher: !bleibt };
+    });
+  }
+  function wdPlan(L) {
+    var w = wdState(); if (!w.start || !W.locations[w.start]) return null;
+    var A = Object.keys(w.wahl).length ? L.filter(function (i) { return w.wahl[i.id]; }) : L;
+    var weg = {}; A.forEach(function (i) { weg[i.id] = 1; });
+    var fa = wdFaecherAb(w.start, weg), pos = {}, plan = [], p = 0;
+    A.forEach(function (i, n) { pos[i.id] = n; });
+    for (var k = 0; k < fa.length && p < A.length; k++) {
+      var f = fa[k], g = w.grenzen[f.ort.id];
+      if (g != null && pos[g] != null && pos[g] >= p) p = pos[g];
+      var ende = A.length, direkt = false;
+      for (var j = k + 1; j < fa.length; j++) { var g2 = w.grenzen[fa[j].ort.id]; if (g2 != null && pos[g2] != null && pos[g2] > p) { ende = pos[g2]; direkt = j === k + 1; break; } }
+      var bis = direkt ? ende : Math.min(ende, p + f.frei);
+      if (bis <= p) { if (plan.length) plan.push({ f: f, platten: [], von: p }); continue; }
+      plan.push({ f: f, platten: A.slice(p, bis), von: p, uebervoll: bis - p > f.frei, grenze: g != null });
+      p = bis;
+    }
+    while (plan.length && !plan[plan.length - 1].platten.length) plan.pop();
+    return { A: A, plan: plan, rest: A.slice(p) };
+  }
+  function formWand(f) {
+    var w = wdState(), qs = wdQuellen(), Q = wdQuelle(), L = wdListe(), P = wdPlan(L), reg = eeRegale();
+    if (W.dc && !W.ordner) ladeOrdner();
+    if (w.quelle !== Q.id) w.quelle = Q.id;
+    var nW = Object.keys(w.wahl).filter(function (id) { return L.some(function (i) { return i.id === id; }); }).length;
+    var genres = {}, formate = {}; Q.platten.forEach(function (i) { genres[genreVon(i)] = (genres[genreVon(i)] || 0) + 1; formate[sGroesse(i)] = 1; });
+    var wallAlt = $("#wand"), top = wallAlt ? wallAlt.scrollTop : 0;
+    // Plan-Markierungen auf der Wand: Fach-Schild an der ersten Platte jedes Fachs, Bänder abwechselnd
+    var inFach = {}, erste = {};
+    if (P) P.plan.forEach(function (x, k) { x.platten.forEach(function (i) { inFach[i.id] = k % 2 ? "pb" : "pa"; }); if (x.platten[0]) erste[x.platten[0].id] = x; });
+    var h = '<div class="wd-kopf"><h2>Plattenwand</h2><p class="muted"><b>1</b> Platten wählen (Klick · Shift-Klick = Bereich · ohne Markierung alle) <b>2</b> rechts das Fach anklicken, in dem es losgeht – MOPR füllt bis voll, dann das nächste <b>3</b> prüfen, einräumen.</p></div>' + letzterVorgang();
+    h += '<div class="wd"><div class="wd-links"><div class="wd-werkzeug">' +
+      '<label class="wd-q"><span>Platten aus</span><select id="wd-quelle">' + qs.map(function (q) { return '<option value="' + esc(q.id) + '"' + (q.id === Q.id ? " selected" : "") + ">" + esc(q.name) + " (" + zahl(q.platten.length) + ")</option>"; }).join("") + "</select></label>" +
+      '<label><span>Sortiert</span><select id="wd-sort">' + WSORT.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === w.sort ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + "</select></label>" +
+      '<label><span>Genre</span><select id="wd-genre"><option value="">Alle</option>' + Object.keys(genres).sort(collator.compare).map(function (x) { return '<option value="' + esc(x) + '"' + (x === w.genre ? " selected" : "") + ">" + esc(x.replace(/^~/, "")) + " (" + zahl(genres[x]) + ")</option>"; }).join("") + "</select></label>" +
+      '<label><span>Format</span><select id="wd-format"><option value="">Alle</option>' + Object.keys(formate).sort().map(function (x) { return '<option value="' + esc(x) + '"' + (x === w.format ? " selected" : "") + ">" + esc(x) + "</option>"; }).join("") + "</select></label>" +
+      '<label class="wd-such"><span>Suchen</span><input type="search" id="wd-q" value="' + esc(w.q) + '" placeholder="Künstler, Titel, Label"></label></div>' +
+      '<div class="wd-zeile"><span><b>' + zahl(L.length) + "</b> Platten" + (nW ? " · <b>" + zahl(nW) + "</b> markiert" : "") + '</span><span class="reihe"><button class="btn klein" id="wd-alle">Alle markieren</button>' +
+      (nW ? '<button class="btn klein" id="wd-keine">Markierung aufheben</button>' : "") + "</span></div>" +
+      (w.grenzeFuer ? '<div class="streifen">Klick auf die Platte, die in ' + esc(fachKurz(w.grenzeFuer)) + ' ganz vorne steht · <button class="link" id="wd-gabbr">Abbrechen</button></div>' : "") +
+      '<div class="wand" id="wand">' + (L.length ? L.map(function (i) {
+        var x = erste[i.id];
+        return '<div class="wc' + (w.wahl[i.id] ? " gew" : "") + (inFach[i.id] ? " " + inFach[i.id] : "") + (P && nW && !w.wahl[i.id] ? " blass" : "") + '" data-wc="' + esc(i.id) + '" title="' + esc(plattenText(i) + (i.year ? " · " + i.year : "")) + '">' +
+          (x ? '<span class="wc-fach">' + esc(fachKurz(x.f.ort.id)) + " ›</span>" : "") + cover(i) + '<div class="ca">' + esc(cleanArtist(i.artist)) + '</div><div class="ct">' + esc(i.title || "") + "</div></div>"; }).join("")
+        : '<p class="muted leertext">' + (Q.platten.length ? "Keine Platte passt zu Filter und Suche." : "Hier ist nichts ohne Fach. 🎉") + "</p>") + "</div></div>";
+    // rechts: Regal mit Plan
+    var rid = w.start && W.locations[w.start] ? (W.locations[w.start].kind === "case" && !kinder(w.start).length ? w.start : W.locations[w.start].parent_id) : w.regal;
+    if (!rid || !W.locations[rid]) rid = (reg[0] || {}).id;
+    w.regal = rid;
+    h += '<div class="wd-rechts">';
+    if (!reg.length) h += '<div class="dc-karte"><p>Noch kein Regal. Leg zuerst in der Werkstatt ein Regal oder eine Kiste an.</p><button class="btn" id="ee-bauen">In der Werkstatt anlegen</button></div>';
+    else {
+      h += '<label class="wd-q"><span>Wohin</span><select id="wd-regal">' + reg.map(function (r) { return '<option value="' + esc(r.id) + '"' + (r.id === rid ? " selected" : "") + ">" + esc(raumName(r) + " › " + r.name + (r.kuerzel ? " (" + r.kuerzel + ")" : "")) + "</option>"; }).join("") + "</select></label>" +
+        '<div class="vorschau wd-bild" id="wd-bild"></div>';
+      if (!P) h += '<p class="wd-tipp">' + (L.length ? "Klick auf das Fach, in dem es losgeht." : "") + "</p>";
+      else h += wdPlanHtml(P);
+    }
+    f.innerHTML = h + "</div></div>";
+    if (reg.length) wdBild(rid, P);
+    var wall = $("#wand"); if (wall) wall.scrollTop = top;
+    wdBinden(L, P);
+    eeGemeinsam();
+  }
+  function wdPlanHtml(P) {
+    var w = wdState(), n = P.plan.reduce(function (s, x) { return s + x.platten.length; }, 0), a = P.plan[0], z = P.plan[P.plan.length - 1];
+    var h = '<div class="wd-plan"><h3>' + zahl(n) + (n === 1 ? " Platte" : " Platten") + (P.plan.length > 1 ? " auf " + P.plan.length + " Fächer" : "") + "</h3>" +
+      '<table class="ee-tab wd-tab"><thead><tr><th>Fach</th><th>vorne steht – hinten</th><th>Platten</th><th>Grenze</th></tr></thead><tbody>' +
+      P.plan.map(function (x, k) {
+        var p0 = x.platten[0], pz = x.platten[x.platten.length - 1];
+        return '<tr class="' + (x.uebervoll ? "warn" : "") + (w.grenzeFuer === x.f.ort.id ? " akt" : "") + '"><td><b>' + esc(fachKurz(x.f.ort.id)) + "</b></td><td>" +
+          (p0 ? esc(kurzname(p0)) + ' <span class="muted">– ' + esc(kurzname(pz)) + "</span>" : '<span class="muted">leer</span>') + "</td><td>" + zahl(x.platten.length) + ' <span class="muted">/ ' + zahl(x.f.frei) + "</span>" + (x.uebervoll ? " ⚠" : "") + "</td><td>" +
+          (k ? '<span class="gz"><button class="btn klein" data-gz="' + esc(x.f.ort.id) + '" data-d="-1" title="Eine Platte früher anfangen">‹</button><button class="btn klein" data-gz="' + esc(x.f.ort.id) + '" data-d="1" title="Eine Platte später anfangen">›</button>' +
+            '<button class="btn klein" data-gw="' + esc(x.f.ort.id) + '" title="Auf der Wand die Platte anklicken, die hier ganz vorne steht">wählen</button></span>' : '<span class="muted klein">Start</span>') + "</td></tr>";
+      }).join("") + "</tbody></table>";
+    if (P.rest.length) h += '<div class="warn">⚠ ' + zahl(P.rest.length) + " Platten passen ab hier nicht mehr hinein und bleiben, wo sie sind.</div>";
+    var warnF = P.plan.map(function (x) { return passtNicht(x.platten, x.f.ort.id); }).filter(Boolean)[0];
+    if (warnF) h += '<div class="warn">⚠ ' + esc(warnF) + "</div>";
+    if (P.plan.some(function (x) { return x.uebervoll; })) h += '<div class="warn">⚠ Ein Fach wird durch eine verschobene Grenze voller als seine Kapazität – erlaubt, kurz prüfen.</div>';
+    h += '<div class="reihe"><button class="btn primary" id="wd-ok">' + zahl(n) + " Platten einräumen: " + esc(fachKurz(a.f.ort.id)) + (P.plan.length > 1 ? " bis " + esc(fachKurz(z.f.ort.id)) : "") + "</button>" +
+      '<button class="btn" id="wd-abbr">Abbrechen</button></div><p class="muted klein">Ein Schritt, ein Rückgängig. Der Lagerort geht wie gewohnt an Discogs.</p></div>';
+    return h;
+  }
+  function wdBild(rid, P) {
+    var box = $("#wd-bild"), regal = W.locations[rid]; if (!box || !regal) return;
+    var orte = {}, m = {}, alt = inhalt(), weg = {}, plan = {};
+    if (P) { P.A.forEach(function (i) { weg[i.id] = 1; }); P.plan.forEach(function (x) { plan[x.f.ort.id] = x.platten; }); }
+    kinder(regal.id).forEach(function (k) { orte[String(k.name).toUpperCase()] = k; m[k.id] = (alt[k.id] || []).filter(function (i) { return !weg[i.id]; }).concat(plan[k.id] || []); });
+    if (regal.kind === "case") m[regal.id] = (alt[regal.id] || []).filter(function (i) { return !weg[i.id]; }).concat(plan[regal.id] || []);
+    var r = zeichneEinheit(regal, orte, m, wdState().start);
+    box.innerHTML = '<svg class="vsvg wdsvg' + (regal.kind === "case" ? " kistensvg" : "") + '" viewBox="' + [-6, -r.h - 6, r.w + 12, r.h + 12].join(" ") + '" xmlns="http://www.w3.org/2000/svg"><defs><filter id="weich"><feGaussianBlur stdDeviation="1.2"/></filter></defs>' + r.svg + "</svg>";
+    $$("#wd-bild .fach.klick").forEach(function (el) { el.onclick = function () { var w = wdState(); w.start = el.dataset.loc; w.grenzen = {}; w.grenzeFuer = null; wdSichern(); renderForm(); }; });
+  }
+  function wdBinden(L, P) {
+    var w = wdState();
+    function neu(k, v) { w[k] = v; if (k !== "regal") { w.grenzen = {}; } if (k === "quelle") { w.wahl = {}; w.start = null; w.genre = ""; w.format = ""; w.q = ""; } wdSichern(); renderForm(); }
+    if ($("#wd-quelle")) $("#wd-quelle").onchange = function () { neu("quelle", this.value); };
+    if ($("#wd-sort")) $("#wd-sort").onchange = function () { neu("sort", this.value); };
+    if ($("#wd-genre")) $("#wd-genre").onchange = function () { neu("genre", this.value); };
+    if ($("#wd-format")) $("#wd-format").onchange = function () { neu("format", this.value); };
+    if ($("#wd-regal")) $("#wd-regal").onchange = function () { w.regal = this.value; w.start = null; w.grenzen = {}; wdSichern(); renderForm(); };
+    var t; if ($("#wd-q")) $("#wd-q").oninput = function (e) { clearTimeout(t); t = setTimeout(function () { w.q = e.target.value; w.grenzen = {}; wdSichern(); renderForm(); var el = $("#wd-q"); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }, 200); };
+    if ($("#wd-alle")) $("#wd-alle").onclick = function () { L.forEach(function (i) { w.wahl[i.id] = 1; }); w.grenzen = {}; wdSichern(); renderForm(); };
+    if ($("#wd-keine")) $("#wd-keine").onclick = function () { w.wahl = {}; w.grenzen = {}; wdSichern(); renderForm(); };
+    if ($("#wd-gabbr")) $("#wd-gabbr").onclick = function () { w.grenzeFuer = null; renderForm(); };
+    if ($("#wd-abbr")) $("#wd-abbr").onclick = function () { w.start = null; w.grenzen = {}; w.grenzeFuer = null; wdSichern(); renderForm(); };
+    if ($("#wd-ok")) $("#wd-ok").onclick = function () { wdSpeichern(P); };
+    $$("[data-gw]").forEach(function (b) { b.onclick = function () { w.grenzeFuer = w.grenzeFuer === b.dataset.gw ? null : b.dataset.gw; renderForm(); }; });
+    $$("[data-gz]").forEach(function (b) { b.onclick = function () {
+      var x = P.plan.filter(function (y) { return y.f.ort.id === b.dataset.gz; })[0]; if (!x) return;
+      var p = x.von + Number(b.dataset.d), v = P.plan[P.plan.indexOf(x) - 1];
+      if (p < (v ? v.von + 1 : 1) || p >= P.A.length) return;
+      w.grenzen[x.f.ort.id] = P.A[p].id; wdSichern(); renderForm(); }; });
+    var letzte = W.wdLetzte || null;
+    $$(".wc").forEach(function (c) { c.onclick = function (e) {
+      var id = c.dataset.wc;
+      if (w.grenzeFuer) { if (!P || !P.A.some(function (i) { return i.id === id; })) { melden("Diese Platte gehört nicht zu den Platten, die gerade eingeräumt werden."); render(); return; }
+        w.grenzen[w.grenzeFuer] = id; w.grenzeFuer = null; wdSichern(); renderForm(); return; }
+      if (e.shiftKey && letzte) {
+        var a = L.findIndex(function (i) { return i.id === letzte; }), b = L.findIndex(function (i) { return i.id === id; });
+        if (a >= 0 && b >= 0) for (var k = Math.min(a, b); k <= Math.max(a, b); k++) w.wahl[L[k].id] = 1;
+      } else if (w.wahl[id]) delete w.wahl[id]; else w.wahl[id] = 1;
+      W.wdLetzte = id; w.grenzen = {}; wdSichern(); renderForm();
+    }; });
+  }
+  async function wdSpeichern(P) {
+    if (!P || !P.plan.length) return;
+    var w = wdState(), teile = P.plan.filter(function (x) { return x.platten.length; }).map(function (x) { return { ort: x.f.ort, regal: x.f.regal, platten: x.platten, leerVorher: x.f.leerVorher }; });
+    var n = teile.reduce(function (s, x) { return s + x.platten.length; }, 0), a = teile[0], z = teile[teile.length - 1];
+    var text = zahl(n) + " Platten eingeräumt (" + fachKurz(a.ort.id) + (teile.length > 1 ? " bis " + fachKurz(z.ort.id) : "") + ")";
+    // Trennkarten nur bei sortierter Wand und nur in Fächern, die vorher leer waren (bestehende bleiben unberührt)
+    var regel = { az: "az", genre: "genre", stil: "style" }[w.sort], trenn = null;
+    if (regel) trenn = teile.filter(function (x) { return x.leerVorher; }).map(function (x) { return { ort: x.ort, regal: x.regal, regel: regel, platten: x.platten, regelSetzen: false }; });
+    var art = /^(loc|rg):/.test(w.quelle) ? "umraeumen" : "einraeumen";
+    var ok = await vorgangSpeichern(teile, art, text, trenn);
+    if (ok) { w.wahl = {}; w.start = null; w.grenzen = {}; w.grenzeFuer = null; wdSichern(); }
+    render();
   }
 
   // ---------- Sortiert: Fachgrenzen ----------
@@ -1470,7 +1772,7 @@
       '<div class="fg-zeile"><span>Various &amp; Sampler</span><div class="seg klein" id="fg-va"><button data-va="v" class="' + (g.various !== "k" ? "on" : "") + '">stehen unter V</button><button data-va="k" class="' + (g.various === "k" ? "on" : "") + '">später klären</button></div></div>' +
       '<p class="muted klein">Künstler wie in der App „Sortiert unter“ (The Cure unter C). Regale mit Genre oder Stil nehmen sich zuerst ihre Platten, A–Z-Regale den Rest.</p>' +
       (W.fgEinstOffen ? '<button class="btn klein" id="fg-einst">Fertig</button>' : "") + "</div>";
-    if (!regale.length) { f.innerHTML = h + '<div class="dc-karte"><p>Lege zuerst links unter <b>RÄUME</b> ein Regal an.</p></div>'; fgBinden(); eeGemeinsam(); return; }
+    if (!regale.length) { f.innerHTML = h + '<div class="dc-karte"><p>Lege zuerst in der <b>Werkstatt</b> ein Regal an.</p><button class="btn" id="ee-bauen">Zur Werkstatt</button></div>'; fgBinden(); eeGemeinsam(); return; }
     if (!g.regale.length) { f.innerHTML = h + '<p class="muted">Wähle oben die sortierten Regale – in der Reihenfolge, in der sie stehen.</p>'; fgBinden(); eeGemeinsam(); return; }
     var P = fgPlan(), e = fgAktiv(P), naehe = e ? fgNaehe(P, e) : [];
     W.fgP = P;
@@ -1755,7 +2057,7 @@
   function formNeuOrdnen(f) {
     var e = eeState(), regale = eeRegale();
     var h = zurueckKopf() + '<h2>Neu ordnen</h2><p class="muted">Für einen Neuanfang: MOPR verteilt Platten neu auf deine Regale – sortiert, Fach für Fach, bis es voll ist. Danach räumst du nach der Liste um. Ein Schritt, ein Rückgängig.</p>' + letzterVorgang();
-    if (!regale.length) { f.innerHTML = h + '<div class="dc-karte"><p>Lege zuerst links unter <b>RÄUME</b> ein Regal an.</p></div>'; eeBinden(); return; }
+    if (!regale.length) { f.innerHTML = h + '<div class="dc-karte"><p>Lege zuerst in der <b>Werkstatt</b> ein Regal an.</p><button class="btn" id="ee-bauen">Zur Werkstatt</button></div>'; eeBinden(); return; }
     if (W.dc && !W.ordner) ladeOrdner();
     h += '<div class="dc-karte"><h3>1 · Was neu ordnen?</h3><div class="ee-wahl">' + eeQuellen().map(function (q) {
       return '<label><input type="radio" name="ee-q" value="' + esc(q.id) + '"' + (eeQuelle().id === q.id ? " checked" : "") + "> " + esc(q.name) + " <span class=\"muted\">" + zahl(q.platten.length) + "</span></label>"; }).join("") + "</div></div>";

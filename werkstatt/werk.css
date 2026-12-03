@@ -260,3 +260,101 @@ footer.legal { padding: 4px 22px; }
 .introkarte h2 { font-family: "Archivo XC"; font-size: 32px; margin: 0 0 6px; }
 .introliste { margin: 16px 0; padding-left: 22px; line-height: 1.5; }
 .introliste li { margin-bottom: 8px; }
+
+/* ---------- Bereich Einräumen (#315, 03.12.): eigener Reiter, groß, klare Gliederung ---------- */
+.einr { display: grid; grid-template-rows: auto 1fr; height: 100%; min-height: 0; font-size: 17px; }
+.schrittleiste { display: flex; align-items: center; gap: 10px; padding: 14px 24px 18px; border-bottom: 1px solid var(--line); background: var(--surface); position: relative; flex-wrap: wrap; }
+.sl { display: flex; align-items: center; gap: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-md, 10px); padding: 10px 16px; cursor: pointer; color: var(--text); text-align: left; min-width: 0; }
+.sl:hover:not([disabled]) { border-color: var(--mustard); }
+.sl[disabled] { cursor: default; opacity: 1; }
+.sl.hier { border: 2px solid var(--mustard); }
+.sln { width: 34px; height: 34px; border-radius: 50%; display: grid; place-content: center; font: 800 18px "Archivo XC", sans-serif; background: var(--raised); color: var(--muted); flex: none; }
+.sl.ok .sln { background: var(--mustard); color: var(--on-accent); }
+.slt { display: flex; flex-direction: column; line-height: 1.2; }
+.slt b { font: 800 20px "Archivo XC", sans-serif; letter-spacing: .03em; text-transform: uppercase; }
+.slt span { font-size: 14px; color: var(--muted); }
+.slpfeil { color: var(--muted); font-size: 22px; }
+.slbalken { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--line); }
+.slbalken div { height: 100%; background: var(--mustard); }
+.einr-body { display: grid; grid-template-columns: 270px 1fr; min-height: 0; }
+.einr-nav { border-right: 1px solid var(--line); background: var(--surface); padding: 16px 12px; display: flex; flex-direction: column; gap: 8px; overflow: auto; }
+.ewg { display: flex; flex-direction: column; gap: 3px; text-align: left; background: none; border: 1px solid transparent; border-radius: var(--r-md, 10px); padding: 12px 14px; cursor: pointer; color: var(--text); }
+.ewg:hover { background: var(--raised); }
+.ewg.on { background: var(--mustard); color: var(--on-accent); }
+.ewt { font: 800 22px "Archivo XC", sans-serif; letter-spacing: .03em; text-transform: uppercase; }
+.ewx { font-size: 14px; opacity: .8; line-height: 1.3; }
+.einr-form { max-width: 980px; font-size: 17px; }
+.einr-form.breit { max-width: none; }
+.einr-form .muted.klein, .einr-form .klein { font-size: 15px; }
+.einr-form .btn, .einr-form .btn.klein { font-size: 16px; padding: 9px 16px; }
+.einr-form .btn.primary { font-size: 18px; padding: 13px 26px; }
+.einr-form .wahlkarte .wt { font-size: 22px; }
+.einr-form .wahlkarte .wx { font-size: 15px; }
+/* Plattenwand */
+.wd { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 22px; min-height: 0; }
+.wd-links { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.wd-werkzeug { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; }
+.wd-werkzeug label, .wd-q { display: flex; flex-direction: column; gap: 4px; font: 700 13px "Courier Prime", monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.wd-werkzeug select, .wd-werkzeug input, .wd-q select { font: 16px "Archivo", sans-serif; letter-spacing: 0; text-transform: none; color: var(--text); min-width: 150px; }
+.wd-werkzeug .wd-q select { min-width: 260px; }
+.wd-such input { min-width: 220px; }
+.wd-zeile { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.wand { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 16px 12px; max-height: calc(100vh - 340px); overflow: auto; padding: 4px 4px 30px; align-content: start; }
+.wc { position: relative; cursor: pointer; min-width: 0; border-radius: 4px; padding: 4px; }
+.wc .img { box-shadow: 0 4px 10px rgba(0,0,0,.35); }
+.wc .ca { font: 600 14px "Archivo Condensed", sans-serif; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wc .ct { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wc:hover { background: var(--raised); }
+.wc.gew { background: rgba(233,178,63,.22); box-shadow: inset 0 0 0 2px var(--mustard); }
+.wc.pa { border-bottom: 4px solid var(--mustard); }
+.wc.pb { border-bottom: 4px solid #3F7275; }
+.wc.blass { opacity: .45; }
+.wc-fach { position: absolute; top: -6px; left: -4px; z-index: 2; font: 700 14px "Courier Prime", monospace; background: linear-gradient(var(--kraft200), var(--kraft300)); color: var(--kraft-ink); padding: 2px 8px; border-radius: 2px; box-shadow: 0 2px 6px rgba(0,0,0,.4); transform: rotate(-3deg); }
+.wd-rechts { display: flex; flex-direction: column; gap: 12px; position: sticky; top: 0; align-self: start; }
+.wd-bild { padding: 12px; }
+.wd-bild .vsvg { max-height: 380px; }
+.wdsvg .fach.klick { cursor: pointer; }
+.wdsvg .fach.klick:hover .hit { fill: rgba(233,178,63,.18); }
+.wd-tipp { font: 800 22px "Archivo XC", sans-serif; text-align: center; color: var(--mustard); }
+.wd-plan h3 { margin-bottom: 8px; }
+.wd-tab td, .wd-tab th { font-size: 15px; }
+.wd-tab tr.akt td { background: rgba(233,178,63,.18); }
+.wd-tab .gz { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.wd-tab .gz .btn.klein { padding: 3px 10px; font-size: 16px; }
+.einr-form .streifen { font: 700 15px "Courier Prime", monospace; letter-spacing: .06em; background: var(--mustard); color: var(--on-accent); padding: 8px 12px; border-radius: 4px; }
+/* #312 Spalten ziehbar */
+table.stab.fest { table-layout: fixed; width: max-content; min-width: 100%; }
+table.stab.fest td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table.stab th { position: sticky; }
+table.stab th .griff { position: absolute; right: -4px; top: 0; bottom: 0; width: 9px; cursor: col-resize; z-index: 2; }
+table.stab th .griff::after { content: ""; position: absolute; left: 4px; top: 25%; bottom: 25%; width: 1px; background: var(--line); }
+table.stab th:hover .griff::after, table.stab th .griff:hover::after { background: var(--mustard); width: 2px; }
+/* #314 Zimmer als Reiter (aktiv = Pappschild, passiv = gedimmt) */
+.raumtabs { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+.raumtab { font: 800 20px "Archivo XC", sans-serif; letter-spacing: .05em; padding: 7px 16px 5px; border-radius: 2px; cursor: pointer;
+  background: transparent; color: var(--muted); border: 1px dashed rgba(200,185,163,.35); }
+.raumtab:hover { color: var(--text); border-color: var(--kraft200); }
+.raumtab.on { background: linear-gradient(var(--kraft200), var(--kraft300)); color: var(--kraft-ink); border: 0; border-bottom: 3px solid var(--mustard); box-shadow: 0 3px 10px rgba(0,0,0,.35); font-size: 24px; transform: rotate(-1deg); }
+/* #313 Quelle aus jedem Ort */
+.vonwahl { flex-basis: 100%; border-radius: 999px; padding: 6px 12px; background: var(--bg); border: 1px solid var(--line); color: var(--text); font-size: 14px; }
+.vonwahl.on { background: var(--mustard); border-color: var(--mustard); color: var(--on-accent); }
+.einr-form.wandmodus { overflow: hidden; padding-bottom: 14px; }
+.wandmodus .wd-kopf p { font-size: 16px; }
+.wandmodus .wd-kopf b { display: inline-grid; place-content: center; width: 24px; height: 24px; border-radius: 50%; background: var(--mustard); color: var(--on-accent); font-size: 14px; margin: 0 4px 0 8px; }
+.wandmodus .wd-kopf b:first-child { margin-left: 0; }
+.wandmodus .wd { flex: 1 1 auto; min-height: 0; grid-template-columns: minmax(0, 1fr) 470px; }
+.wandmodus .wd-links { min-height: 0; }
+.wandmodus .wand { flex: 1 1 auto; min-height: 0; max-height: none; }
+.wandmodus .wd-rechts { position: static; overflow: auto; max-height: 100%; padding-right: 4px; }
+.wd-tab .gz .btn.klein { font-size: 14px; }
+.wd-werkzeug { gap: 8px 10px; }
+.wd-werkzeug .wd-q { flex-basis: 100%; flex-direction: row; align-items: center; gap: 10px; }
+.wd-werkzeug .wd-q select { min-width: 0; flex: 1; max-width: 520px; }
+.wd-werkzeug select, .wd-werkzeug input { min-width: 0; width: 150px; padding: 7px 10px; }
+.wd-such input { width: 190px; min-width: 0; }
+.wd-rechts > .wd-q { flex-direction: row; align-items: center; gap: 10px; }
+.wd-rechts > .wd-q select { flex: 1; min-width: 0; }
+.wd-bild .vsvg { max-height: 300px; }
+.wc.gew.pa, .wc.gew.pb { background: rgba(233,178,63,.10); box-shadow: none; }
+.wd-werkzeug label:not(.wd-q) { flex: 1 1 110px; min-width: 0; }
+.wd-werkzeug label:not(.wd-q) select, .wd-werkzeug label:not(.wd-q) input { width: 100%; }
