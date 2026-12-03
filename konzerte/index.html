@@ -150,7 +150,10 @@ h1.brand{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:2.125rem;
 .primary{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;border:0;border-radius:14px;background:var(--accent);color:var(--on-accent);font-family:ArchivoXC,"Arial Narrow",sans-serif;font-size:1.1875rem;font-weight:600;letter-spacing:.02em;cursor:pointer;text-decoration:none}
 .secondary{min-height:44px;padding:0 14px;border:1px solid var(--control-line);border-radius:12px;background:var(--surface);font-size:0.9375rem;font-weight:600;cursor:pointer}
 .take{flex:none;min-height:44px;padding:0 14px;border:0;border-radius:12px;background:var(--accent);color:var(--on-accent);font-size:0.9375rem;font-weight:700;cursor:pointer}
-.free{display:flex;gap:10px;align-items:center;padding:12px;background:var(--raised);border:0;border-radius:12px}
+.free{display:flex;gap:10px;align-items:center;padding:12px;background:var(--raised);border:0;border-radius:12px;flex-wrap:wrap}
+.free .freitext{flex:1 1 10rem;font-size:0.9375rem;font-weight:600}
+.free .nimm{display:flex;align-items:center;gap:8px}
+.free .nimm b{min-width:1.4em;text-align:center;font-size:1.0625rem}
 .card{display:flex;flex-direction:column;gap:4px;padding:12px;background:var(--surface);border:1px solid var(--line);border-radius:12px;font-size:0.9375rem}
 .links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .lnk{display:flex;align-items:center;justify-content:center;min-height:48px;padding:4px 8px;border:1px solid var(--control-line);border-radius:12px;background:var(--surface);color:var(--ink);font-size:0.9375rem;font-weight:600;text-align:center;text-decoration:none;cursor:pointer}
@@ -754,9 +757,18 @@ function datumZeile(c, kurz) {
 }
 function preisZahl(t) { var m = String(t || "").match(/^\s*(\d+)(?:[.,](\d{1,2}))?\s*€?\s*$/); return m ? Number(m[1] + "." + (m[2] || "0")) : null; }
 function eur(n) { return Number(n).toLocaleString("de-DE", { style: "currency", currency: "EUR" }); }
+function postenVon(id) { var r = null; DATA.konzerte.forEach(function (c) { (c.posten || []).forEach(function (x) { if (x.id === id) r = x; }); }); return r; }
 function abrechnungDaten() {
   var pro = {};
   DATA.konzerte.forEach(function (c) {
+    // übernommene freie Tickets (03.12.): eigener Posten, Geld an den, von dem das Ticket kommt
+    (c.posten || []).forEach(function (x) {
+      var bekomme = x.glaeubiger === ME, anderer = bekomme ? x.schuldner : x.schuldner === ME ? x.glaeubiger : null; if (!anderer) return;
+      var y = pro[anderer] || (pro[anderer] = { wer: anderer, bekomme: [], schulde: [], offenB: 0, offenS: 0, erledigt: 0 });
+      var p = { pid: x.id, kuerzel: x.schuldner, karten: x.anzahl, betrag: x.betrag, bezahlt: x.bezahlt, bezahlt_gemeldet: x.bezahlt_gemeldet, von: x.glaeubiger };
+      y[bekomme ? "bekomme" : "schulde"].push({ c: c, p: p });
+      if (p.bezahlt) y.erledigt++; else if (bekomme) y.offenB += p.betrag || 0; else y.offenS += p.betrag || 0;
+    });
     c.leute.forEach(function (p) {
       if (!p.gekauft_von) return;
       var anderer = null, richtung = null;
@@ -1154,10 +1166,13 @@ function viewDetail(c) {
 function meinTicket(c, m, ticketsUrl) {
   var h = "", fremd = c.besteller && c.bestell_stand === "offen" && c.besteller !== ME, ichBest = c.besteller === ME && c.bestell_stand === "offen";
   var nachBest = c.bestell_stand === "bestellt", ja = !!(m && (m.status === "fix" || m.status === "geplant"));
-  // Karte frei bei anderen: nur zeigen, wenn ich noch keine habe
-  if (!(m && m.karte === "hab")) c.leute.filter(function (p) { return p.frei > 0 && p.kuerzel !== ME; }).forEach(function (p) {
-    h += '<div class="free"><span style="flex:1;font-size:0.9375rem;font-weight:600">' + esc(nameVon(p.kuerzel)) + " hat " + plural(p.frei, "Ticket", "Tickets") + ' frei</span>' +
-      '<button class="take" type="button" data-act="take" data-id="' + c.id + '" data-von="' + esc(p.kuerzel) + '">Nehm ich</button></div>';
+  // Freie Tickets anderer – immer, auch wenn ich schon eins habe (03.12.); Anzahl wie beim Bestellen, Geld an den, von dem es kommt
+  c.leute.filter(function (p) { return p.frei > 0 && p.kuerzel !== ME; }).forEach(function (p) {
+    var n = Math.min(p.frei, Math.max(1, (view.nimm && view.nimm[p.kuerzel]) || 1));
+    h += '<div class="free"><span class="freitext">' + esc(nameVon(p.kuerzel)) + " hat " + plural(p.frei, "Ticket", "Tickets") + " frei</span>" +
+      (p.frei > 1 ? '<span class="nimm"><button class="step" type="button" data-act="nimmn" data-k="' + esc(p.kuerzel) + '" data-v="-1" aria-label="Eins weniger">−</button><b>' + n +
+        '</b><button class="step" type="button" data-act="nimmn" data-k="' + esc(p.kuerzel) + '" data-v="1" aria-label="Eins mehr">+</button></span>' : "") +
+      '<button class="take" type="button" data-act="take" data-id="' + c.id + '" data-von="' + esc(p.kuerzel) + '" data-n="' + n + '">' + (p.frei > 1 ? n + " nehmen" : "Nehm ich") + "</button></div>";
   });
   // Ticket-Zeile nur, wenn ich ein Ticket habe (Georges 02.12. 21:26): „Ticket“ / „n Tickets“ + Quelle · Form (nur für mich).
   // Ohne Ticket (Vielleicht, Nein, Ja ohne Karte, ich bestelle gerade) steht direkt die Auswahl da.
@@ -1167,7 +1182,8 @@ function meinTicket(c, m, ticketsUrl) {
   if (!offen) {
     var nT = Math.max(1, m.karten || 1), lab = nT > 1 ? nT + " Tickets" : "Ticket";
     var erhalten = !!(m.bezahlt || m.bezahlt_gemeldet);   // „Bezahlt · Karte erhalten“ oder „Geld erhalten · Karte übergeben“ gehakt
-    var wo = [m.gekauft_von ? (erhalten ? "von " : "bei ") + nameVon(m.gekauft_von) : "", kaufText(m)].filter(Boolean).join(" · ");
+    var wo = [m.gekauft_von ? (erhalten ? "von " : "bei ") + nameVon(m.gekauft_von) : "", kaufText(m)].filter(Boolean)
+      .concat((c.posten || []).filter(function (x) { return x.schuldner === ME; }).map(function (x) { return x.anzahl + " von " + nameVon(x.glaeubiger); })).join(" · ");
     h += '<button type="button" class="ticket" data-act="ichauf"><span class="tk">' + esc(ME) + '</span><span class="tt">' +
       (wo ? '<i class="lb2">' + lab + "</i><b>" + esc(wo) + "</b>" : "<b>" + lab + "</b>") + '</span><span class="aend">Ändern</span></button>';
     return h + bestellBlock(c, m);
@@ -1194,7 +1210,7 @@ function meinTicket(c, m, ticketsUrl) {
     if (m.karte === "hab" && !m.gekauft_von) h += kaufFelder("mein", m.kauf_bei || "", m.kauf_form || "", "kaufort");
     if (m.karte === "selbst" || !m.karte) h += '<div class="zeile">' + (c.preis ? '<span class="meta">Preis ' + esc(c.preis) + "</span>" : "") + '<a class="tlink" href="' + esc(ticketsUrl) + '" target="_blank" rel="noopener noreferrer">Tickets ›</a></div>';
     if (m.karten > 1 || m.frei > 0 || view.begl) {
-      h += '<div class="steprow"><span>Begleitung (ohne App)</span><button class="step" type="button" data-act="anzahl" data-v="-1" aria-label="Eine Begleitung weniger">−</button><b>+' + (plaetze(m) - 1) + '</b><button class="step" type="button" data-act="anzahl" data-v="1" aria-label="Eine Begleitung mehr">+</button></div>';
+      h += '<div class="steprow"><span>Begleitung (ohne App)</span><button class="step" type="button" data-act="anzahl" data-v="-1" aria-label="Eine Begleitung weniger">−</button><b>' + (plaetze(m) - 1) + '</b><button class="step" type="button" data-act="anzahl" data-v="1" aria-label="Eine Begleitung mehr">+</button></div>';
       if (m.karte === "hab") h += '<div class="steprow"><span>Dazu frei für andere</span><button class="step" type="button" data-act="frei" data-v="-1" aria-label="Ein freies Ticket weniger">−</button><b>' + m.frei + '</b><button class="step" type="button" data-act="frei" data-v="1" aria-label="Ein freies Ticket mehr">+</button></div>';
     }
     var lk = [];
@@ -1318,12 +1334,16 @@ function viewMeins() {
       if (l.p.bezahlt && !view.alle) return "";
       var f = fmt(l.c.datum), id = l.c.id, k = esc(l.p.kuerzel);
       var betrag = l.p.betrag == null ? (bekomme ? "Betrag offen" : "Betrag noch offen") : (bekomme ? "bekommst " : "schuldest ") + eur(l.p.betrag);
-      var klein = bekomme && !l.p.bezahlt ? '<span class="klein meta"><button type="button" data-act="betrag" data-id="' + id + '" data-k="' + k + '" data-b="' + (l.p.betrag == null ? "" : l.p.betrag) + '">' + (l.p.betrag == null ? "Betrag eintragen" : "Betrag ändern") + '</button> · <button type="button" data-act="zurueck" data-id="' + id + '" data-k="' + k + '">zurücknehmen</button></span>' : "";
+      var pid = l.p.pid ? ' data-pid="' + esc(l.p.pid) + '"' : "", pa = l.p.pid ? "p" : "";
+      var klein = bekomme && !l.p.bezahlt ? '<span class="klein meta"><button type="button" data-act="' + pa + 'betrag" data-id="' + id + '" data-k="' + k + '"' + pid + ' data-b="' + (l.p.betrag == null ? "" : l.p.betrag) + '">' + (l.p.betrag == null ? "Betrag eintragen" : "Betrag ändern") + '</button> · <button type="button" data-act="' + pa + 'zurueck" data-id="' + id + '" data-k="' + k + '"' + pid + ">zurücknehmen</button></span>"
+        : l.p.pid && !l.p.bezahlt && !l.p.bezahlt_gemeldet ? '<span class="klein meta"><button type="button" data-act="pzurueck" data-id="' + id + '"' + pid + ">zurückgeben</button></span>" : "";
       var info = l.p.bezahlt_gemeldet && !l.p.bezahlt ? '<span class="klein meta">' + (bekomme ? esc(l.p.kuerzel) + " meldet: bezahlt · Ticket erhalten" : "gemeldet – wartet auf " + esc(x.wer)) + "</span>" : "";
       var knopf = l.p.bezahlt ? '<span class="tick fertig">✓ erledigt</span>'
-        : bekomme ? '<button class="tick" type="button" data-act="bezahlt" data-id="' + id + '" data-k="' + k + '" aria-pressed="false">Bezahlt · übergeben?</button>'
-        : '<button class="tick' + (l.p.bezahlt_gemeldet ? " on" : "") + '" type="button" data-act="melden" data-id="' + id + '" aria-pressed="' + !!l.p.bezahlt_gemeldet + '">' + (l.p.bezahlt_gemeldet ? "✓ Bezahlt · erhalten" : "Bezahlt · erhalten?") + "</button>";
-      return '<div class="money"><span class="what"><span>' + esc(l.c.band) + ' <span class="meta">· ' + f.day + ". " + f.mon + (l.p.karten > 1 ? " · " + l.p.karten + " Tickets" : "") + '</span></span><span class="betrag">' + betrag + "</span>" + info + klein + "</span>" + knopf + "</div>";
+        : bekomme ? '<button class="tick" type="button" data-act="' + pa + 'bezahlt" data-id="' + id + '" data-k="' + k + '"' + pid + ' aria-pressed="false">Bezahlt · übergeben?</button>'
+        : '<button class="tick' + (l.p.bezahlt_gemeldet ? " on" : "") + '" type="button" data-act="' + (pa ? "pmelden" : "melden") + '" data-id="' + id + '"' + pid + ' aria-pressed="' + !!l.p.bezahlt_gemeldet + '">' + (l.p.bezahlt_gemeldet ? "✓ Bezahlt · erhalten" : "Bezahlt · erhalten?") + "</button>";
+      var nK = l.p.pid ? l.p.karten : Math.max(1, (l.p.karten || 1) - (l.p.uebernommen || 0));   // übernommene Tickets zählen beim ursprünglichen Käufer nicht mit
+      var art = l.p.pid ? " · " + (nK > 1 ? nK + " Tickets" : "Ticket") + " übernommen" : (nK > 1 ? " · " + nK + " Tickets" : "");
+      return '<div class="money"><span class="what"><span>' + esc(l.c.band) + ' <span class="meta">· ' + f.day + ". " + f.mon + art + '</span></span><span class="betrag">' + betrag + "</span>" + info + klein + "</span>" + knopf + "</div>";
     }
     x.bekomme.forEach(function (l) { h += zeile(l, true); });
     x.schulde.forEach(function (l) { h += zeile(l, false); });
@@ -1811,10 +1831,30 @@ var A = {
     teilnahme(c, { karten: pl + f, frei: f }).then(render, fehler);
   },
   austragen: function () { var c = konzert(view.id); teilnahme(c, { status: null }).then(render, fehler); },
+  nimmn: function (d) {
+    var c = konzert(view.id), p = c.leute.filter(function (x) { return x.kuerzel === d.k; })[0]; if (!p) return;
+    view.nimm = view.nimm || {}; view.nimm[d.k] = Math.max(1, Math.min(p.frei, ((view.nimm[d.k] || 1) + Number(d.v)))); render();
+  },
   take: function (d) {
-    api("uebernehmen", { konzert_id: d.id, von: d.von, an: ME }).then(function () {
-      render(); toast("Ticket von " + nameVon(d.von) + " übernommen.\nBezahlen macht ihr direkt untereinander.");
-    }, function (e) { if (e.status === 409) { api("laden").then(render); toast("Das Ticket ist leider schon weg."); } else fehler(e); });
+    var n = Number(d.n) || 1;
+    api("uebernehmen", { konzert_id: d.id, von: d.von, an: ME, anzahl: n }).then(function () {
+      if (view.nimm) delete view.nimm[d.von];
+      render(); toast((n > 1 ? n + " Tickets" : "Ticket") + " von " + nameVon(d.von) + " übernommen.\nDas Geld bekommt " + nameVon(d.von) + " – steht unter „Meins“.");
+    }, function (e) { if (e.status === 409) { api("laden").then(render); toast(n > 1 ? "So viele sind leider nicht mehr frei." : "Das Ticket ist leider schon weg."); } else fehler(e); });
+  },
+  pbezahlt: function (d) { var x = postenVon(d.pid); if (x) api("posten_bezahlt", { konzert_id: d.id, id: d.pid, bezahlt: !x.bezahlt }).then(render, fehler); },
+  pmelden: function (d) { var x = postenVon(d.pid); if (x) api("posten_melden", { konzert_id: d.id, id: d.pid, gemeldet: !x.bezahlt_gemeldet }).then(render, fehler); },
+  pbetrag: function (d) {
+    var v = prompt("Betrag in € (alle übernommenen Tickets zusammen):", d.b ? String(d.b).replace(".", ",") : "");
+    if (v === null) return;
+    v = v.trim().replace(",", ".").replace("€", "").trim();
+    if (v && !/^\d+(\.\d{1,2})?$/.test(v)) { toast("Bitte als Zahl, z. B. 61,80."); return; }
+    api("posten_betrag", { konzert_id: d.id, id: d.pid, betrag: v || null }).then(render, fehler);
+  },
+  pzurueck: function (d) {
+    var c = konzert(d.id), x = postenVon(d.pid); if (!x) return;
+    if (!confirm(plural(x.anzahl, "Ticket", "Tickets") + " bei „" + c.band + "“ zurückgeben? Sie sind dann wieder bei " + nameVon(x.glaeubiger) + " frei.")) return;
+    api("posten_zurueck", { konzert_id: d.id, id: d.pid }).then(function () { render(); toast("Zurückgegeben."); }, fehler);
   },
   teilen: function (d) {
     var c = konzert(d.id), f = fmt(c.datum);
