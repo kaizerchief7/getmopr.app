@@ -358,3 +358,85 @@ table.stab th:hover .griff::after, table.stab th .griff:hover::after { backgroun
 .wc.gew.pa, .wc.gew.pb { background: rgba(233,178,63,.10); box-shadow: none; }
 .wd-werkzeug label:not(.wd-q) { flex: 1 1 110px; min-width: 0; }
 .wd-werkzeug label:not(.wd-q) select, .wd-werkzeug label:not(.wd-q) input { width: 100%; }
+
+/* ---------- Einräumen geführt (03.12. 09:14) ---------- */
+.ew { display: grid; grid-template-rows: auto 1fr auto; height: 100%; min-height: 0; font-size: 18px; }
+.ew-kopf:empty, .ew-fuss:empty { display: none; }
+.ew-kopf { display: flex; align-items: center; gap: 18px; padding: 12px 28px; border-bottom: 1px solid var(--line); background: var(--surface); flex-wrap: wrap; }
+.ew-weg { font-size: 15px; white-space: nowrap; }
+.ew-ttl { font: 800 22px "Archivo XC", sans-serif; text-transform: uppercase; letter-spacing: .04em; }
+.ew-schritte { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; flex-wrap: wrap; }
+.ew-schritte button { display: flex; align-items: center; gap: 8px; background: none; border: 1px solid transparent; border-radius: 999px; padding: 6px 14px 6px 6px; color: var(--muted); cursor: pointer;
+  font: 800 17px "Archivo XC", sans-serif; letter-spacing: .04em; text-transform: uppercase; }
+.ew-schritte button:hover { border-color: var(--line); color: var(--text); }
+.ew-schritte .n { width: 28px; height: 28px; border-radius: 50%; display: grid; place-content: center; background: var(--raised); font-size: 15px; }
+.ew-schritte .ok { color: var(--text); }
+.ew-schritte .ok .n { background: var(--mustard); color: var(--on-accent); }
+.ew-schritte .jetzt { color: var(--text); border-color: var(--mustard); background: rgba(233,178,63,.12); }
+.ew-schritte .jetzt .n { background: var(--accent, #C8613A); color: #fff; }
+.ew-body { max-width: 1040px; margin: 0 auto; width: 100%; padding: 30px 32px 40px; font-size: 18px; }
+.ew-body.breit { max-width: none; margin: 0; }
+.ew-fuss { display: flex; justify-content: space-between; align-items: center; padding: 12px 28px; border-top: 1px solid var(--line); background: var(--surface); }
+.ew-fuss .btn { font-size: 17px; padding: 11px 24px; }
+.ew-fuss .btn.primary { width: auto; }
+.ew-pos { font: 700 14px "Courier Prime", monospace; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.ew h1 { font: 800 46px/1.05 "Archivo XC", sans-serif; margin: 0 0 8px; letter-spacing: .01em; }
+.ew-lead { font-size: 20px; color: var(--muted); margin: 0 0 22px; max-width: 760px; line-height: 1.4; }
+.ew-lead b { color: var(--text); }
+.ew-start h3 { display: flex; align-items: center; gap: 12px; font: 800 26px "Archivo XC", sans-serif; margin: 26px 0 12px; }
+.ew-start .nr { width: 34px; height: 34px; border-radius: 50%; display: grid; place-content: center; background: var(--mustard); color: var(--on-accent); font-size: 19px; }
+.ew-karten { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.ew-karte { text-align: left; display: flex; flex-direction: column; gap: 8px; padding: 18px 20px; border-radius: 12px; border: 2px solid var(--line); background: var(--surface); color: var(--text); cursor: pointer; }
+.ew-karte:hover { border-color: var(--kraft200); }
+.ew-karte .t { font: 800 24px "Archivo XC", sans-serif; }
+.ew-karte .x { font-size: 16px; color: var(--muted); line-height: 1.35; }
+.ew-karte.on { border-color: var(--mustard); background: linear-gradient(var(--kraft200), var(--kraft300)); color: var(--kraft-ink); box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+.ew-karte.on .x { color: var(--kraft-ink); opacity: .85; }
+.ew-los { margin-top: 30px; padding: 22px 24px; border-radius: 12px; background: rgba(233,178,63,.10); border: 1px solid var(--mustard); display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; }
+.ew-pfad { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font: 700 16px "Courier Prime", monospace; letter-spacing: .06em; text-transform: uppercase; }
+.ew-pfad .ok { color: var(--mustard); }
+.ew-pfad i { color: var(--muted); font-style: normal; }
+.btn.gross { font-size: 20px !important; padding: 15px 30px !important; }
+.btn.primary.gross { width: auto; }
+.ew-frei { margin-top: 26px; font-size: 16px; }
+.ew-seite { display: flex; flex-direction: column; gap: 14px; align-items: flex-start; }
+.ew-status { display: flex; align-items: center; gap: 12px; font-size: 19px; padding: 14px 18px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); }
+.ew-status span { width: 30px; height: 30px; border-radius: 50%; display: grid; place-content: center; background: var(--raised); color: var(--muted); flex: none; }
+.ew-status.ok span { background: var(--mustard); color: var(--on-accent); }
+.ew-regale { display: flex; flex-direction: column; gap: 8px; }
+.ew-raum { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; }
+.ew-raum b { font: 800 20px "Archivo XC", sans-serif; text-transform: uppercase; min-width: 160px; }
+.ew-raum span { font-size: 17px; }
+.ew-raum i { font: normal 700 13px "Courier Prime", monospace; color: var(--muted); }
+.ew-iphone { padding: 20px 22px; border-radius: 12px; border: 1px dashed var(--kraft200); }
+.ew-weg2 { font-size: 22px; }
+.ew-fertig { align-items: center; text-align: center; margin-top: 40px; }
+.ew-fertig .ew-lead { margin-left: auto; margin-right: auto; }
+.ew-haken { width: 120px; height: 120px; border-radius: 50%; display: grid; place-content: center; background: var(--mustard); color: var(--on-accent); font: 800 40px "Archivo XC", sans-serif; }
+.ew-ordkopf h1 { margin-bottom: 10px; }
+.ew-ordwahl { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.ew-ordwahl > span { font: 700 14px "Courier Prime", monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.chip.gross { font-size: 17px; padding: 9px 18px; }
+.ew-ordkopf .ew-lead { font-size: 17px; margin-bottom: 4px; }
+/* Fach für Fach */
+.ff { display: grid; grid-template-columns: minmax(0, 1fr) minmax(380px, 520px); gap: 28px; width: 100%; }
+.ff-links { display: flex; flex-direction: column; gap: 12px; }
+.ff-rechts { display: flex; flex-direction: column; gap: 12px; }
+.ff-fach { align-self: flex-start; font: 800 44px "Archivo XC", sans-serif; background: linear-gradient(var(--kraft200), var(--kraft300)); color: var(--kraft-ink); padding: 4px 18px; transform: rotate(-2deg); box-shadow: 0 4px 12px rgba(0,0,0,.4); }
+.ff-frage { font-size: 19px; }
+.ff #ff-in { font-size: 20px; padding: 12px 14px; max-width: none; width: 100%; }
+.ff-liste { margin: 0; padding-left: 26px; display: flex; flex-direction: column; gap: 6px; font-size: 17px; }
+.ff-liste li { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: baseline; }
+/* Plattenwand: Spalte rechts ziehbar */
+.wandmodus .wd, .wd { grid-template-columns: minmax(0, 1fr) 10px var(--wdr, 470px); gap: 12px; }
+.wd-trenner { cursor: col-resize; position: relative; }
+.wd-trenner::after { content: ""; position: absolute; left: 4px; top: 0; bottom: 0; width: 2px; background: var(--line); border-radius: 2px; }
+.wd-trenner:hover::after, .wd-trenner.zieht::after { background: var(--mustard); width: 3px; }
+.wandmodus h1 { font-size: 34px; margin-bottom: 4px; }
+.wandmodus .dc-karte.ergebnis { padding: 8px 14px; flex-direction: row; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.wandmodus .dc-karte.ergebnis p { font-size: 15px; }
+.wandmodus .dc-karte.ergebnis .btn { font-size: 14px; padding: 6px 12px; }
+.wandmodus .ew-ordkopf .ew-lead { margin-bottom: 0; }
+.ew-body .fg-regal label { font-size: 18px; }
+.ew-body .fg-regal input[type=checkbox] { transform: scale(1.35); margin-right: 8px; }
+.ew-body .fg-zeile label, .ew-body .fg-zeile > span { font-size: 15px; }
