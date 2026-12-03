@@ -154,6 +154,7 @@ h1.brand{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:2.125rem;
 .free .freitext{flex:1 1 10rem;font-size:0.9375rem;font-weight:600}
 .free .nimm{display:flex;align-items:center;gap:8px}
 .free .nimm b{min-width:1.4em;text-align:center;font-size:1.0625rem}
+.fld.begl .lbl i{font-style:normal;font-weight:400;opacity:.7}
 .card{display:flex;flex-direction:column;gap:4px;padding:12px;background:var(--surface);border:1px solid var(--line);border-radius:12px;font-size:0.9375rem}
 .links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .lnk{display:flex;align-items:center;justify-content:center;min-height:48px;padding:4px 8px;border:1px solid var(--control-line);border-radius:12px;background:var(--surface);color:var(--ink);font-size:0.9375rem;font-weight:600;text-align:center;text-decoration:none;cursor:pointer}
@@ -1183,7 +1184,8 @@ function meinTicket(c, m, ticketsUrl) {
     var nT = Math.max(1, m.karten || 1), lab = nT > 1 ? nT + " Tickets" : "Ticket";
     var erhalten = !!(m.bezahlt || m.bezahlt_gemeldet);   // „Bezahlt · Karte erhalten“ oder „Geld erhalten · Karte übergeben“ gehakt
     var wo = [m.gekauft_von ? (erhalten ? "von " : "bei ") + nameVon(m.gekauft_von) : "", kaufText(m)].filter(Boolean)
-      .concat((c.posten || []).filter(function (x) { return x.schuldner === ME; }).map(function (x) { return x.anzahl + " von " + nameVon(x.glaeubiger); })).join(" · ");
+      .concat((c.posten || []).filter(function (x) { return x.schuldner === ME; }).map(function (x) { return x.anzahl + " von " + nameVon(x.glaeubiger); }))
+      .concat(m.begleit_notiz ? ["mit " + m.begleit_notiz] : []).join(" · ");
     h += '<button type="button" class="ticket" data-act="ichauf"><span class="tk">' + esc(ME) + '</span><span class="tt">' +
       (wo ? '<i class="lb2">' + lab + "</i><b>" + esc(wo) + "</b>" : "<b>" + lab + "</b>") + '</span><span class="aend">Ändern</span></button>';
     return h + bestellBlock(c, m);
@@ -1211,6 +1213,7 @@ function meinTicket(c, m, ticketsUrl) {
     if (m.karte === "selbst" || !m.karte) h += '<div class="zeile">' + (c.preis ? '<span class="meta">Preis ' + esc(c.preis) + "</span>" : "") + '<a class="tlink" href="' + esc(ticketsUrl) + '" target="_blank" rel="noopener noreferrer">Tickets ›</a></div>';
     if (m.karten > 1 || m.frei > 0 || view.begl) {
       h += '<div class="steprow"><span>Begleitung (ohne App)</span><button class="step" type="button" data-act="anzahl" data-v="-1" aria-label="Eine Begleitung weniger">−</button><b>' + (plaetze(m) - 1) + '</b><button class="step" type="button" data-act="anzahl" data-v="1" aria-label="Eine Begleitung mehr">+</button></div>';
+      if (plaetze(m) > 1) h += '<label class="fld begl"><span class="lbl">Wer kommt mit? <i>· sieht nur du</i></span><input id="beglnotiz" data-chg="beglnotiz" maxlength="80" autocomplete="off" placeholder="z. B. Anna, Tom" value="' + esc(m.begleit_notiz || "") + '"></label>';
       if (m.karte === "hab") h += '<div class="steprow"><span>Dazu frei für andere</span><button class="step" type="button" data-act="frei" data-v="-1" aria-label="Ein freies Ticket weniger">−</button><b>' + m.frei + '</b><button class="step" type="button" data-act="frei" data-v="1" aria-label="Ein freies Ticket mehr">+</button></div>';
     }
     var lk = [];
@@ -1280,6 +1283,7 @@ document.addEventListener("keydown", function (e) {
 document.addEventListener("change", function (e) {
   var art = e.target && e.target.getAttribute && e.target.getAttribute("data-chg");
   if (art === "merk") { view.merk = view.merk || {}; view.merk[e.target.id] = e.target.value; return; }
+  if (art === "beglnotiz") { var cb = konzert(view.id); if (cb) api("begleit_notiz", { konzert_id: cb.id, text: e.target.value.trim() || null }).then(function () { render(); toast("Gemerkt – sieht nur du."); }, fehler); return; }
   if (art !== "kaufort") return;
   var c = konzert(view.id);
   if (c) teilnahme(c, { kauf_bei: document.getElementById("meinbei").value || null, kauf_form: document.getElementById("meinform").value || null }).then(render, fehler);
