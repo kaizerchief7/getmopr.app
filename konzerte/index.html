@@ -340,17 +340,10 @@ h2.showname{background-image:radial-gradient(rgba(43,26,18,.09) 1px,transparent 
 .twahlzu{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 12px 8px 40px;background:#F7E7BE}
 .pills{display:flex;flex-wrap:wrap;gap:6px}
 .pill{min-height:44px;padding:0 14px;border:1px solid var(--control-line);border-radius:999px;background:var(--surface);font-size:0.9375rem;font-weight:600;white-space:nowrap;cursor:pointer}
-.pill.on{background:var(--senf);border-color:var(--senf)}
 .tsatz{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;font-size:0.9375rem;color:var(--muted)}
 .tsatz b{color:var(--ink)}
 .tsatz .pill{min-height:40px;padding:0 12px;font-size:0.875rem}
 .steprow .nb{font-size:1rem}
-.tfelder{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--control-line);border-radius:10px;overflow:hidden}
-.tfelder div{display:flex;flex-direction:column;align-items:center;padding:6px 4px;border-left:1px dashed var(--line);min-width:0}
-.tfelder div:first-child{border-left:0}
-.tfelder i{font-style:normal;font-size:0.6875rem;font-weight:700;letter-spacing:.02em;text-transform:uppercase;color:var(--muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tfelder b{font-family:ArchivoXC,"Arial Narrow",sans-serif;font-size:1.75rem;line-height:1.1}
-.tfelder .frei b{color:var(--petrol)}
 .tpreis,.twer{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:0.9375rem}
 .tpreis>span:first-child,.twer>span:first-child{font-weight:600}
 .tpreis input{width:5.5em;min-height:44px;padding:0 10px;border:1px solid var(--control-line);border-radius:10px;background:var(--surface);font-size:1rem;text-align:right}
@@ -659,7 +652,7 @@ function api(action, payload, still) {
   if (ME && PIN) { h["x-wer"] = ME; h["x-pin"] = PIN; }
   return fetch(FN, { method: "POST", headers: h, body: JSON.stringify(body) })
     .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var e = new Error(j.fehler || "Fehler " + r.status); e.status = r.status; e.code = j.code || ""; throw e; } return j; }); })
-    .then(function (j) { mischen(j); meldePush(action, payload || {}); return j; })
+    .then(function (j) { mischen(j); if (j.konzerte && j.freunde) standMerken(j); meldePush(action, payload || {}); return j; })
     .finally(function () { if (!still) { busy = false; document.body.classList.remove("busy"); } });
 }
 // Für Antworten ohne Liste (z. B. Statistik): kein Sperren der Seite, DATA bleibt unverändert
@@ -1231,12 +1224,12 @@ function meinTicket(c, m, ticketsUrl) {
       (wo ? '<i class="lb2">' + lab + "</i><b>" + esc(wo) + "</b>" : "<b>" + lab + "</b>") + '</span><span class="aend">Ändern</span></button>';
     return h + bestellBlock(c, m);
   }
-  return h + ticketGross(c, m, ticketsUrl, { fremd: fremd, ichBest: ichBest, nachBest: nachBest, ja: ja, hatTicket: hatTicket });
+  var tg = ticketGross(c, m, ticketsUrl, { fremd: fremd, ichBest: ichBest, nachBest: nachBest, ja: ja, hatTicket: hatTicket });
+  return h + tg + (fremd || tg.indexOf('id="bestellform"') >= 0 ? "" : bestellBlock(c, m));
 }
 
 // Mein Ticket aufgeklappt (04.12.): dasselbe Ticket wie die Zeile, nur größer – Abriss oben (Kürzel, Stand, Fertig), Perforation, darunter die Fragen.
-// Variante A „Liste“, B „Kompakt“ (Test; nach Georges' Wahl bleibt eine).
-function variante() { return load("variante") === "b" ? "b" : "a"; }
+// Georges 04.12.: Variante A „Liste“.
 function ticketKopf(c, m, hatTicket) {
   var t = "Noch kein Ticket";
   if (hatTicket) {
@@ -1250,13 +1243,9 @@ function ticketKopf(c, m, hatTicket) {
     (hatTicket ? '<button type="button" class="aend" data-act="ichzu">Fertig</button>' : "") + "</div>";
 }
 // Tickets ohne Rechnen: Summe, davon Begleitung, davon frei – Knöpfe verschieben, die Summe stimmt immer
-function ticketZaehler(m, v) {
+function ticketZaehler(m) {
   var T = Math.max(1, m.karten || 1), fr = m.frei || 0, bg = Math.max(0, T - 1 - fr);
   var aktion = (bg > 0 ? '<button type="button" class="pill" data-act="tfrei">1 freigeben</button>' : "") + (fr > 0 ? '<button type="button" class="pill" data-act="tzurueck">1 zurückholen</button>' : "");
-  if (v === "b") {
-    return '<div class="tfelder"><div><i>Tickets</i><b>' + T + '</b></div><div><i>Begleitung</i><b>' + bg + '</b></div><div' + (fr ? ' class="frei"' : "") + '><i>Frei</i><b>' + fr + "</b></div></div>" +
-      '<div class="pills"><button type="button" class="pill" data-act="tplus">+ Nachgekauft</button>' + (T > 1 ? '<button type="button" class="pill" data-act="tminus">− 1 weniger</button>' : "") + aktion + "</div>";
-  }
   return '<div class="steprow"><span><b class="nb">Meine Tickets</b></span><button class="step" type="button" data-act="tminus" aria-label="Ein Ticket weniger"' + (T > 1 ? "" : " disabled") + '>−</button><b>' + T +
     '</b><button class="step" type="button" data-act="tplus" aria-label="Ein Ticket mehr (nachgekauft)">+</button></div>' +
     '<div class="tsatz"><span>1 für dich' + (bg ? " · " + plural(bg, "Begleitung", "Begleitungen") : "") + (fr ? " · <b>" + fr + " frei</b>" : "") + "</span>" + (aktion ? '<span class="pills">' + aktion + "</span>" : "") + "</div>";
@@ -1274,7 +1263,7 @@ function preisZeile(c, m) {
 function werZeile(m) { return '<label class="twer"><span>Wer kommt mit?</span><input id="beglnotiz" data-chg="beglnotiz" maxlength="80" autocomplete="off" placeholder="z. B. Anna, Tom" value="' + esc(m.begleit_notiz || "") + '"><i>nur du</i></label>'; }
 function euroText(n) { return (Math.round(n * 100) / 100).toFixed(2).replace(".", ",").replace(",00", "") + " €"; }
 function ticketGross(c, m, ticketsUrl, o) {
-  var v = variante(), h = '<section class="tbig v' + v + '">' + ticketKopf(c, m, o.hatTicket) + '<div class="tbkoerper">';
+  var h = '<section class="tbig">' + ticketKopf(c, m, o.hatTicket) + '<div class="tbkoerper">';
   h += '<div class="tfrage"><span class="over">Gehst du hin?</span><div class="segs">';
   [["fix", "Ja"], ["eventuell", "Vielleicht"], ["nein", "Nein"]].forEach(function (x) {
     var on = !!(m && (m.status === x[0] || (x[0] === "fix" && o.ja)));
@@ -1286,16 +1275,16 @@ function ticketGross(c, m, ticketsUrl, o) {
       : o.nachBest ? [["selbst", "Hol mir selbst eins"], ["hab", "Hab schon eins"]]
       : [["bestell", "Ich bestell für alle"], ["mit", "Bestellt mir eins mit"], ["selbst", "Hol mir selbst eins"], ["hab", "Hab schon eins"]];
     var tl = '<a class="tlink" href="' + esc(ticketsUrl) + '" target="_blank" rel="noopener noreferrer">Tickets ›</a>';
-    h += '<div class="tfrage"><span class="over">Dein Ticket</span><div class="' + (v === "b" ? "pills" : "twliste") + '" role="radiogroup">' + opt.map(function (x) {
+    h += '<div class="tfrage"><span class="over">Dein Ticket</span><div class="twliste" role="radiogroup">' + opt.map(function (x) {
       var on = x[0] === "bestell" ? (o.ichBest || !!view.bestellForm) : (!o.ichBest && !view.bestellForm && m.karte === x[0]);
-      return '<button type="button" role="radio" class="' + (v === "b" ? "pill" : "twahl") + (on ? " on" : "") + '" data-act="karte" data-v="' + x[0] + '" aria-checked="' + on + '">' + esc(x[1]) + "</button>" +
-        (v === "a" && on && x[0] === "selbst" ? '<span class="twahlzu">' + (c.preis ? '<span class="meta">' + esc(c.preis) + "</span>" : "") + tl + "</span>" : "");
-    }).join("") + "</div>" + (v === "b" && m.karte === "selbst" && !view.bestellForm ? '<div class="zeile">' + (c.preis ? '<span class="meta">Preis ' + esc(c.preis) + "</span>" : "") + tl + "</div>" : "") + "</div>";
+      return '<button type="button" role="radio" class="twahl' + (on ? " on" : "") + '" data-act="karte" data-v="' + x[0] + '" aria-checked="' + on + '">' + esc(x[1]) + "</button>" +
+        (on && x[0] === "selbst" ? '<span class="twahlzu">' + (c.preis ? '<span class="meta">' + esc(c.preis) + "</span>" : "") + tl + "</span>" : "");
+    }).join("") + "</div></div>";
     if (view.bestellForm && !c.besteller || view.bestellForm && c.bestell_stand === "nicht") return h + bestellFormular() + "</div></section>";
     if (o.nachBest && c.besteller !== ME && m.karte !== "hab") h += '<span class="hint">' + esc(nameVon(c.besteller)) + " hat schon bestellt – frag nach einem freien Ticket.</span>";
     if (m.karte === "mit" && !o.fremd) h += '<span class="hint">Sobald jemand für alle bestellt, stehst du auf seinem Zettel.</span>';
     if (m.karte === "hab") {
-      h += '<div class="tfrage"><span class="over">Tickets</span>' + ticketZaehler(m, v) + "</div>";
+      h += '<div class="tfrage"><span class="over">Tickets</span>' + ticketZaehler(m) + "</div>";
       if (plaetze(m) > 1) h += werZeile(m);
       if (!m.gekauft_von) h += kaufFelder("mein", m.kauf_bei || "", m.kauf_form || "", "kaufort");
       h += preisZeile(c, m);
@@ -1368,11 +1357,11 @@ document.addEventListener("keydown", function (e) {
 document.addEventListener("change", function (e) {
   var art = e.target && e.target.getAttribute && e.target.getAttribute("data-chg");
   if (art === "merk") { view.merk = view.merk || {}; view.merk[e.target.id] = e.target.value; return; }
-  if (art === "beglnotiz") { var cb = konzert(view.id); if (cb) api("begleit_notiz", { konzert_id: cb.id, text: e.target.value.trim() || null }).then(function () { render(); toast("Gemerkt – sieht nur du."); }, fehler); return; }
-  if (art === "preisje") { var cp = konzert(view.id); if (cp) api("mein_preis", { konzert_id: cp.id, preis: e.target.value.trim() || null }).then(render, fehler); return; }
+  if (art === "beglnotiz") { var cb = konzert(view.id); if (cb) api("begleit_notiz", { konzert_id: cb.id, text: e.target.value.trim() || null }, true).then(function () { render(); toast("Gemerkt – sieht nur du."); }, fehler); return; }
+  if (art === "preisje") { var cp = konzert(view.id); if (cp) api("mein_preis", { konzert_id: cp.id, preis: e.target.value.trim() || null }, true).then(render, fehler); return; }
   if (art !== "kaufort") return;
   var c = konzert(view.id);
-  if (c) teilnahme(c, { kauf_bei: document.getElementById("meinbei").value || null, kauf_form: document.getElementById("meinform").value || null }).then(render, fehler);
+  if (c) teilnahme(c, { kauf_bei: document.getElementById("meinbei").value || null, kauf_form: document.getElementById("meinform").value || null }, true).then(render, fehler);
 });
 document.addEventListener("input", function (e) { if (e.target && e.target.name === "band") bandVorschlaege(e.target.value); });
 
@@ -1595,10 +1584,11 @@ function gehe(screen, id) {
 }
 window.addEventListener("popstate", function () { if (view.screen !== "list") { view.screen = "list"; render(); zurListe(); } });
 
-function teilnahme(c, neu) {
+// still = beim Verlassen eines Feldes speichern, ohne die Seite zu sperren (sonst geht der nächste Tipp, z. B. „Fertig“, ins Leere – 04.12.)
+function teilnahme(c, neu, still) {
   var m = mein(c) || {};
   var p = Object.assign({ konzert_id: c.id, kuerzel: ME, status: m.status || null, karten: m.karten || 1, karte: m.karte || "", frei: m.frei || 0, von: m.von || null }, neu);
-  return api("teilnahme", p);
+  return api("teilnahme", p, still);
 }
 function teilen(text, url) {
   if (navigator.share) {
@@ -2025,21 +2015,28 @@ document.addEventListener("paste", function (e) {
 function start() {
   KEY = leseSchluessel(); ME = load("me"); PIN = load("pin"); view.nurMeine = load("nurmeine") === "1";
   store("besuche", String(Number(load("besuche") || 0) + 1));
+  // 04.12.: letzte Liste sofort zeigen (nur auf diesem Gerät gemerkt), frischer Stand kommt im Hintergrund
+  if (KEY && !DATA) { try { var ca = JSON.parse(load("stand") || "null"); if (ca && ca.k === KEY && ca.ich === ME && ca.d) { mischen(ca.d); DATA.alt = true; } } catch (e) {} }
   render();
   if (!KEY || FN.indexOf("PROJEKT") >= 0) return;
-  api("laden").then(function () {
+  api("laden", null, !!DATA).then(function () {
     if (ME && !DATA.freunde.some(function (f) { return f.kuerzel === ME; })) { ME = null; store("me", null); }
     if (ME && PIN && DATA.ich !== ME) { PIN = null; store("pin", null); }
     // K3: Direkt-Link aufs Konzert (…#k=…&c=<id>)
     var cm = location.hash.match(/[&#]c=([0-9a-f-]{36})/i);
     if (cm && ME && konzert(cm[1])) { view.listY = 0; gehe("detail", cm[1]); }
-    else render();
+    else if (!eingabeOffen()) render();
     if (cm) { try { history.replaceState(history.state, "", location.pathname + "#k=" + KEY); } catch (e) {} }
     setlistAuto();
   }, function (e) {
-    if (e.status === 401) { fehler(e); return; }
+    if (e.status === 401) { store("stand", null); fehler(e); return; }
+    if (DATA && DATA.alt) { toast("Gerade keine Verbindung – du siehst den letzten Stand."); return; }
     document.getElementById("app").innerHTML = '<div class="msg"><h1>Konzerte</h1><p>Gerade keine Verbindung.</p><button class="secondary" type="button" onclick="start()">Nochmal versuchen</button></div>';
   });
+}
+function standMerken(j) {
+  // nur die Liste (ohne Archiv), damit der Speicher klein bleibt; beim Abmelden/Fehler 401 wird er gelöscht
+  try { store("stand", JSON.stringify({ k: KEY, ich: ME, am: Date.now(), d: { ab: j.ab, aeltere: j.aeltere, jahre: j.jahre, konzerte: j.konzerte, freunde: j.freunde, ich: j.ich } })); } catch (e) {}
 }
 // K1: nicht neu zeichnen, solange jemand gerade etwas eintippt (Notiz, Betrag …)
 function eingabeOffen() {
