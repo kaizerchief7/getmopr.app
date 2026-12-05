@@ -440,3 +440,29 @@ table.stab th:hover .griff::after, table.stab th .griff:hover::after { backgroun
 .ew-body .fg-regal label { font-size: 18px; }
 .ew-body .fg-regal input[type=checkbox] { transform: scale(1.35); margin-right: 8px; }
 .ew-body .fg-zeile label, .ew-body .fg-zeile > span { font-size: 15px; }
+
+/* 05.12. Quelle groß und sichtbar, Prüf-Schritt nach dem Einräumen */
+.wd-qkarte{display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:6px 14px;margin:0 0 10px;padding:12px 16px;border-radius:12px;background:var(--surface,#163437);border:2px solid var(--senf,#D9A441)}
+.wd-qkarte .lb{font-family:"Courier Prime",monospace;font-size:13px;letter-spacing:.08em;text-transform:uppercase;opacity:.75}
+.wd-qkarte .qn{font-size:22px;line-height:1.2}
+.wd-qkarte .qz{font-family:"Courier Prime",monospace;font-size:17px}
+.wd-qkarte.umr{border-color:#E07A3A}
+.wd-qkarte.qleer{border-style:dashed;opacity:.9}
+.wd-qliste{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin:0 0 12px;padding:12px;border-radius:12px;background:rgba(0,0,0,.18)}
+.wd-qgr h4{margin:0 0 6px;font-family:"Courier Prime",monospace;font-size:13px;letter-spacing:.06em;text-transform:uppercase;opacity:.75}
+.wd-qgr.alles{grid-column:1/-1;border-top:1px dashed rgba(255,255,255,.25);padding-top:10px}
+.wd-qk{display:flex;justify-content:space-between;gap:10px;width:100%;margin:0 0 6px;padding:10px 12px;border-radius:9px;border:1px solid rgba(255,255,255,.18);background:transparent;color:inherit;font-size:16px;text-align:left;cursor:pointer}
+.wd-qk:hover{border-color:var(--senf,#D9A441)}
+.wd-qk.on{background:var(--senf,#D9A441);color:#10292B;border-color:var(--senf,#D9A441)}
+.wd-qgr.alles .wd-qk{border-color:#E07A3A}
+.wd-pruef{margin:0 0 12px;padding:14px 16px;border-radius:12px;background:#F3E6C8;color:#10292B}
+.wd-pruef h3{margin:0 0 6px;font-size:20px}
+.wd-pruef .ee-tab td,.wd-pruef .ee-tab th{color:#10292B}
+.streifen.umr{background:#E07A3A;color:#10292B}
+.wd-pruef .ee-tab thead tr,.wd-pruef .ee-tab th{background:transparent;color:#4d5f60;font-size:13px}
+.wd-pruef .ee-tab td{font-size:16px}
+.wd-pruef .muted{color:#4d5f60;opacity:1}
+.wd-pruef .btn.klein{background:#10292B;color:#F3E6C8;border-color:#10292B;font-size:14px}
+.wd-pruef .reihe{margin-top:10px}
+.wd-links>.leertext{font-size:18px;padding:18px 4px}
+.wd-qkarte,.wd-qliste,.wd-pruef{flex:none}
