@@ -230,6 +230,7 @@ body.busy #app{opacity:.6;pointer-events:none}
 .setlist .rolle{display:inline-block;vertical-align:middle;margin-left:8px;font-family:Archivo,sans-serif;font-size:0.6875rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--petrol);border:1.5px solid var(--petrol);border-radius:4px;padding:1px 5px}
 .setlist .lustage{font-family:Archivo,sans-serif;text-transform:none;letter-spacing:0;font-weight:400}
 .setlist .sltag{margin-top:6px}.setlist .sltag:first-of-type{margin-top:0}
+.zeile .slquelle{margin-left:auto;align-self:center;font-family:Archivo,sans-serif;font-size:0.75rem;color:var(--muted)}
 .setlist .slquelle{display:block;margin-top:6px;text-align:right;font-family:Archivo,sans-serif;font-size:0.75rem;color:var(--muted);text-decoration:none}
 .luzeile .mini{display:inline-flex;align-items:center;text-decoration:none}
 .date b.rng{font-size:1.25rem;white-space:nowrap}
@@ -1153,7 +1154,8 @@ function viewDetail(c) {
 
   // ---- Line-up direkt unter dem Kopf: auf dem Weg zum Konzert das Spannendste
   h += lineupHtml(c, past);
-  if (past && !(c.bands || []).length && !c.festival) h += '<div class="zeile">' + tl(c.setlist_url ? "Setlist ansehen ›" : "Setlist suchen ›", c.setlist_url || "https://www.setlist.fm/search?query=" + enc(c.band + " " + c.datum.slice(0, 4)), "stark") + "</div>";
+  if (past && !(c.bands || []).length && !c.festival) h += '<div class="zeile">' + tl(c.setlist_url ? "Setlist ansehen ›" : "Setlist suchen ›", c.setlist_url || "https://www.setlist.fm/search?query=" + enc(c.band + " " + c.datum.slice(0, 4)), "stark") +
+    (c.setlist_url ? '<span class="slquelle">Setlists: setlist.fm</span>' : "") + "</div>";   // 06.12.: Quellenhinweis auch ohne Line-up
 
   // ---- Mein Ticket
   if (!past) h += meinTicket(c, m, ticketsUrl);
