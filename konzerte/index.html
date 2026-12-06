@@ -783,11 +783,13 @@ function lineupHtml(c, past) {
     if (c.festival && b.tag !== tag) { tag = b.tag; var f = fmt(tag); h += '<span class="lbl sltag">' + f.wd + " " + f.day + ". " + f.mon + "</span>"; }
     var vorbei = b.tag < t, url = b.setlist_url || (vorbei ? "https://www.setlist.fm/search?query=" + enc(b.band + " " + b.tag.slice(0, 4)) : "");
     h += '<div class="luzeile">' + (mitZeit ? '<span class="meta zeit">' + esc(b.beginn || "") + "</span>" : "") + '<span class="luband' + (b.haupt ? " haupt" : "") + '">' + esc(b.band) + (c.festival ? "" : '<span class="rolle">' + (b.haupt ? "Headliner" : "Support") + "</span>") + (b.buehne ? '<span class="meta lustage">' + esc(/stage|bühne|tent|zelt|arena|halle|club|floor/i.test(b.buehne) ? b.buehne : "Stage " + b.buehne) + "</span>" : "") + "</span>" +
-      (url ? '<a class="mini" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" data-act="safari" data-url="' + esc(url) + '">' + (b.setlist_url ? "Setlist" : "Suchen") + "</a>" : "") + "</div>";
+      (url ? '<a class="mini" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" data-act="safari" data-url="' + esc(url) + '">' + "Setlist</a>" : "") + "</div>";
   });
   // 06.12.: Quellenhinweis setlist.fm – klein unten am Zettel, nur wenn Setlists von dort kommen (Bedingung der setlist.fm-API)
+  // 06.12. (2): Knopf heißt immer „Setlist“ (ohne Treffer öffnet er die Suche dort), Hinweis immer, sobald ein Knopf da ist
   var quelle = zeilen.filter(function (b) { return b.setlist_url && b.haupt; })[0] || zeilen.filter(function (b) { return b.setlist_url; })[0];
-  if (quelle) h += '<a class="slquelle" href="' + esc(quelle.setlist_url) + '" target="_blank" rel="noopener noreferrer" data-act="safari" data-url="' + esc(quelle.setlist_url) + '">Setlists: setlist.fm</a>';
+  var qurl = quelle ? quelle.setlist_url : (zeilen.some(function (b) { return b.tag < t; }) ? "https://www.setlist.fm" : "");
+  if (qurl) h += '<a class="slquelle" href="' + esc(qurl) + '" target="_blank" rel="noopener noreferrer" data-act="safari" data-url="' + esc(qurl) + '">Setlists: setlist.fm</a>';
   return h + "</div></section>";
 }
 function datumZeile(c, kurz) {
