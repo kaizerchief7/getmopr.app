@@ -230,6 +230,7 @@ body.busy #app{opacity:.6;pointer-events:none}
 .setlist .rolle{display:inline-block;vertical-align:middle;margin-left:8px;font-family:Archivo,sans-serif;font-size:0.6875rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--petrol);border:1.5px solid var(--petrol);border-radius:4px;padding:1px 5px}
 .setlist .lustage{font-family:Archivo,sans-serif;text-transform:none;letter-spacing:0;font-weight:400}
 .setlist .sltag{margin-top:6px}.setlist .sltag:first-of-type{margin-top:0}
+.setlist .slquelle{display:block;margin-top:6px;text-align:right;font-family:Archivo,sans-serif;font-size:0.75rem;color:var(--muted);text-decoration:none}
 .luzeile .mini{display:inline-flex;align-items:center;text-decoration:none}
 .date b.rng{font-size:1.25rem;white-space:nowrap}
 .mini{flex:none;min-height:36px;padding:0 10px;border:1px solid var(--control-line);border-radius:10px;background:var(--surface);color:var(--ink);font-size:0.9375rem;font-weight:600;cursor:pointer}
@@ -783,6 +784,9 @@ function lineupHtml(c, past) {
     h += '<div class="luzeile">' + (mitZeit ? '<span class="meta zeit">' + esc(b.beginn || "") + "</span>" : "") + '<span class="luband' + (b.haupt ? " haupt" : "") + '">' + esc(b.band) + (c.festival ? "" : '<span class="rolle">' + (b.haupt ? "Headliner" : "Support") + "</span>") + (b.buehne ? '<span class="meta lustage">' + esc(/stage|bühne|tent|zelt|arena|halle|club|floor/i.test(b.buehne) ? b.buehne : "Stage " + b.buehne) + "</span>" : "") + "</span>" +
       (url ? '<a class="mini" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" data-act="safari" data-url="' + esc(url) + '">' + (b.setlist_url ? "Setlist" : "Suchen") + "</a>" : "") + "</div>";
   });
+  // 06.12.: Quellenhinweis setlist.fm – klein unten am Zettel, nur wenn Setlists von dort kommen (Bedingung der setlist.fm-API)
+  var quelle = zeilen.filter(function (b) { return b.setlist_url && b.haupt; })[0] || zeilen.filter(function (b) { return b.setlist_url; })[0];
+  if (quelle) h += '<a class="slquelle" href="' + esc(quelle.setlist_url) + '" target="_blank" rel="noopener noreferrer" data-act="safari" data-url="' + esc(quelle.setlist_url) + '">Setlists: setlist.fm</a>';
   return h + "</div></section>";
 }
 function datumZeile(c, kurz) {
