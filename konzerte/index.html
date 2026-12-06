@@ -773,7 +773,7 @@ function lineupZeile(c) {
 }
 function lineupHtml(c, past) {
   var bands = c.bands || [];
-  if (!bands.length) return "";
+  if (!bands.length && c.festival) return "";   // 06.12.: Einzelkonzert bekommt denselben Zettel (nur Headliner)
   var t = heute(), h = '<section class="stack" style="gap:6px"><span class="over">Line-up</span><div class="setlist"><span class="gaffa" aria-hidden="true"></span>', tag = "";
   var zeilen = bands.slice().sort(function (a, b) { return String(a.tag).localeCompare(String(b.tag)) || String(a.beginn || "99").localeCompare(String(b.beginn || "99")); });
   if (!c.festival) zeilen.push({ band: c.band, tag: c.datum, beginn: c.beginn || null, setlist_url: c.setlist_url, haupt: true });
@@ -1154,8 +1154,7 @@ function viewDetail(c) {
 
   // ---- Line-up direkt unter dem Kopf: auf dem Weg zum Konzert das Spannendste
   h += lineupHtml(c, past);
-  if (past && !(c.bands || []).length && !c.festival) h += '<div class="zeile">' + tl(c.setlist_url ? "Setlist ansehen ›" : "Setlist suchen ›", c.setlist_url || "https://www.setlist.fm/search?query=" + enc(c.band + " " + c.datum.slice(0, 4)), "stark") +
-    (c.setlist_url ? '<span class="slquelle">Setlists: setlist.fm</span>' : "") + "</div>";   // 06.12.: Quellenhinweis auch ohne Line-up
+  // 06.12.: „Setlist ansehen ›“ entfällt – Einzelkonzerte haben jetzt auch den Line-up-Zettel mit Setlist-Knopf
 
   // ---- Mein Ticket
   if (!past) h += meinTicket(c, m, ticketsUrl);
@@ -1194,7 +1193,6 @@ function viewDetail(c) {
 
   // ---- Unten: Seltenes als Textlinks in einer Zeile
   var unten = [];
-  if (!c.festival) unten.push(tl(c.setlist_url ? "Setlist" : "Setlists", c.setlist_url || "https://www.setlist.fm/search?query=" + enc(c.band + " " + c.datum.slice(0, 4))));
   if (!c.festival) unten.push('<a class="tlink" id="reinhoeren" data-band="' + esc(c.band) + '" href="' + esc(DIENSTE[dienst()][1](c.band)) + '" target="_blank" rel="noopener noreferrer">Reinhören</a>');
   if (!past && !c.termin_offen) unten.push(tl("Kalender", FN + "?ics=" + c.id + "&k=" + KEY));
   if (!past && m) unten.push('<button class="tlink" type="button" data-act="austragen">Austragen</button>');
