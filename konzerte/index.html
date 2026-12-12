@@ -311,6 +311,8 @@ h2.showname{background-image:radial-gradient(rgba(43,26,18,.09) 1px,transparent 
 .ichbox{padding:14px;background:var(--surface);border-radius:12px}
 .ichbox .segs2 .seg.voll{grid-column:1 / -1;border:2px solid var(--ink);font-weight:700}
 .freikarten{display:flex;flex-direction:column;gap:6px}
+.zliste .zoffen{color:var(--muted)}.zliste .zoffen .pill{justify-self:end}
+.fliste.eins{grid-template-columns:1fr}
 .fliste{display:grid;grid-template-columns:1fr 1fr;gap:8px}.fliste>.fstub{min-width:0}
 @media (max-width:360px){.ticket.fstub .tk{width:2.25rem}.ticket.fstub::before,.ticket.fstub::after{left:calc(2.25rem - 7px)}.ticket.fstub .tt{padding:4px 6px}}
 .ticket.fstub{min-height:44px}.ticket.fstub .tk{width:2.75rem;font-size:1.0625rem;letter-spacing:0}.ticket.fstub::before,.ticket.fstub::after{left:calc(2.75rem - 7px)}
@@ -456,7 +458,10 @@ function linkFuellen(e, quelle) {
   if (e.ticket_link) f.ticket_link.value = e.ticket_link;
   // Vorbands vom Foto (01.12.) – nur, wenn noch keine eingetragen sind
   var lu = document.getElementById("lineup");
-  if (lu && e.support && e.support.length && !lu.querySelector(".luz")) lu.innerHTML = e.support.map(function (b) { return bandZeile({ band: b }, false); }).join("");
+  // 12.12.: Ort oder Hauptband nie als Support (Georges: „Milla“ landete als Support)
+  var gleich = function (x, y) { return String(x || "").trim().toLowerCase() === String(y || "").trim().toLowerCase(); };
+  var sup = (e.support || []).filter(function (b) { return b && !gleich(b, e.ort) && !gleich(b, e.band) && !gleich(b, f.ort.value) && !gleich(b, f.band.value); });
+  if (lu && sup.length && !lu.querySelector(".luz")) lu.innerHTML = sup.map(function (b) { return bandZeile({ band: b }, false); }).join("");
   toast("Übernommen von " + (quelle || "der Seite") + " – bitte kurz prüfen." + (e.abgesagt ? "\nAchtung: dort als abgesagt markiert." : ""));
 }
 
@@ -848,6 +853,7 @@ function gastText(p) {
   if (p.status === "nein") return p.frei > 0 ? "kann nicht · " + p.frei + " frei" : "kann nicht";
   var t = [STL[p.status]];
   if (p.karte === "hab") t.push("Ticket");
+  else if (p.karte === "mit") t.push("braucht Ticket");   // 12.12.
   if (plaetze(p) > 1) t.push("+" + (plaetze(p) - 1));
   if (p.karte === "hab" && p.frei > 0) t.push(p.frei + " frei");
   return t.join(" · ");
@@ -965,6 +971,20 @@ function viewListe() {
         '<span class="tt"><b class="fband">' + esc(f.c.band) + '</b><i class="lb2">' + (hz ? "Heute" : d.day + ". " + d.mon) + " · " + (meins ? "du" : esc(nameVon(f.p.kuerzel))) + "</i></span></button>";
     }).join("") + "</div>" + (free.length > 4 ? '<span class="hint">+' + (free.length - 4) + " weitere – in der Liste am Sticker „Tickets frei“</span>" : "") + "</section>";
   }
+  // 12.12.: „GW bestellt“ oben wie freie Tickets – bis man das Konzert öffnet oder sich entschieden hat
+  var gesehenB = (load("bestellgesehen") || "").split(",");
+  var best = up.filter(function (c) {
+    if (!(c.besteller && c.bestell_stand === "offen" && c.besteller !== ME && !c.termin_offen)) return false;
+    var m0 = mein(c); if (m0 && (m0.status === "nein" || m0.karte)) return false;
+    return gesehenB.indexOf(c.id) < 0;
+  });
+  if (best.length) {
+    freiBlock += '<section class="freikarten"><span class="over">Sammelbestellung</span><div class="fliste eins">' + best.slice(0, 4).map(function (c) {
+      var d = fmt(c.datum), fr = c.bestell_frist ? fmt(c.bestell_frist) : null;
+      return '<button type="button" class="ticket fstub" data-act="open" data-id="' + c.id + '"><span class="tk">' + esc(c.besteller) + '</span>' +
+        '<span class="tt"><b class="fband">' + esc(c.band) + '</b><i class="lb2">' + esc(nameVon(c.besteller)) + " bestellt · " + (fr ? "bis " + fr.day + ". " + fr.mon : d.day + ". " + d.mon) + "</i></span></button>";
+    }).join("") + "</div></section>";
+  }
   var nNeu = 0, nAb = 0;
   up.forEach(function (c) { var n = neues(c); if (n.neu) nNeu++; nAb += n.ab.length; });
   var neuStreifen = "";
@@ -1012,6 +1032,8 @@ function viewListe() {
 }
 
 // Sammelbestellung: Karten für alle, die mitbestellen (+ eine für den Besteller)
+// 12.12.: „Ja“, aber noch keine Ticket-Angabe (weder mit/selbst/hab) – auf dem Zettel als „noch offen“
+function bestellOffen(c) { return c.leute.filter(function (p) { return (p.status === "fix" || p.status === "geplant") && !p.karte && p.kuerzel !== c.besteller; }); }
 function bestellListe(c) { return c.leute.filter(function (p) { return p.karte === "mit" && (p.status === "fix" || p.status === "geplant") && p.kuerzel !== c.besteller; }); }
 // Bestellzettel (Go Georges 02.12.): Besteller zählt mit seiner Begleitung, jeder Mitbesteller mit seiner
 function bestellerKarten(c) { var b = c.leute.filter(function (p) { return p.kuerzel === c.besteller; })[0]; return !b || b.status === "nein" ? 1 : Math.max(1, b.karte === "hab" ? b.karten - (b.frei || 0) : b.karten); }
@@ -1039,8 +1061,10 @@ function bestellBlock(c, m) {
     if (c.bestell_stand === "nicht") h += '<span class="hint">' + esc(nameVon(c.besteller)) + " hat keine Tickets bekommen.</span>";
     if (view.bestellForm) {
       h += bestellFormular();
-    } else if (liste.length) {
-      h += '<span class="hint"><b>' + esc(namen.join(", ")) + "</b>" + (liste.length > 1 ? " warten" : " wartet") + " auf einen Besteller – magst du für alle bestellen?</span>";
+    } else if (liste.length || bestellOffen(c).length) {
+      var off0 = bestellOffen(c).map(function (p) { return nameVon(p.kuerzel); });
+      h += '<span class="hint braucht">' + (liste.length ? "Braucht ein Ticket: <b>" + esc(namen.join(", ")) + "</b>" : "") + (liste.length && off0.length ? " · " : "") +
+        (off0.length ? "noch offen: " + esc(off0.join(", ")) : "") + (liste.length ? " – magst du für alle bestellen?" : "") + "</span>";
     }
     return h;
   }
@@ -1063,6 +1087,9 @@ function bestellBlock(c, m) {
   h += '<div class="zettel"><div class="zkopf"><span>Bestellzettel · ' + esc(nameVon(c.besteller)) + "</span>" + (frist ? "<span>bis " + frist.wd + " " + frist.day + ". " + frist.mon + "</span>" : "") + "</div>" +
     '<ul class="zliste">' + zettelZeile(c.besteller, bk, c.besteller === ME) +
     liste.map(function (p) { return zettelZeile(p.kuerzel, Math.max(1, p.karten), p.kuerzel === ME); }).join("");
+  var offenL = bestellOffen(c);
+  if (offenL.length) h += '<li class="zoffen"><b>Noch offen</b><span>' + esc(offenL.map(function (p) { return p.kuerzel; }).join(", ")) + "</span>" +
+    (ichBest ? '<button class="pill" type="button" data-act="bestellfragen">Fragen</button>' : "<i></i>") + "</li>";
   if (ichBest) h += '<li class="zextra"><span>Extra (werden „frei“)</span><button class="step" type="button" data-act="bestellextra" data-v="-1" aria-label="Ein Extra-Ticket weniger">−</button><i>' + ex + '</i><button class="step" type="button" data-act="bestellextra" data-v="1" aria-label="Ein Extra-Ticket mehr">+</button></li>';
   h += '</ul><div class="zsumme"><span>Zu bestellen</span><b>' + plural(gesamt, "Ticket", "Tickets") + "</b></div>" +
     (liste.length ? "" : '<span class="hint zhint">Noch niemand will mitbestellen.</span>') + "</div>";
@@ -1277,7 +1304,9 @@ function ticketGross(c, m, ticketsUrl, o) {
     h += '<button type="button" class="seg' + (on ? " on" : "") + '" data-act="st" data-v="' + x[0] + '" aria-pressed="' + on + '">' + x[1] + "</button>";
   });
   h += "</div></div>";
-  if (o.ja) {
+  // 12.12.: Ticket-Wahl auch ohne vorheriges „Ja“ – wer bestellt oder mitbestellt, ist damit dabei (nicht bei „Nein“)
+  var zeigWahl = o.ja || !m || !m.status || m.status === "eventuell";
+  if (zeigWahl) { m = m || {};
     var opt = o.fremd ? [["mit", nameVon(c.besteller) + ", bestell mir eins mit"], ["selbst", "Hol mir selbst eins"], ["hab", "Hab schon eins"]]
       : o.nachBest ? [["selbst", "Hol mir selbst eins"], ["hab", "Hab schon eins"]]
       : [["bestell", "Ich bestell für alle"], ["mit", "Bestellt mir eins mit"], ["selbst", "Hol mir selbst eins"], ["hab", "Hab schon eins"]];
@@ -1871,7 +1900,11 @@ var A = {
     if (view.nurMeine && view.tab === "archiv" && !ARCHIV_DA && DATA.aeltere > 0) api("archiv", {}, true).then(render, function () {});
   },
   tippweg: function () { store("tipp-weg", "1"); render(); },
-  open: function (d) { view.begl = false; if (d.id) gehe("detail", d.id); else gehe("list"); },
+  open: function (d) {
+    view.begl = false;
+    if (d.id) { var g = (load("bestellgesehen") || "").split(",").filter(Boolean); if (g.indexOf(d.id) < 0) { g.push(d.id); store("bestellgesehen", g.slice(-60).join(",")); } }
+    if (d.id) gehe("detail", d.id); else gehe("list");
+  },
   neu: function () { view.festNeu = false; gehe("form", null); },
   festival: function () { view.festNeu = true; render(); },
   lunew: function () {
@@ -1904,7 +1937,9 @@ var A = {
       if (!ichBestelle) { view.bestellForm = true; render(); setTimeout(function () { var el = document.getElementById("bestellform"); if (el) el.scrollIntoView({ behavior: "smooth", block: "center" }); }, 60); }
       return;
     }
-    var weiter = function () { return teilnahme(konzert(view.id), { karte: d.v, frei: d.v === "hab" ? (mein(c).frei || 0) : 0 }); };
+    var mm = mein(c) || {}, istJa = mm.status === "fix" || mm.status === "geplant";
+    // 12.12.: Ticket-Wahl ohne vorheriges „Ja“ setzt „Ja“ gleich mit
+    var weiter = function () { return teilnahme(konzert(view.id), Object.assign({ karte: d.v, frei: d.v === "hab" ? (mm.frei || 0) : 0 }, istJa ? {} : { status: "fix" })); };
     if (ichBestelle) {
       if (!confirm("Sammelbestellung abgeben? Die anderen müssen dann selbst kaufen oder jemand anderes bestellt.")) return;
       api("bestellen_weg", { konzert_id: view.id }).then(weiter).then(render, fehler); return;
@@ -1923,6 +1958,13 @@ var A = {
     if (m.status === "nein") { var f0 = Math.max(0, Math.min(m.karten, m.frei + Number(d.v))); teilnahme(c, { frei: f0 }).then(render, fehler); return; }
     var pl = plaetze(m), f = Math.max(0, Math.min(20 - pl, (m.frei || 0) + Number(d.v)));
     teilnahme(c, { karten: pl + f, frei: f }).then(render, fehler);
+  },
+  bestellfragen: function () {
+    var c = konzert(view.id), off = bestellOffen(c);
+    if (!off.length) return;
+    pushApi("ereignis", { typ: "fragen", konzert_id: c.id }).then(function (j) {
+      toast(j.gesendet ? "Gefragt: " + off.map(function (p) { return nameVon(p.kuerzel); }).join(", ") + "." : "Niemand von ihnen hat Mitteilungen an – frag sie kurz in Signal.");
+    }, function (e) { toast(e.message || "Hat nicht geklappt", true); });
   },
   austragen: function () { var c = konzert(view.id); teilnahme(c, { status: null }).then(render, fehler); },
   nimmn: function (d) {
