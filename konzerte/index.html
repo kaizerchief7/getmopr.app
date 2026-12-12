@@ -311,6 +311,12 @@ h2.showname{background-image:radial-gradient(rgba(43,26,18,.09) 1px,transparent 
 .ichbox{padding:14px;background:var(--surface);border-radius:12px}
 .ichbox .segs2 .seg.voll{grid-column:1 / -1;border:2px solid var(--ink);font-weight:700}
 .freikarten{display:flex;flex-direction:column;gap:6px}
+.kaufweg{display:flex;flex-direction:column;gap:6px;margin:4px 0 8px}
+.kschritt{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);text-align:left;font:inherit;color:inherit;width:100%}
+button.kschritt{cursor:pointer;border-color:var(--ink)}
+.kschritt .knr{flex:none;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;border:1.5px solid currentColor}
+.kschritt .ktx{display:flex;flex-direction:column;min-width:0}.kschritt .ktx i{font-style:normal;overflow-wrap:anywhere}
+.kschritt.erledigt{opacity:.6}.kschritt.jetzt{border-color:var(--senf);background:#f7e7c2}
 .zliste .zoffen{color:var(--muted)}.zliste .zoffen .pill{justify-self:end}
 .fliste.eins{grid-template-columns:1fr}
 .fliste{display:grid;grid-template-columns:1fr 1fr;gap:8px}.fliste>.fstub{min-width:0}
@@ -1105,6 +1111,14 @@ function bestellBlock(c, m) {
         '<button class="primary dunkel" type="button" data-act="bestelltok">Stimmt – Bestellt melden</button>' +
         '<button class="back" type="button" data-act="bestellpruef" data-v="0" style="align-self:flex-start;padding:0">‹ Zurück zum Zettel</button></div>';
     } else {
+      // 12.12.: Kauf-Ablauf – 1. zum Ticket-Link, kaufen, 2. zurück: Preis + Bestellt
+      var kl = c.ticket_link || "", kh = ""; try { kh = kl ? new URL(kl).hostname.replace(/^www\./, "") : ""; } catch (e) { kh = ""; }
+      var kurl = kl || "https://www.google.com/search?q=" + enc([c.band, c.ort, "Tickets"].filter(Boolean).join(" "));
+      var zurueck = load("bestelllink") === c.id;
+      h += '<div class="kaufweg">' +
+        '<button type="button" class="kschritt' + (zurueck ? " erledigt" : "") + '" data-act="bestelllink" data-url="' + esc(kurl) + '"><span class="knr">1</span><span class="ktx"><b>' +
+        (kl ? plural(gesamt, "Ticket", "Tickets") + " kaufen ›" : "Tickets suchen ›") + '</b><i class="lb2">' + esc(kl ? kh : "kein Ticket-Link eingetragen") + "</i></span></button>" +
+        '<div class="kschritt' + (zurueck ? " jetzt" : "") + '"><span class="knr">2</span><span class="ktx"><b>' + (zurueck ? "Zurück? Preis eintragen und melden" : "Danach: Preis eintragen und melden") + "</b></span></div></div>";
       h += '<div class="free" style="flex-direction:column;align-items:stretch;gap:10px">' +
         '<label class="fld"><span class="lbl">Preis je Ticket</span><input id="bestellpreis" inputmode="decimal" placeholder="z. B. 34,90" value="' + esc(preisVorschlag) + '"></label>' +
         kaufFelder("bestell", bf.bei || "", bf.form || "") +
@@ -1112,7 +1126,7 @@ function bestellBlock(c, m) {
         '<div class="zgefahr"><button class="back" type="button" data-act="nichtbekommen">Keine Tickets bekommen</button><button class="back" type="button" data-act="bestellweg">Doch nicht bestellen</button></div>';
     }
   } else if (!m || m.karte !== "mit") {
-    { if (!(m && (m.karte === "hab" || ((m.status === "fix" || m.status === "geplant") && !m.karte)))) h += '<span class="hint">Mit dabei? Oben „Ja“, dann „' + esc(nameVon(c.besteller)) + ', bestell mir eins mit“.</span>'; }
+    { if (!(m && (m.karte === "hab" || ((m.status === "fix" || m.status === "geplant") && !m.karte)))) h += '<span class="hint">Mit dabei? Oben „' + esc(nameVon(c.besteller)) + ', bestell mir eins mit“ antippen.</span>'; }
   } else h += '<span class="hint">Du stehst drauf: <b>' + plural(Math.max(1, m.karten), "Ticket", "Tickets") + "</b>. " + esc(nameVon(c.besteller)) + " meldet sich, wenn bestellt ist.</span>";
   return h;
 }
@@ -1864,7 +1878,7 @@ var A = {
   },
   bestelltok: function () {
     var c = konzert(view.id), f = view.bform || {};
-    api("bestellt", { konzert_id: view.id, preis: f.preis && f.preis.trim() ? f.preis.trim() : null, extra: view.extra || 0, kauf_bei: f.bei || null, kauf_form: f.form || null }).then(function () { view.extra = 0; view.pruef = false; view.bform = null; view.ichAuf = false; render(); toast("Eingetragen. " + (c ? c.band : "") + ": alle haben ihr Ticket."); }, fehler);
+    api("bestellt", { konzert_id: view.id, preis: f.preis && f.preis.trim() ? f.preis.trim() : null, extra: view.extra || 0, kauf_bei: f.bei || null, kauf_form: f.form || null }).then(function () { store("bestelllink", null); view.extra = 0; view.pruef = false; view.bform = null; view.ichAuf = false; render(); toast("Eingetragen. " + (c ? c.band : "") + ": alle haben ihr Ticket."); }, fehler);
   },
   nichtbekommen: function () {
     if (!confirm("Keine Tickets bekommen? Alle auf der Liste bekommen Bescheid, ihr Ticket steht wieder auf offen.")) return;
@@ -1958,6 +1972,10 @@ var A = {
     if (m.status === "nein") { var f0 = Math.max(0, Math.min(m.karten, m.frei + Number(d.v))); teilnahme(c, { frei: f0 }).then(render, fehler); return; }
     var pl = plaetze(m), f = Math.max(0, Math.min(20 - pl, (m.frei || 0) + Number(d.v)));
     teilnahme(c, { karten: pl + f, frei: f }).then(render, fehler);
+  },
+  bestelllink: function (d) {
+    store("bestelllink", view.id);   // nach der Rückkehr Schritt 2 hervorheben
+    A.safari(d); setTimeout(render, 300);
   },
   bestellfragen: function () {
     var c = konzert(view.id), off = bestellOffen(c);
