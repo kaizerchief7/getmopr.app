@@ -15,6 +15,9 @@
 <link rel="apple-touch-icon" href="icon-180.png?v=3">
 <link rel="icon" type="image/png" href="icon-180.png?v=3">
 <title>Konzerte in der großen Stadt</title>
+<!-- Konto Etappe 4: Anmeldung per E-Mail-Code (lädt supabase-js erst bei Bedarf) + Englisch für Gruppen mit sprache = en -->
+<script src="konto.js"></script>
+<script src="en.js"></script>
 <style>
 @font-face{font-family:Archivo;font-weight:400;font-display:swap;src:url(fonts/archivo-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Archivo;font-weight:600;font-display:swap;src:url(fonts/archivo-latin-600-normal.woff2) format("woff2")}
@@ -362,6 +365,27 @@ button.kschritt{cursor:pointer;border-color:var(--ink)}
 .twer i{font-style:normal;font-size:0.8125rem;color:var(--muted)}
 .trand{display:flex;flex-wrap:wrap;gap:0 18px;border-top:1px solid var(--line);padding-top:2px}
 .tlink.leise{font-size:0.875rem;font-weight:600;color:var(--muted);min-height:44px}
+/* Konto (Etappe 4): Anmelden, Sichern, Gruppen, Verwalten – gleiche Bausteine wie der Rest (fld, primary, mini, wahl) */
+.gwahl{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:32px;margin:-2px 0 0;padding:0 2px;border:0;border-bottom:2px dotted var(--control-line);background:transparent;cursor:pointer;text-align:left}
+.gwahl span{flex:none;font-size:0.8125rem}
+.kinfo{padding:10px 12px;background:var(--raised);border-radius:12px;font-size:0.9375rem}
+.kfehler{margin:0;color:var(--error);font-size:0.9375rem;font-weight:600}
+.codein{width:100%;min-height:56px;padding:0 14px;border:1px solid var(--control-line);border-radius:12px;background:var(--surface);font-size:1.5rem;letter-spacing:.2em;text-align:center;font-variant-numeric:tabular-nums}
+.kzeile{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px}
+.kanm{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:22px}
+.kwer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.klink2{align-self:flex-start;padding:6px 0;font-size:0.875rem;font-weight:600}
+.kgw.on{border:2px solid var(--petrol)}
+.kgw b{font-size:1.0625rem;overflow-wrap:anywhere}
+.kkonto{display:flex;flex-direction:column;gap:2px;margin-top:10px}
+.kgrp{display:flex;flex-direction:column;gap:2px}.kgrp b{overflow-wrap:anywhere}
+.kknoepfe{display:flex;flex-wrap:wrap;gap:8px}
+.kmit{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 0;border-bottom:1px solid var(--line)}
+.kmit .chip{flex:none;min-width:3rem}
+.kmn{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.kmn b{font-size:0.9375rem;overflow-wrap:anywhere}
+.klink{display:flex;flex-direction:column;gap:8px;padding:12px;background:var(--surface);border:2px solid var(--petrol);border-radius:12px}
+.klink code{font-size:0.8125rem;overflow-wrap:anywhere;word-break:break-all;color:var(--muted)}
+.klink .take{align-self:flex-start}
 </style>
 </head>
 <body>
@@ -375,10 +399,27 @@ var LINK_FN = "https://nazewbepsrjmvpkycymg.supabase.co/functions/v1/konzert-lin
 var LINKDATEN = [];
 var PUSH_FN = "https://nazewbepsrjmvpkycymg.supabase.co/functions/v1/konzert-push";
 var PUSH_GEHT = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+// Wer bin ich? Ohne Konto wie bisher Gruppen-Schlüssel + Kürzel + PIN; mit MOPR-Konto (Etappe 4) Bearer + x-gruppe-id
+var KONTO = null;   // { gid, name, sprache, rolle, kuerzel, kal } – gesetzt, wenn angemeldet und eine Gruppe gewählt ist
+function kopfP(url) {
+  var h = { "content-type": "application/json" };
+  // konzert-link v7 (live) erlaubt nur content-type + x-gruppe – dort wie bisher ohne Kürzel/PIN (sonst scheitert die Vorab-Prüfung)
+  if (!KONTO) { h["x-gruppe"] = KEY; if (ME && PIN && url !== LINK_FN) { h["x-wer"] = ME; h["x-pin"] = PIN; } return Promise.resolve(h); }
+  h["x-gruppe-id"] = KONTO.gid;
+  return KT.token().then(function (tok) { if (tok) h.authorization = "Bearer " + tok; return h; });
+}
+// POST mit den passenden Kopfzeilen; Konto-Weg: abgelaufene Sitzung einmal erneuern und wiederholen
+function holen(url, body, nochmal) {
+  return kopfP(url).then(function (h) { return fetch(url, { method: "POST", headers: h, body: body }); }).then(function (r) {
+    if (r.status !== 401 || !KONTO || nochmal) return r;
+    return r.clone().json().catch(function () { return {}; }).then(function (j) {
+      if (j.code !== "konto_ungueltig") return r;
+      return KT.sb().then(function (c) { return c.auth.refreshSession(); }).then(function () { return holen(url, body, true); }, function () { return r; });
+    });
+  });
+}
 function pushApi(action, body) {
-  var h = { "content-type": "application/json", "x-gruppe": KEY };
-  if (ME && PIN) { h["x-wer"] = ME; h["x-pin"] = PIN; }
-  return fetch(PUSH_FN, { method: "POST", headers: h, body: JSON.stringify(Object.assign({ action: action }, body || {})) })
+  return holen(PUSH_FN, JSON.stringify(Object.assign({ action: action }, body || {})))
     .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || "Fehler " + r.status); return j; }); });
 }
 // Nach dem Speichern melden, was passiert ist – der Server liest die Fakten selbst und schickt an die anderen
@@ -520,7 +561,7 @@ function bildSenden(datei) {
     var cv = document.createElement("canvas"); cv.width = Math.round(img.naturalWidth * f); cv.height = Math.round(img.naturalHeight * f);
     cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
     var b64 = cv.toDataURL("image/jpeg", 0.85).split(",")[1];
-    fetch(LINK_FN, { method: "POST", headers: { "content-type": "application/json", "x-gruppe": KEY }, body: JSON.stringify({ bild: b64 }) })
+    holen(LINK_FN, JSON.stringify({ bild: b64 }))
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || "Fehler " + r.status); return j; }); })
       .then(function (j) { linkErgebnis(j); }, function (e) { toast((e.message || "Hat nicht geklappt") + " – bitte selbst ausfüllen.", true); })
       .finally(function () { busy = false; document.body.classList.remove("busy"); });
@@ -646,7 +687,11 @@ function plaetze(p) { return Math.max(p.status === "nein" ? 0 : 1, (p.karten || 
 function nameVon(k) { var f = DATA && (DATA.freunde || []).filter(function (x) { return x.kuerzel === k; })[0]; return (f && f.name) || k || ""; }
 function vonWem(k) { var n = nameVon(k); return /[sxzß]$/i.test(n) ? n + "’" : n + "s"; }
 function plural(n, a, b) { return n + " " + (n === 1 ? a : b); }
-function gruppenLink() { return location.origin + location.pathname + "#k=" + KEY; }
+function gruppenLink() {
+  // Konto-Weg: Link auf die Gruppe (#g=…, öffnet nur für Mitglieder); bei der bestehenden Gruppe zusätzlich der alte Schlüssel für PIN-Nutzer
+  if (KONTO) return location.origin + location.pathname + "#" + (KEY && KONTO.gid === ALTE_GRUPPE ? "k=" + KEY + "&" : "") + "g=" + KONTO.gid;
+  return location.origin + location.pathname + "#k=" + KEY;
+}
 
 function leseSchluessel() {
   var m = location.hash.match(/k=([A-Za-z0-9]{20,})/);
@@ -662,19 +707,22 @@ function leseSchluessel() {
 function api(action, payload, still) {
   var body = Object.assign({ action: action }, payload || {});
   if (!still) { busy = true; document.body.classList.add("busy"); }
-  var h = { "content-type": "application/json", "x-gruppe": KEY };
-  if (ME && PIN) { h["x-wer"] = ME; h["x-pin"] = PIN; }
-  return fetch(FN, { method: "POST", headers: h, body: JSON.stringify(body) })
-    .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var e = new Error(j.fehler || "Fehler " + r.status); e.status = r.status; e.code = j.code || ""; throw e; } return j; }); })
-    .then(function (j) { mischen(j); if (j.konzerte && j.freunde) standMerken(j); meldePush(action, payload || {}); return j; })
+  return holen(FN, JSON.stringify(body))
+    .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw serverFehler(r, j); return j; }); })
+    .then(function (j) { kontoAntwort(j); mischen(j); if (j.konzerte && j.freunde) standMerken(j); meldePush(action, payload || {}); return j; })
     .finally(function () { if (!still) { busy = false; document.body.classList.remove("busy"); } });
 }
 // Für Antworten ohne Liste (z. B. Statistik): kein Sperren der Seite, DATA bleibt unverändert
 function rohApi(action, payload) {
-  var h = { "content-type": "application/json", "x-gruppe": KEY };
-  if (ME && PIN) { h["x-wer"] = ME; h["x-pin"] = PIN; }
-  return fetch(FN, { method: "POST", headers: h, body: JSON.stringify(Object.assign({ action: action }, payload || {})) })
-    .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.fehler || "Fehler " + r.status); return j; }); });
+  return holen(FN, JSON.stringify(Object.assign({ action: action }, payload || {})))
+    .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw serverFehler(r, j); return j; }); });
+}
+// Fehler der Serverfunktion: Text wie bisher (j.fehler), dazu Status, Code und genauer Grund (v22: grund, Zusatzfelder in j)
+function serverFehler(r, j) {
+  var en = KT.lang === "en" && j.code;
+  var e = new Error(en ? KT.fehlerText(j.code, j) : j.fehler || "Fehler " + r.status);
+  e.status = r.status; e.code = j.code || ""; e.grund = j.grund || j.code || ""; e.j = j;
+  return e;
 }
 // Der Server schickt nur ein Zeitfenster (ab j.ab) plus geänderte/offene ältere Konzerte.
 // Ältere, die schon geladen wurden („Ältere laden“), bleiben im ARCHIV und werden aufgefrischt.
@@ -694,9 +742,11 @@ function mischen(j) {
   // 29.11.: „Geplant“ gibt es nicht mehr. Kommende alte Einträge: mit Karten-Angabe → Ja, sonst → Vielleicht
   var t0 = heute();
   alle.forEach(function (c) { if (c.datum >= t0) c.leute.forEach(function (p) { if (p.status === "geplant") p.status = p.karte ? "fix" : "eventuell"; }); });
-  DATA = { freunde: j.freunde || [], konzerte: alle, ich: j.ich || null, ab: ab, aeltere: j.aeltere || 0, jahre: j.jahre || (DATA && DATA.jahre) || {} };
+  // Konto-Weg: ausgetretene Kürzel (verlassen) nicht zur Auswahl anbieten (SCHNITTSTELLE §5)
+  DATA = { freunde: (j.freunde || []).filter(function (f) { return !f.verlassen; }), konzerte: alle, ich: j.ich || null, ab: ab, aeltere: j.aeltere || 0, jahre: j.jahre || (DATA && DATA.jahre) || {} };
 }
 function fehler(e) {
+  if (kontoFehler(e)) return;
   if (e && e.status === 401) { store("k", null); KEY = null; render(); return; }
   if (e && e.code === "pin") { PIN = null; store("pin", null); view.screen = "wer"; render(); window.scrollTo(0, 0); toast(e.message + "."); return; }
   if (e && e.code === "belegt") { toast(e.message + ". Bitte nur für die anderen speichern.", true); return; }
@@ -753,7 +803,7 @@ function setlistText(i) {
 // Einmal am Tag beim Öffnen still im Hintergrund abgleichen
 function setlistAuto() {
   var f = ichFreund();
-  if (!f || !f.setlistfm || !PIN) return;
+  if (!f || !f.setlistfm || (!PIN && !KONTO)) return;
   if (f.setlistfm_abgleich && Date.now() - new Date(f.setlistfm_abgleich).getTime() < 20 * 3600 * 1000) return;
   api("setlist_abgleich", { schnell: true }, true).then(function (j) {
     if (j.info && (j.info.neu || j.info.eingetragen || j.info.entfernt)) { if (view.screen !== "form") render(); toast(setlistText(j.info)); }
@@ -869,10 +919,11 @@ function gastText(p) {
 function render() {
   var app = document.getElementById("app");
   if (FN.indexOf("PROJEKT") >= 0) { app.innerHTML = '<div class="msg"><h1>Konzerte</h1><p>Die Seite ist noch nicht fertig eingerichtet.</p></div>'; return; }
-  if (!KEY) { app.innerHTML = viewOhneLink(); return; }
+  if (kontoRender(app)) return;
+  if (!KEY && !KONTO) { if (KONTO_START) { app.innerHTML = '<div class="msg">Lade …</div>'; return; } app.innerHTML = viewOhneLink(); kontoProbe(); return; }
   if (!DATA) { app.innerHTML = '<div class="msg">Lade …</div>'; return; }
   if (view.screen === "pin" && view.pinFor) { app.innerHTML = viewPin(); return; }
-  if (!ME || !PIN || view.screen === "wer") { app.innerHTML = viewWer(); return; }
+  if (!KONTO && (!ME || !PIN || view.screen === "wer")) { app.innerHTML = viewWer(); return; }
   var c = view.id ? konzert(view.id) : null;
   if (view.screen === "detail" && c) gesehen(c);
   // Desktop (breites Fenster): Liste links, Konzert/Formular rechts – am iPhone unverändert
@@ -903,11 +954,13 @@ try { BREIT.addEventListener("change", function () { if (DATA) render(); }); } c
 var GES = null;
 function gesLaden() {
   if (GES) return GES;
-  try { GES = JSON.parse(load("gesehen") || "null"); } catch (e) { GES = null; }
+  try { GES = JSON.parse(load(gesKey()) || "null"); } catch (e) { GES = null; }
   if (!GES) { GES = {}; DATA.konzerte.forEach(function (c) { GES[c.id] = neinListe(c); }); gesSpeichern(); }
   return GES;
 }
-function gesSpeichern() { store("gesehen", JSON.stringify(GES)); }
+function gesSpeichern() { store(gesKey(), JSON.stringify(GES)); }
+// „Schon gesehen“ je Gruppe (Konto-Weg mit mehreren Gruppen); die bestehende Gruppe behält ihren alten Speicher
+function gesKey() { return KONTO && KONTO.gid !== ALTE_GRUPPE ? "gesehen." + KONTO.gid : "gesehen"; }
 function neinListe(c) { return c.leute.filter(function (p) { return p.status === "nein"; }).map(function (p) { return p.kuerzel; }); }
 function neues(c) {
   var g = gesLaden(), r = { neu: false, ab: [] };
@@ -923,7 +976,7 @@ function viewOhneLink() {
   return '<div class="msg"><h1>Konzerte</h1>' +
     '<p>Bitte öffne die Seite über den Link aus unserer Signal-Gruppe.</p>' +
     '<label class="fld"><span class="lbl">Oder Link hier einfügen</span><input id="linkein" type="url" autocomplete="off" placeholder="https://getmopr.app/konzerte/#k=…"></label>' +
-    '<button class="primary" type="button" data-act="linkein">Öffnen</button></div>';
+    '<button class="primary" type="button" data-act="linkein">Öffnen</button><div id="kprobe"></div></div>';
 }
 
 function viewWer() {
@@ -934,6 +987,7 @@ function viewWer() {
   h += '</div><div class="stack" style="margin-top:28px"><span class="over">Neu dabei?</span>' +
     '<div style="display:flex;gap:8px;align-items:flex-end"><label class="fld" style="flex:1"><span class="lbl">Dein Kürzel (z. B. MK)</span><input id="neuk" maxlength="4" autocapitalize="characters" autocomplete="off"></label>' +
     '<button class="secondary" type="button" data-act="neufreund">Anlegen</button></div></div>';
+  if (v22Da()) h += '<div class="kanm"><span class="hint">' + KT.t("s_gesichert_hint") + '</span><button class="back tl" type="button" data-act="anmelden">' + KT.t("a_titel") + ' ›</button></div>';
   if (ME) h += '<div style="margin-top:24px"><button class="back" type="button" data-act="liste">‹ Zurück zur Liste</button></div>';
   return h;
 }
@@ -960,10 +1014,11 @@ function viewListe() {
   // Reihenfolge (Georges 29.11.): „Heute“ zuerst, dann Verschoben, dann der Rest nach Datum
   up = up.filter(function (c) { return !c.termin_offen && c.datum === t; }).concat(up.filter(function (c) { return c.termin_offen; }), up.filter(function (c) { return !c.termin_offen && c.datum !== t; }));
   var past = DATA.konzerte.filter(function (c) { return !kommt(c, t) && sichtbar(c); }).reverse();
-  var h = '<header class="top"><div><h1 class="brand">Konzerte</h1><div class="sub brand">in der großen Stadt</div></div>' +
+  var h = '<header class="top"><div><h1 class="brand">Konzerte</h1>' + gruppenKopf() + '</div>' +
     '<button class="ichtag" type="button" data-act="meins" aria-label="Mein Bereich: Abrechnung und Statistik (' + esc(ME) + ')">' + esc(ME) + '<span aria-hidden="true">▾</span></button></header><div class="stack">';
   // D1: höchstens EIN Hinweis-Streifen über der Liste – Vorrang: Karte frei › Neu › Abrechnung
   var hinweise = [];
+  if (sichernStreifen()) hinweise.push(sichernStreifen());
   // Freie Karten als kleine Abriss-Tickets (Georges 02.12. 21:46): alle Angebote, auch die eigenen („bei dir“), nach Datum, höchstens 3
   var free = [];
   up.forEach(function (c) { c.leute.forEach(function (p) { if (p.frei > 0 && !c.termin_offen) free.push({ c: c, p: p }); }); });
@@ -1030,7 +1085,7 @@ function viewListe() {
 
   h += '<div id="lst" class="stack" style="gap:10px">' + listeInhalt() + "</div>";
 
-  h += '</div><div class="foot"><button type="button" data-act="einladen">Link an Freunde schicken</button>' +
+  h += '</div><div class="foot">' + (!KONTO || KONTO.rolle === "admin" ? '<button type="button" data-act="einladen">Link an Freunde schicken</button>' : "") +
     '<button type="button" data-act="neuladen">Aktualisieren</button><a href="datenschutz.html" style="padding:10px 0;font-weight:600">Datenschutz</a></div>' +
     '<a class="mopr" href="https://getmopr.app/" target="_blank" rel="noopener"><span class="rec" aria-hidden="true"></span><span>powered by <b>MOPR</b></span></a>' +
     '<button class="fab" type="button" data-act="neu" aria-label="Konzert eintragen" title="Konzert eintragen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>';
@@ -1238,7 +1293,7 @@ function viewDetail(c) {
   // ---- Unten: Seltenes als Textlinks in einer Zeile
   var unten = [];
   if (!c.festival) unten.push('<a class="tlink" id="reinhoeren" data-band="' + esc(c.band) + '" href="' + esc(DIENSTE[dienst()][1](c.band)) + '" target="_blank" rel="noopener noreferrer">Reinhören</a>');
-  if (!past && !c.termin_offen) unten.push(tl("Kalender", FN + "?ics=" + c.id + "&k=" + KEY));
+  if (!past && !c.termin_offen) unten.push(tl("Kalender", FN + "?ics=" + c.id + "&k=" + (KONTO && KONTO.kal ? KONTO.kal : KEY)));
   if (!past && m) unten.push('<button class="tlink" type="button" data-act="austragen">Austragen</button>');
   h += '<div class="unten">' + unten.join('<span aria-hidden="true">·</span>') + "</div>";
   h += "</div>";
@@ -1444,7 +1499,7 @@ function dienst() { var d = load("dienst"); return DIENSTE[d] ? d : "spotify"; }
 function viewMeins() {
   var ab = abrechnungDaten(), t = heute(), jahr = new Date().getFullYear();
   var h = '<div class="nav"><button class="back" type="button" data-act="liste">‹ Alle</button>' +
-    '<button class="back" type="button" data-act="wer">Kürzel wechseln</button></div><div class="stack" style="gap:18px"><h2>Meins (' + esc(ME) + ")</h2>";
+    (KONTO ? "" : '<button class="back" type="button" data-act="wer">Kürzel wechseln</button>') + '</div><div class="stack" style="gap:18px"><h2>Meins (' + esc(ME) + ")</h2>";
   var mf = ichFreund();
   h += '<section class="stack" style="gap:8px"><span class="over">Dein Name für die anderen</span><div class="namezeile"><input id="meinname" maxlength="16" autocomplete="nickname" enterkeyhint="done" placeholder="Vorname oder Spitzname" value="' + esc((mf && mf.name) || "") + '">' +
     '<button class="secondary" type="button" data-act="namesetzen">Speichern</button></div><span class="hint">Steht in Sätzen wie „Andi, bestell mir eins mit“. Dein Kürzel bleibt.</span></section>';
@@ -1488,7 +1543,8 @@ function viewMeins() {
     h += '<button type="button" class="seg' + (dienst() === k ? " on" : "") + '" data-act="dienst" data-v="' + k + '" aria-pressed="' + (dienst() === k) + '">' + DIENSTE[k][0] + "</button>";
   });
   h += '</div><span class="hint">Gilt nur auf diesem Handy.</span></section>';
-  h += '<section class="stack" style="gap:10px"><span class="over">Statistik</span><div id="statbox" class="stack" style="gap:10px"><span class="hint">…</span></div></section></div>';
+  h += '<section class="stack" style="gap:10px"><span class="over">Statistik</span><div id="statbox" class="stack" style="gap:10px"><span class="hint">…</span></div></section>';
+  h += kontoAbschnitt() + "</div>";
   return h;
 }
 
@@ -1701,7 +1757,7 @@ var A = {
     if (!m) { toast("Bitte einen Link einfügen (https://…)."); return; }
     url = m[0];
     busy = true; document.body.classList.add("busy");
-    fetch(LINK_FN, { method: "POST", headers: { "content-type": "application/json", "x-gruppe": KEY }, body: JSON.stringify({ url: url }) })
+    holen(LINK_FN, JSON.stringify({ url: url }))
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || "Fehler " + r.status); return j; }); })
       .then(function (j) { linkErgebnis(j); }, function (e) { toast((e.message || "Hat nicht geklappt") + " – bitte selbst ausfüllen.", true); })
       .finally(function () { busy = false; document.body.classList.remove("busy"); });
@@ -1929,7 +1985,7 @@ var A = {
   luweg: function (d, el) { var z = el && el.closest(".luz"); if (z) z.remove(); },
   bearbeiten: function () { gehe("form", view.id); },
   neuladen: function () { api("laden").then(function () { render(); toast("Aktuell."); }, fehler); },
-  einladen: function () { teilen("Unsere Konzertliste – einfach antippen und dein Kürzel wählen:", gruppenLink()); },
+  einladen: function () { if (KONTO) { gehe("admin"); return; } teilen("Unsere Konzertliste – einfach antippen und dein Kürzel wählen:", gruppenLink()); },
   st: function (d) {
     var cz = konzert(view.id); if (cz && !kommt(cz, heute())) view.ichAuf = false;   // vergangen: nach der Wahl wieder als Zeile
     var c = konzert(view.id), m = mein(c) || {}, neu = { status: d.v };
@@ -2079,7 +2135,407 @@ document.addEventListener("paste", function (e) {
   setTimeout(function () { if (/https?:\/\//.test(e.target.value || "") && !busy) A.linklesen(); }, 0);
 });
 
+// ================================================================ Konto (Etappe 4, Zweig konto-web – nicht live)
+// Anmelden per E-Mail-Code, „Mit E-Mail sichern“ (Kürzel + PIN → Konto, paket2-konto.md §3.2), Gruppenwechsel,
+// Gruppe verwalten (nur Admins, E3). Ohne Anmeldung bleibt alles wie bisher (PIN-Weg).
+// Gemeinsamer Kern (Sitzung, Texte DE/EN, Serveraufrufe): konto.js. Englisch für die übrige Seite: en.js.
+var ALTE_GRUPPE = "a1c0f7e2-4b1d-4c3e-9f00-6d6f70720001";   // „Konzerte in der großen Stadt“ (SQL Teil A)
+var LISTE_SCREENS = /^(?!(form|anmelden|gesichert|gruppen|admin)$)/;   // nur auf diesen Ansichten still neu laden
+var GRUPPEN = [];   // aus meine_gruppen, im Gerät gemerkt (konzerte.gruppen)
+var LOGIN = { schritt: "mail", mail: "", zweck: "anmelden", fehler: "", hinweis: "" };
+var ADM = { einl: null, link: null, linkId: null, linkK: null };
+var KONTO_START = false;   // Sitzung da, Gruppen werden noch geholt → „Lade …“ statt „Bitte Link öffnen“
+function kt(k, v) { return KT.t(k, v); }
+function fehlerStill(e) { if (KONTO) kontoFehler(e); }
+// v22 erkennt man am alten Weg daran, dass „laden“ bei jedem Kürzel „verknuepft“ mitschickt (v21 nicht)
+function v22Da() { return !!(DATA && DATA.freunde.some(function (f) { return "verknuepft" in f; })); }
+function sprache(l) { KT.setLang(l); if (window.KTEN) KTEN.an(KT.lang === "en"); }
+function gruppeAus(gid) { return GRUPPEN.filter(function (g) { return g.gruppe_id === gid; })[0] || null; }
+function gruppenMerken(liste) {
+  GRUPPEN = (liste || []).map(function (g) { return { gruppe_id: g.gruppe_id, name: g.name, heimatstadt: g.heimatstadt || null, sprache: g.sprache || "de", kuerzel: g.kuerzel, rolle: g.rolle || "mitglied" }; });
+  KT.merke("gruppen", JSON.stringify(GRUPPEN));
+}
+function kontoGruppen() { return KT.rufe("meine_gruppen").then(function (j) { gruppenMerken(j.gruppen || []); return GRUPPEN; }); }
+function kontoSetzen(g) {
+  KONTO = { gid: g.gruppe_id, name: g.name, sprache: g.sprache || "de", rolle: g.rolle || "mitglied", kuerzel: g.kuerzel, kal: KONTO && KONTO.gid === g.gruppe_id ? KONTO.kal : null };
+  if (g.kuerzel) ME = g.kuerzel;
+  PIN = null;
+  KT.merke("gruppe", g.gruppe_id);
+  sprache(KONTO.sprache);
+  document.title = /^konzerte\b/i.test(g.name || "") ? g.name : "Konzerte · " + g.name;
+}
+// Antwort von „laden“ & Co. im Konto-Weg: Kürzel, Rolle, Gruppe (Name, Sprache, Kalender-Schlüssel) übernehmen
+function kontoAntwort(j) {
+  if (!KONTO || !j) return;
+  if (j.ich) { ME = j.ich; KONTO.kuerzel = j.ich; }
+  if (j.rolle) KONTO.rolle = j.rolle;
+  if (j.gruppe) {
+    KONTO.kal = j.gruppe.kalender_schluessel || KONTO.kal;
+    KONTO.name = j.gruppe.name || KONTO.name;
+    if (j.gruppe.sprache && j.gruppe.sprache !== KONTO.sprache) { KONTO.sprache = j.gruppe.sprache; sprache(KONTO.sprache); }
+  }
+  var g = gruppeAus(KONTO.gid);
+  if (g) { g.name = KONTO.name; g.sprache = KONTO.sprache; g.rolle = KONTO.rolle; g.kuerzel = KONTO.kuerzel; KT.merke("gruppen", JSON.stringify(GRUPPEN)); }
+}
+// Kopf der Liste: Gruppenname statt „in der großen Stadt“; Wechsel nur, wenn es mehr als eine Gruppe gibt
+function gruppenKopf() {
+  if (!KONTO) return '<div class="sub brand">in der großen Stadt</div>';
+  var n = KONTO.name || "", kurz = /^Konzerte\s+/i.test(n) ? n.replace(/^Konzerte\s+/i, "") : n;
+  if (GRUPPEN.length > 1) return '<button type="button" class="sub brand gwahl" data-act="gruppen" translate="no" aria-label="' + esc(kt("g_wechseln") + ": " + n) + '">' + esc(kurz) + '<span aria-hidden="true">▾</span></button>';
+  return '<div class="sub brand" translate="no">' + esc(kurz) + "</div>";
+}
+function sichernMoeglich() {
+  if (KONTO || !PIN || !ME || !v22Da()) return false;
+  var f = ichFreund();
+  return !!(f && f.hat_pin && !f.verknuepft);
+}
+// Streifen „Einmal sichern – danach keine PIN mehr“ (ruhig, wie die anderen Hinweise; „Später“ = für diese Sitzung weg)
+function sichernStreifen() {
+  if (!sichernMoeglich()) return "";
+  try { if (sessionStorage.getItem("konzerte.sichernspaeter") === "1") return ""; } catch (e) {}
+  return '<div class="neuinfo ksichern" role="button" tabindex="0" data-act="sichern"><span>' + kt("s_streifen") + ' <b aria-hidden="true">›</b></span>' +
+    '<button class="mini" type="button" data-act="sichernspaeter">' + kt("s_spaeter") + "</button></div>";
+}
+// Abschnitt am Ende von „Meins“
+function kontoAbschnitt() {
+  if (KONTO) {
+    var kn = [];
+    if (GRUPPEN.length > 1) kn.push('<button class="secondary" type="button" data-act="gruppen">' + kt("g_wechseln") + "</button>");
+    if (KONTO.rolle === "admin") kn.push('<button class="secondary" type="button" data-act="admin">' + kt("m_verwalten") + "</button>");
+    setTimeout(kontoMailZeile, 0);
+    return '<section class="stack" style="gap:10px" translate="no"><span class="over">' + kt("m_gruppe") + "</span>" +
+      '<div class="kgrp"><b>' + esc(KONTO.name) + '</b><span class="meta">' + esc(kt("m_du_bist", { k: ME }) + (KONTO.rolle === "admin" ? " · " + kt("g_admin") : "")) + "</span></div>" +
+      (kn.length ? '<div class="kknoepfe">' + kn.join("") + "</div>" : "") + "</section>" +
+      '<section class="stack" style="gap:10px" translate="no"><span class="over">' + kt("m_konto") + '</span><span id="kmailzeile" class="hint">…</span>' +
+      '<div><button class="secondary" type="button" data-act="abmelden">' + kt("g_abmelden") + "</button></div>" +
+      '<span class="hint">' + esc(kt("m_loeschen_hint")) + "</span></section>";
+  }
+  if (!sichernMoeglich()) return "";
+  return '<section class="stack" style="gap:10px"><span class="over">' + kt("m_konto") + '</span><span class="hint">' + esc(kt("m_sichern_hint")) + "</span>" +
+    '<div><button class="secondary" type="button" data-act="sichern">' + kt("s_titel") + "</button></div></section>";
+}
+function kontoMailZeile() {
+  KT.email().then(function (m) { var el = document.getElementById("kmailzeile"); if (el && m) el.textContent = kt("g_angemeldet", { mail: m }); }, function () {});
+}
+// Ohne Gruppen-Link: Anmelden anbieten, sobald die Serverfunktion v22 läuft (sonst bleibt alles wie bisher)
+function kontoProbe() {
+  KT.v22().then(function (ja) {
+    var el = document.getElementById("kprobe"); if (!el || !ja) return;
+    el.innerHTML = '<div class="kanm" translate="no"><span class="hint">' + kt("a_mit_konto") + '</span><button class="secondary" type="button" data-act="anmelden">' + kt("a_titel") + "</button></div>";
+  });
+}
+
+// ---------------------------------------------------------------- Konto: Start, Gruppe öffnen, Fehler
+function kontoStart() {
+  // geteilter Konzert-Link einer Konto-Gruppe (…#g=<id>&c=<konzert>) → diese Gruppe vorziehen
+  var gm = location.hash.match(/[&#]g=([0-9a-f-]{36})/i);
+  if (gm) KT.merke("gruppe", gm[1].toLowerCase());
+  if (!KT.sitzungDa()) { if (KONTO || load("k") || /[&#]k=/.test(location.hash)) sprache("de"); else sprache(null); KONTO = null; return false; }
+  KEY = leseSchluessel();   // alten Schlüssel behalten: Teilen-Link für Freunde, die noch die PIN nutzen
+  view.nurMeine = load("nurmeine") === "1";
+  store("besuche", String(Number(load("besuche") || 0) + 1));
+  try { GRUPPEN = JSON.parse(KT.lies("gruppen") || "[]") || []; } catch (e) { GRUPPEN = []; }
+  var g = gruppeAus(KT.lies("gruppe"));
+  if (g) { kontoSetzen(g); standLaden(); }
+  KONTO_START = true;
+  render();
+  KT.sitzung().then(function (s) {
+    KONTO_START = false;
+    if (!s) { return KT.abmelden().then(function () { KONTO = null; DATA = null; start(); }); }
+    return kontoGruppen().then(function () {
+      var g2 = gruppeAus(KT.lies("gruppe")) || (GRUPPEN.length === 1 ? GRUPPEN[0] : null);
+      if (!g2) { KONTO = null; DATA = null; view.screen = "gruppen"; render(); return; }
+      return kontoOeffnen(g2);
+    });
+  }).catch(function (e) {
+    KONTO_START = false;
+    if (kontoFehler(e)) return;
+    if (DATA && DATA.alt) { toast("Gerade keine Verbindung – du siehst den letzten Stand."); return; }
+    document.getElementById("app").innerHTML = '<div class="msg"><h1>Konzerte</h1><p>Gerade keine Verbindung.</p><button class="secondary" type="button" onclick="start()">Nochmal versuchen</button></div>';
+  });
+  return true;
+}
+// Letzten Stand dieser Gruppe sofort aus dem Gerät zeigen (wie beim alten Weg)
+function standLaden() {
+  if (DATA || !KONTO) return;
+  try { var ca = JSON.parse(load("stand") || "null"); if (ca && ca.k === "g:" + KONTO.gid && ca.d) { mischen(ca.d); DATA.alt = true; } } catch (e) {}
+}
+function kontoOeffnen(g) {
+  var neu = !KONTO || KONTO.gid !== g.gruppe_id;
+  if (neu) { DATA = null; ARCHIV = {}; ARCHIV_DA = false; GES = null; view.id = null; view.q = ""; view.tab = "kommend"; }
+  kontoSetzen(g);
+  standLaden();
+  if (!LISTE_SCREENS.test(view.screen) || neu) view.screen = "list";
+  render(); window.scrollTo(0, 0);
+  return api("laden", null, !!DATA).then(function () {
+    var cm = location.hash.match(/[&#]c=([0-9a-f-]{36})/i);
+    if (cm && konzert(cm[1])) { view.listY = 0; gehe("detail", cm[1]); }
+    else if (!eingabeOffen()) render();
+    if (location.hash) { try { history.replaceState(history.state, "", location.pathname); } catch (e) {} }
+    setlistAuto();
+  }, function (e) {
+    if (kontoFehler(e)) return;
+    if (DATA && DATA.alt) { toast("Gerade keine Verbindung – du siehst den letzten Stand."); return; }
+    toast(e.message, true);
+  });
+}
+// Konto-Fehler: abgelaufen → neu anmelden; nicht (mehr) Mitglied / Gruppe gelöscht → Gruppe aus der Liste.
+// Alter Weg mit v22: Kürzel schon gesichert bzw. PIN-Stichtag vorbei → Anmelden zeigen. true = erledigt.
+function kontoFehler(e) {
+  if (!e) return false;
+  if (KONTO) {
+    if (e.code === "konto_ungueltig" || e.code === "nur_konto") { kontoAbgelaufen(); return true; }
+    if (e.code === "kein_mitglied" || e.code === "gruppe_geloescht") { gruppeWeg(e.message); return true; }
+    return false;
+  }
+  if (e.code === "pin" && e.grund === "kuerzel_verknuepft") { PIN = null; store("pin", null); anmeldenZeigen(kt("s_k_gesichert", { k: ME || "" })); return true; }
+  if (e.status === 401 && e.code === "anmelden") { PIN = null; store("pin", null); store("stand", null); DATA = null; anmeldenZeigen(kt("anmelden") + "."); return true; }
+  return false;
+}
+function kontoAbgelaufen() {
+  KONTO = null; DATA = null; store("stand", null);
+  KT.abmelden();
+  anmeldenZeigen(kt("konto_ungueltig") + ".");
+}
+function gruppeWeg(msg) {
+  var weg = KONTO && KONTO.gid;
+  gruppenMerken(GRUPPEN.filter(function (g) { return g.gruppe_id !== weg; }));
+  KT.merke("gruppe", null); KONTO = null; DATA = null; store("stand", null);
+  toast(msg, true);
+  kontoGruppen().then(function () {
+    if (GRUPPEN.length === 1) kontoOeffnen(GRUPPEN[0]); else { view.screen = "gruppen"; render(); }
+  }, function (e) { if (!kontoFehler(e)) { view.screen = "gruppen"; render(); } });
+}
+function nachAnmelden() {
+  return kontoGruppen().then(function () {
+    var g = gruppeAus(KT.lies("gruppe")) || (GRUPPEN.length === 1 ? GRUPPEN[0] : null);
+    if (g) { toast(kt("a_hallo", { k: g.kuerzel })); return kontoOeffnen(g); }
+    KONTO = null; DATA = null; view.screen = "gruppen"; render(); window.scrollTo(0, 0);
+  });
+}
+// Mit E-Mail sichern, letzter Schritt: angemeldet → Kürzel + PIN mit dem Konto verknüpfen (einmalig)
+function verknuepfen() {
+  return KT.rufe("konto_verknuepfen", { kuerzel: ME, pin: PIN }, { schluessel: KEY }).then(function (r) {
+    PIN = null; store("pin", null); store("stand", null);
+    return kontoGruppen().catch(function () { return GRUPPEN; }).then(function () {
+      if (!gruppeAus(r.gruppe.id)) { GRUPPEN.push({ gruppe_id: r.gruppe.id, name: r.gruppe.name, heimatstadt: r.gruppe.heimatstadt, sprache: r.gruppe.sprache, kuerzel: r.kuerzel, rolle: r.rolle }); gruppenMerken(GRUPPEN); }
+      KT.merke("gruppe", r.gruppe.id);
+      LOGIN.fertigK = r.kuerzel; view.screen = "gesichert"; render(); window.scrollTo(0, 0);
+    });
+  }, function (e) {
+    if (e.code === "schon_mitglied") {   // Konto gehört schon zu einem Kürzel dieser Gruppe → damit weiter
+      PIN = null; store("pin", null);
+      toast(kt("s_schon_anderes", { k: (e.j && e.j.kuerzel) || "" }));
+      return nachAnmelden();
+    }
+    // Verknüpfen ging nicht → Sitzung wieder lösen, der PIN-Weg bleibt wie er war
+    return KT.abmelden().then(function () { LOGIN.schritt = "mail"; throw e; });
+  });
+}
+function anmeldenZeigen(hinweis, zweck) {
+  LOGIN = { schritt: "mail", mail: LOGIN.mail || "", zweck: zweck || "anmelden", fehler: "", hinweis: hinweis || "", zurueck: view.screen === "anmelden" ? LOGIN.zurueck : view.screen };
+  view.screen = "anmelden"; render(); window.scrollTo(0, 0);
+  setTimeout(function () { var i = document.getElementById("kmail"); if (i && !i.value) i.focus(); }, 50);
+}
+function kBusy(an) { busy = an; document.body.classList.toggle("busy", an); }
+function kFehlerText(e) {
+  if (!e) return kt("a_fehler");
+  if (e.j) {   // Antwort der Serverfunktion
+    if (e.code === "pin") return KT.fehlerText(e.grund && e.grund !== "pin" ? e.grund : "pin_falsch", e.j) + ".";
+    if (!e.code || e.code === "v21") return kt("kommt_bald");   // v21 kennt die neuen Aktionen nicht
+    return KT.fehlerText(e.code, e.j) + ".";
+  }
+  if (e.code === "kein_konto") return kt("a_kein_konto") + " " + kt("a_kein_konto_hint");
+  return e.message || kt("a_fehler");
+}
+
+// ---------------------------------------------------------------- Konto: Ansichten
+function kontoRender(app) {
+  var s = view.screen, h = null;
+  if (s === "anmelden") h = viewAnmelden();
+  else if (s === "gesichert") h = viewGesichert();
+  else if (s === "gruppen") { h = viewGruppen(); setTimeout(kontoMailZeile, 0); }
+  else if (s === "admin") {
+    if (!KONTO || KONTO.rolle !== "admin" || !DATA) { view.screen = "list"; return false; }
+    h = viewAdmin(); setTimeout(adminEinladungen, 0);
+  }
+  if (h === null) return false;
+  document.body.classList.remove("breit");
+  app.innerHTML = h;
+  return true;
+}
+function viewAnmelden() {
+  var L = LOGIN, sichern = L.zweck === "sichern", code = L.schritt === "code";
+  var titel = code ? kt("a_code_titel") : sichern ? kt("s_titel") : kt("a_titel");
+  var sub = code ? kt("a_code_sub", { mail: L.mail }) : sichern ? "" : kt("a_sub");
+  var h = '<div translate="no"><header class="top"><div><h1>' + esc(titel) + "</h1>" + (sub ? '<div class="sub">' + esc(sub) + "</div>" : "") + '</div></header><div class="stack" style="gap:14px">';
+  if (L.hinweis) h += '<div class="kinfo" role="status">' + esc(L.hinweis) + "</div>";
+  if (!code) {
+    if (sichern) h += '<p style="margin:0">' + esc(kt("s_text")) + '</p><div class="kwer"><span class="lbl">' + kt("s_kuerzel") + '</span><span class="ichtag">' + esc(ME) + "</span></div>";
+    h += '<label class="fld"><span class="lbl">' + kt("a_mail") + '</span><input id="kmail" type="email" inputmode="email" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" maxlength="254" value="' + esc(L.mail) + '"></label>' +
+      '<span class="hint">' + esc(kt(sichern ? "s_mail_hint" : "a_mail_hint")) + "</span>" +
+      '<button class="primary" type="button" data-act="kcode">' + kt("a_code_schicken") + "</button>";
+  } else {
+    h += '<label class="fld"><span class="lbl">' + kt("a_code") + '</span><input id="kcode" class="codein" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="10" enterkeyhint="go"></label>' +
+      '<button class="primary" type="button" data-act="klogin">' + kt("a_anmelden") + "</button>";
+  }
+  if (L.fehler) h += '<p class="kfehler" role="alert">' + esc(L.fehler) + "</p>";
+  h += code ? '<div class="kzeile"><button class="back tl" type="button" data-act="kandere">' + kt("a_andere") + '</button><button class="back tl" type="button" data-act="knochmal">' + kt("a_nochmal") + "</button></div>"
+    : '<button class="back tl" type="button" data-act="kzurueck">' + kt("a_zurueck") + "</button>";
+  return h + '<a class="klink2" href="datenschutz.html">' + kt("datenschutz") + "</a></div></div>";
+}
+function viewGesichert() {
+  return '<div translate="no"><header class="top"><div><h1>' + kt("s_fertig") + '</h1></div></header><div class="stack" style="gap:14px">' +
+    '<p style="margin:0">' + esc(kt("s_fertig_text", { k: LOGIN.fertigK || ME })) + "</p>" +
+    '<button class="primary" type="button" data-act="kfertig">' + kt("s_zur_liste") + "</button></div></div>";
+}
+function viewGruppen() {
+  var h = '<div translate="no">' + (KONTO && DATA ? '<div class="nav"><button class="back" type="button" data-act="liste">' + kt("zurueck_alle") + "</button></div>" : "") +
+    '<header class="top"><div><h1>' + kt("g_titel") + "</h1>" + (GRUPPEN.length > 1 ? '<div class="sub">' + kt("g_sub") + "</div>" : "") + '</div></header><div class="stack" style="gap:10px">';
+  if (!GRUPPEN.length) h += '<div class="card"><b>' + kt("g_keine") + '</b><span class="hint">' + kt("g_keine_hint") + "</span></div>";
+  GRUPPEN.forEach(function (g) {
+    var on = !!(KONTO && KONTO.gid === g.gruppe_id);
+    var meta = [g.heimatstadt, g.kuerzel, g.rolle === "admin" ? kt("g_admin") : "", on ? kt("g_aktuell") : ""].filter(Boolean).join(" · ");
+    h += '<button type="button" class="wahl kgw' + (on ? " on" : "") + '" data-act="gwahl" data-g="' + esc(g.gruppe_id) + '"' + (on ? ' aria-current="true"' : "") + "><b>" + esc(g.name) + '</b><span class="meta">' + esc(meta) + "</span></button>";
+  });
+  return h + '<span class="hint">' + kt("g_gruenden") + '</span><div class="kkonto"><span id="kmailzeile" class="hint"></span><button class="back tl" type="button" data-act="abmelden">' + kt("g_abmelden") + "</button></div></div></div>";
+}
+function viewAdmin() {
+  var h = '<div translate="no"><div class="nav"><button class="back" type="button" data-act="meins">' + kt("a_zurueck") + '</button></div><div class="stack" style="gap:18px">' +
+    '<div><span class="over">' + esc(KONTO.name) + "</span><h2>" + kt("ad_titel") + "</h2></div>";
+  h += '<section class="stack" style="gap:10px"><span class="over">' + kt("ad_einladen") + '</span><span class="hint">' + esc(kt("ad_einladen_hint")) + "</span>";
+  // Neuer Link: Token gibt es nur in dieser Antwort → gleich teilen (zweiter Tipp, weil Teilen eine frische Berührung braucht)
+  if (ADM.link) h += '<div class="klink"><span class="lbl">' + esc(ADM.linkK ? kt("ad_link_pers", { k: ADM.linkK }) : kt("ad_link_da")) + '</span><code>' + esc(ADM.link) + '</code><button class="take" type="button" data-act="adteilen">' + kt("ad_teilen") + "</button></div>";
+  else h += '<button class="primary" type="button" data-act="adneu">' + kt("ad_link_neu") + "</button>";
+  h += '<div id="adeinl" class="stack" style="gap:8px">' + (ADM.einl ? einlListe() : '<span class="hint">…</span>') + "</div></section>";
+  h += '<section class="stack" style="gap:8px"><span class="over">' + kt("ad_mitglieder") + "</span>";
+  DATA.freunde.slice().sort(function (a, b) { return a.kuerzel.localeCompare(b.kuerzel); }).forEach(function (f) {
+    var st = f.rolle === "admin" ? kt("ad_st_admin") : f.verknuepft ? kt("ad_st_konto") : f.hat_pin ? kt("ad_st_pin") : kt("ad_st_ohne");
+    var knopf = f.verknuepft && f.rolle !== "admin" ? '<button class="mini" type="button" data-act="adadmin" data-k="' + esc(f.kuerzel) + '">' + kt("ad_admin_machen") + "</button>"
+      : !f.verknuepft ? '<button class="mini" type="button" data-act="adpers" data-k="' + esc(f.kuerzel) + '">' + kt("ad_pers") + "</button>" : "";
+    h += '<div class="kmit"><span class="chip st-fix">' + esc(f.kuerzel) + '</span><span class="kmn"><b>' + esc(f.name || f.kuerzel) + '</b><span class="meta">' + esc(st + (f.kuerzel === ME ? " · " + kt("du") : "")) + "</span></span>" + knopf + "</div>";
+  });
+  return h + '</section><span class="hint">' + kt("ad_app_hint") + "</span></div></div>";
+}
+function einlListe() {
+  if (!ADM.einl.length) return '<span class="hint">' + kt("ad_keine") + "</span>";
+  return '<span class="lbl">' + kt("ad_offen") + "</span>" + ADM.einl.map(function (e) {
+    var titel = e.kuerzel ? kt("ad_link_pers", { k: e.kuerzel }) : kt("ad_link_vom", { d: KT.datum(e.erstellt_am) });
+    return '<div class="kmit"><span class="kmn"><b>' + esc(titel) + '</b><span class="meta">' + esc(kt("ad_genutzt", { n: e.genutzt, m: e.max_nutzungen, d: KT.datum(e.gueltig_bis) })) + "</span></span>" +
+      '<button class="mini" type="button" data-act="adweg" data-id="' + esc(e.id) + '">' + kt("ad_zurueckziehen") + "</button></div>";
+  }).join("");
+}
+function adminEinladungen() {
+  if (!KONTO) return;
+  KT.rufe("einladungen", {}, { gruppe: KONTO.gid }).then(function (j) {
+    ADM.einl = j.einladungen || [];
+    var el = document.getElementById("adeinl"); if (el) el.innerHTML = einlListe();
+  }, function (e) { if (kontoFehler(e)) return; var el = document.getElementById("adeinl"); if (el) el.innerHTML = '<span class="hint">' + esc(e.message) + "</span>"; });
+}
+
+// ---------------------------------------------------------------- Konto: Aktionen
+(function () {
+  var setmeAlt = A.setme;
+  Object.assign(A, {
+    // „Wer bist du?“: ein schon gesichertes Kürzel nimmt keine PIN mehr → gleich zum Anmelden
+    setme: function (d) {
+      var f = DATA && DATA.freunde.filter(function (x) { return x.kuerzel === d.k; })[0];
+      if (f && f.verknuepft) { anmeldenZeigen(kt("s_k_gesichert", { k: d.k })); return; }
+      setmeAlt(d);
+    },
+    anmelden: function () { anmeldenZeigen(""); },
+    sichern: function () { anmeldenZeigen("", "sichern"); },
+    sichernspaeter: function () { try { sessionStorage.setItem("konzerte.sichernspaeter", "1"); } catch (e) {} render(); },
+    kzurueck: function () {
+      var z = LOGIN.zurueck; view.screen = z && z !== "anmelden" && z !== "gesichert" ? z : "list"; render(); window.scrollTo(0, 0);
+    },
+    kandere: function () { LOGIN.schritt = "mail"; LOGIN.fehler = ""; render(); },
+    kcode: function () {
+      var m = (document.getElementById("kmail").value || "").trim().toLowerCase();
+      LOGIN.mail = m; LOGIN.fehler = "";
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(m)) { LOGIN.fehler = kt("mail_ungueltig") + "."; render(); return; }
+      var sichern = LOGIN.zweck === "sichern";
+      kBusy(true);
+      // Sichern: erst Kürzel + PIN prüfen und die Mail auf die Freigabeliste (E1), dann darf das Konto angelegt werden
+      (sichern ? rohApi("mail_freigeben", { email: m }) : Promise.resolve()).then(function () { return KT.mailCode(m, sichern); }).then(function () {
+        kBusy(false); LOGIN.schritt = "code"; LOGIN.hinweis = ""; render(); toast(kt("a_gesendet"));
+        setTimeout(function () { var i = document.getElementById("kcode"); if (i) i.focus(); }, 50);
+      }, function (e) { kBusy(false); LOGIN.fehler = kFehlerText(e); render(); });
+    },
+    knochmal: function () {
+      LOGIN.fehler = "";
+      kBusy(true);
+      KT.mailCode(LOGIN.mail, LOGIN.zweck === "sichern").then(function () { kBusy(false); render(); toast(kt("a_gesendet")); },
+        function (e) { kBusy(false); LOGIN.fehler = kFehlerText(e); render(); });
+    },
+    klogin: function () {
+      var c = (document.getElementById("kcode").value || "").replace(/\s/g, "");
+      LOGIN.fehler = "";
+      if (!/^\d{6,10}$/.test(c)) { LOGIN.fehler = kt("a_code_falsch"); render(); return; }
+      kBusy(true);
+      KT.codePruefen(LOGIN.mail, c).then(function () { return LOGIN.zweck === "sichern" ? verknuepfen() : nachAnmelden(); })
+        .then(function () { kBusy(false); }, function (e) { kBusy(false); LOGIN.fehler = kFehlerText(e); if (view.screen === "anmelden") render(); else anmeldenZeigen(""); });
+    },
+    kfertig: function () { var g = gruppeAus(KT.lies("gruppe")) || GRUPPEN[0]; if (g) kontoOeffnen(g); },
+    gruppen: function () { gehe("gruppen"); },
+    gwahl: function (d) {
+      var g = gruppeAus(d.g); if (!g) return;
+      if (KONTO && KONTO.gid === g.gruppe_id && DATA) { gehe("list"); return; }
+      kontoOeffnen(g); toast(kt("g_gewechselt", { g: g.name }));
+    },
+    abmelden: function () {
+      kBusy(true);
+      KT.abmelden().then(function () {
+        kBusy(false); KONTO = null; DATA = null; GRUPPEN = []; KT.merke("gruppen", null); store("stand", null);
+        ARCHIV = {}; ARCHIV_DA = false; GES = null; view.screen = "list"; view.id = null;
+        document.title = "Konzerte in der großen Stadt";
+        start();
+      });
+    },
+    admin: function () { gehe("admin"); },
+    adneu: function () {
+      kBusy(true);
+      KT.rufe("einladung_neu", {}, { gruppe: KONTO.gid }).then(function (j) {
+        kBusy(false); ADM.link = j.link; ADM.linkId = j.einladung && j.einladung.id; ADM.linkK = null; ADM.einl = null; render(); toast(kt("ad_neu_ok"));
+      }, function (e) { kBusy(false); if (!kontoFehler(e)) toast(e.message, true); });
+    },
+    // Persönliche Einladung (Nachzügler, paket2-konto.md §3.1 Schritt 6): reserviert das Kürzel, 1 Nutzung
+    adpers: function (d) {
+      kBusy(true);
+      KT.rufe("einladung_neu", { kuerzel: d.k }, { gruppe: KONTO.gid }).then(function (j) {
+        kBusy(false); ADM.link = j.link; ADM.linkId = j.einladung && j.einladung.id; ADM.linkK = d.k; ADM.einl = null; render(); window.scrollTo(0, 0); toast(kt("ad_neu_ok"));
+      }, function (e) { kBusy(false); if (!kontoFehler(e)) toast(e.message, true); });
+    },
+    adteilen: function () {
+      if (!ADM.link) return;
+      teilen(ADM.linkK ? kt("ad_pers_text", { g: KONTO.name, k: ADM.linkK }) : kt("ad_teilen_text", { g: KONTO.name }), ADM.link);
+    },
+    adweg: function (d) {
+      if (!confirm(kt("ad_zurueck_frage"))) return;
+      kBusy(true);
+      KT.rufe("einladung_widerrufen", { id: d.id }, { gruppe: KONTO.gid }).then(function () {
+        kBusy(false); if (ADM.linkId === d.id) { ADM.link = null; ADM.linkId = null; ADM.linkK = null; }
+        ADM.einl = (ADM.einl || []).filter(function (e) { return e.id !== d.id; }); render(); toast(kt("ad_zurueck_ok"));
+      }, function (e) { kBusy(false); if (!kontoFehler(e)) toast(e.message, true); });
+    },
+    adadmin: function (d) {
+      if (!confirm(kt("ad_admin_frage", { k: d.k }))) return;
+      kBusy(true);
+      KT.rufe("admin_setzen", { kuerzel: d.k, admin: true }, { gruppe: KONTO.gid }).then(function () {
+        kBusy(false); return api("laden", null, true);
+      }).then(function () { render(); toast(kt("ad_admin_ok", { k: d.k })); }, function (e) { kBusy(false); if (!kontoFehler(e)) toast(e.message, true); });
+    }
+  });
+})();
+// Enter im Mail-/Code-Feld = weiter
+document.addEventListener("keydown", function (e) {
+  if (e.key !== "Enter" || busy || !e.target) return;
+  if (e.target.id === "kmail") { e.preventDefault(); A.kcode(); }
+  else if (e.target.id === "kcode") { e.preventDefault(); A.klogin(); }
+});
+
 function start() {
+  if (kontoStart()) return;
   KEY = leseSchluessel(); ME = load("me"); PIN = load("pin"); view.nurMeine = load("nurmeine") === "1";
   store("besuche", String(Number(load("besuche") || 0) + 1));
   // 04.12.: letzte Liste sofort zeigen (nur auf diesem Gerät gemerkt), frischer Stand kommt im Hintergrund
@@ -2103,7 +2559,7 @@ function start() {
 }
 function standMerken(j) {
   // nur die Liste (ohne Archiv), damit der Speicher klein bleibt; beim Abmelden/Fehler 401 wird er gelöscht
-  try { store("stand", JSON.stringify({ k: KEY, ich: ME, am: Date.now(), d: { ab: j.ab, aeltere: j.aeltere, jahre: j.jahre, konzerte: j.konzerte, freunde: j.freunde, ich: j.ich } })); } catch (e) {}
+  try { store("stand", JSON.stringify({ k: KONTO ? "g:" + KONTO.gid : KEY, ich: ME, am: Date.now(), d: { ab: j.ab, aeltere: j.aeltere, jahre: j.jahre, konzerte: j.konzerte, freunde: j.freunde, ich: j.ich } })); } catch (e) {}
 }
 // K1: nicht neu zeichnen, solange jemand gerade etwas eintippt (Notiz, Betrag …)
 function eingabeOffen() {
@@ -2119,7 +2575,7 @@ function eingabeOffen() {
 }
 document.addEventListener("visibilitychange", function () {
   if (document.visibilityState === "visible") badgeWeg();
-  if (document.visibilityState === "visible" && KEY && DATA && view.screen !== "form" && !busy && !eingabeOffen()) api("laden").then(render, function () {});
+  if (document.visibilityState === "visible" && (KEY || KONTO) && DATA && LISTE_SCREENS.test(view.screen) && !busy && !eingabeOffen()) api("laden").then(render, fehlerStill);
 });
 start();
 if (PUSH_GEHT) { navigator.serviceWorker.register("sw.js").catch(function () {}); badgeWeg(); }
@@ -2128,12 +2584,12 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("mess
   // Mitteilung angetippt, App war offen: direkt ins Konzert (01.12.)
   if (e.data && e.data.typ === "oeffnen") {
     var cm = String(e.data.url || "").match(/[&#]c=([0-9a-f-]{36})/i);
-    if (!cm || !KEY || !DATA || view.screen === "form" || eingabeOffen()) return;
+    if (!cm || !(KEY || KONTO) || !DATA || !LISTE_SCREENS.test(view.screen) || eingabeOffen()) return;
     api("laden", null, true).then(function () { if (konzert(cm[1])) gehe("detail", cm[1]); else render(); }, function () {});
     return;
   }
   if (!e.data || e.data.typ !== "push") return;
-  if (KEY && DATA && view.screen !== "form" && !busy && !eingabeOffen()) api("laden", null, true).then(render, function () {});
+  if ((KEY || KONTO) && DATA && LISTE_SCREENS.test(view.screen) && !busy && !eingabeOffen()) api("laden", null, true).then(render, fehlerStill);
 });
 </script>
 </body>
