@@ -41,7 +41,7 @@ def varcss(var, plus):
     if var == "vorher": return ""
     css = open(os.path.join(HIER, f"var-{var}.css")).read()
     if plus: css += open(os.path.join(HIER, f"plus-{plus}.css")).read()
-    if plus in ("plus", "hoch") and var == "d": css += open(os.path.join(HIER, "plus-d.css")).read()
+    if plus in ("plus", "hoch") and var in ("d","e"): css += open(os.path.join(HIER, "plus-d.css")).read()
     return css
 
 async def seite(b, var, w, zoom=1.0, grau=False, plus=None):
