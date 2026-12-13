@@ -1,0 +1,7 @@
+/* D: „+“ bzw. „+1“ als kleiner Punkt oben rechts am Monogramm (wie ein Anstecker am Button, Kraftkarton = Info), Kreis bleibt rund */
+.chips.leute .chip.mehr{padding:0 .45rem;letter-spacing:.03em}
+.chips.leute .chip{position:relative}
+.chips.leute .chip .pl::after{position:absolute;top:-9px;right:-11px;min-width:16px;height:16px;padding:0 3px;box-sizing:border-box;margin:0;border-radius:9px;
+  display:flex;align-items:center;justify-content:center;background:#C8B9A3;color:var(--ink);font-family:Archivo,sans-serif;font-weight:700;font-size:.6875rem;line-height:1;box-shadow:0 0 0 1.5px var(--surface)}
+.chips.leute .chip.mehr{margin-right:7px}
+.chips.leute .chip .pl{margin-left:0}

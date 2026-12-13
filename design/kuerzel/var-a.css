@@ -1,0 +1,9 @@
+/* Variante A – Tinte: Kürzel in Tinte statt Senf. Ticket = Tinte gefüllt, Ja = Tinten-Rahmen, Vielleicht = gestrichelt. Senf nur noch für „ich“. */
+.chips.leute .chip,.person .chip,.notiz .chip{border-radius:3px;font-family:ArchivoXC,"Arial Narrow",sans-serif;font-weight:600;letter-spacing:.07em}
+.chips.leute .chip{min-height:24px;font-size:.9375rem}
+.person .chip{width:3.25rem;min-width:0;min-height:28px;font-size:1rem;padding:0}
+.chip.st-fix,.chip.st-geplant,.lz.st-fix{background:var(--ink);border:1.5px solid var(--ink);color:var(--bg)}
+.chip.st-fix.ohnekarte,.lz.st-fix.ohnekarte,.chips.leute .st-fix.ohnekarte{background:transparent;border:1.5px solid var(--ink);color:var(--ink)}
+.chip.st-eventuell,.lz.st-eventuell{background:transparent;border:1.5px dashed var(--muted);color:var(--muted)}
+.chips.leute .chip.ich{box-shadow:0 4px 0 -1px var(--senf)}
+.leg .lz{width:20px;height:12px;border-radius:2px}

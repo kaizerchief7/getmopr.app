@@ -1,0 +1,3 @@
+/* +1 (Begleitung) – Möglichkeit 1: in der Liste weglassen, steht nur in der geöffneten Guestlist („Ja · Ticket · +1“) */
+.chips.leute .chip.mehr{grid-column:auto}
+.chips.leute .chip .pl{display:none}

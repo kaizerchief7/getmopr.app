@@ -1,0 +1,14 @@
+/* Variante B – Ticket-Abriss: nur wer ein Ticket hat, hat einen Coupon (Kraftkarton, Kerben links/rechts).
+   Ja ohne Ticket = schlichter Tinten-Rahmen ohne Kerben, Vielleicht = gestrichelt (muted, wie heute – Nachtrag 13.12.: war zu blass). */
+.chips.leute .chip,.person .chip,.notiz .chip{border-radius:2px;font-family:ArchivoXC,"Arial Narrow",sans-serif;font-weight:600;letter-spacing:.07em}
+.chips.leute .chip{min-height:26px;font-size:.9375rem}
+.person .chip{width:3.25rem;min-width:0;min-height:30px;font-size:1rem;padding:0}
+.chip.st-fix,.chip.st-geplant,.lz.st-fix,.leg .lz.st-fix:not(.ohnekarte){border:0;color:var(--ink);background:linear-gradient(#C8B9A3,#B5A48B);
+  -webkit-mask:radial-gradient(circle 4.5px at 0 50%,#0000 96%,#000) left/51% 100% no-repeat,radial-gradient(circle 4.5px at 100% 50%,#0000 96%,#000) right/51% 100% no-repeat;
+          mask:radial-gradient(circle 4.5px at 0 50%,#0000 96%,#000) left/51% 100% no-repeat,radial-gradient(circle 4.5px at 100% 50%,#0000 96%,#000) right/51% 100% no-repeat}
+.chip.st-fix.ohnekarte,.lz.st-fix.ohnekarte,.chips.leute .st-fix.ohnekarte{background:transparent;border:1.5px solid var(--ink);color:var(--ink);-webkit-mask:none;mask:none}
+.chip.st-eventuell,.lz.st-eventuell{background:transparent;border:1.5px dashed var(--muted);color:var(--muted)}
+.chips.leute .chip.ich{box-shadow:0 4px 0 -1px var(--senf)}
+.chips.leute .chip.st-fix.ich:not(.ohnekarte){box-shadow:none;background:linear-gradient(#C8B9A3,#B5A48B) padding-box;border-bottom:3px solid var(--senf)}
+.leg .lz{width:20px;height:12px;border-radius:1px}
+.leg .lz.st-fix:not(.ohnekarte){-webkit-mask:radial-gradient(circle 3px at 0 50%,#0000 96%,#000) left/51% 100% no-repeat,radial-gradient(circle 3px at 100% 50%,#0000 96%,#000) right/51% 100% no-repeat;mask:radial-gradient(circle 3px at 0 50%,#0000 96%,#000) left/51% 100% no-repeat,radial-gradient(circle 3px at 100% 50%,#0000 96%,#000) right/51% 100% no-repeat}

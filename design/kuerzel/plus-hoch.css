@@ -1,0 +1,4 @@
+/* +1 – Möglichkeit 3: Zahl hochgestellt am Kürzel, gleiche Schreibweise wie in der Guestlist (EB⁺¹ = EB + 1 Begleitung) */
+.chips.leute .chip.mehr{grid-column:auto}
+.chips.leute .chip .pl{font-size:0;letter-spacing:0;margin-left:2px}
+.chips.leute .chip .pl::after{content:"+" attr(data-n);font-size:.6875rem;letter-spacing:0;position:relative;top:-.45em}

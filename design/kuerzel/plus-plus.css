@@ -1,0 +1,4 @@
+/* +1 – Möglichkeit 2: kleines „+“ am Kürzel (= bringt jemanden mit; wie viele steht in der Guestlist) */
+.chips.leute .chip.mehr{grid-column:auto}
+.chips.leute .chip .pl{font-size:0;letter-spacing:0;margin-left:2px}
+.chips.leute .chip .pl::after{content:"+";font-size:.8125rem;position:relative;top:-.4em}
