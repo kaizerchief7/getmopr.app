@@ -1,0 +1,4 @@
+# GitHub Pages (Jekyll): Test-Dateien und Bildschirmfotos werden nicht ausgeliefert, nur im Repo geführt.
+exclude:
+  - tests
+  - docs
