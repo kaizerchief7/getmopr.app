@@ -155,6 +155,9 @@
     if (e.target && e.target.id === "kuerzel") { var p = e.target.selectionStart; e.target.value = e.target.value.toUpperCase().replace(/[^A-ZÄÖÜ]/g, ""); try { e.target.setSelectionRange(p, p); } catch (x) {} }
   });
 
+  // Wieder tippen = alte Fehlermeldung weg (Befund 13.12., z. B. „GW ist schon vergeben“ bleibt sonst stehen)
+  KT.fehlerBeimTippen(function () { return S.schritt === "kaputt" ? null : S; }, ["mail", "code", "kuerzel", "name"]);
+
   var m = location.hash.match(/[#&]e=([A-Za-z0-9_-]{20,200})/);
   if (!m) { S.schritt = "kaputt"; render(); return; }
   S.token = m[1];

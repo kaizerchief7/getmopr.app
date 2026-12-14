@@ -303,6 +303,86 @@ async def t_englisch(b):
     await ctx.close()
 
 
+# ------------------------------------------------------------------ 6b. Befund 13.12. (Bilder 03/11): Fehlermeldung verschwindet beim Tippen
+async def fehler_da(pg):
+    return await pg.locator("#app .kfehler").count()
+
+
+async def fokus_id(pg):
+    return await pg.evaluate("document.activeElement && document.activeElement.id")
+
+
+async def t_fehler_tippen(b):
+    # a) Sichern: ungültige Mail → Meldung; ein Zeichen tippen → weg, Fokus + Text bleiben, nichts neu gezeichnet, kein Aufruf
+    st = Stub("v22")
+    pg = await seite(b, st, "/konzerte/#k=" + SCHLUESSEL, init=pin_init("EB"), fehler=FEHLER, csp=CSP)
+    await pg.wait_for_selector(".row"); await pg.click(".ksichern"); await pg.wait_for_timeout(200)
+    await pg.fill("#kmail", "keine-mail"); await pg.click('[data-act="kcode"]'); await pg.wait_for_timeout(200)
+    pruef("Tippen a: ungültige Mail → Meldung da", await fehler_da(pg) == 1)
+    await pg.evaluate("document.getElementById('kmail').dataset.alt = '1'")   # Merker: wird das Feld neu gezeichnet, ist er weg
+    await pg.click("#kmail"); await pg.keyboard.press("End"); await pg.keyboard.type("@")
+    n = len(st.calls)
+    pruef("Tippen a: Meldung nach einem Zeichen weg", await fehler_da(pg) == 0)
+    pruef("Tippen a: Fokus + Eingabe bleiben, Feld nicht neu gezeichnet", await fokus_id(pg) == "kmail" and await pg.input_value("#kmail") == "keine-mail@" and await pg.evaluate("document.getElementById('kmail').dataset.alt") == "1")
+    pruef("Tippen a: Zustand LOGIN.fehler leer (kommt beim nächsten Zeichnen nicht zurück)", await pg.evaluate("LOGIN.fehler") == "")
+    await pg.keyboard.type("x"); await pg.wait_for_timeout(100)
+    pruef("Tippen a: Tippen löst keinen Server-Aufruf aus", len(st.calls) == n)
+    await pg.click('[data-act="kcode"]'); await pg.wait_for_timeout(200)
+    pruef("Tippen a: erneut ungültig → Meldung wieder da (genau einmal)", await fehler_da(pg) == 1 and "gültige E-Mail" in await text(pg))
+    await pg.fill("#kmail", "Ebi@Example.org")
+    pruef("Tippen a: gültige Mail eingesetzt → keine alte Meldung (Bild 03)", await fehler_da(pg) == 0)
+    await bild(pg, "03b-sichern-mail-nach-tippen")
+    await pg.context.close()
+    # b) Anmelden: Server-Fehler (noch kein Konto) + falscher Code → beim Tippen weg
+    st = Stub("v22", konto_gruppen={ALTE: ("EB", "mitglied")})
+    pg = await seite(b, st, "/konzerte/", fehler=FEHLER, csp=CSP)
+    await pg.wait_for_selector('[data-act="anmelden"]', timeout=4000); await pg.click('[data-act="anmelden"]'); await pg.wait_for_timeout(200)
+    st.otp_fehler = (422, {"code": "otp_disabled", "error_code": "otp_disabled", "msg": "Signups not allowed for otp"})
+    await pg.fill("#kmail", "fremd@example.org"); await pg.click('[data-act="kcode"]'); await pg.wait_for_timeout(900)
+    pruef("Tippen b: Server-Meldung „noch kein MOPR-Konto“ da", await fehler_da(pg) == 1 and "noch kein MOPR-Konto" in await text(pg))
+    await pg.click("#kmail"); await pg.keyboard.press("Backspace")
+    pruef("Tippen b: Server-Meldung beim Löschen eines Zeichens weg", await fehler_da(pg) == 0 and await fokus_id(pg) == "kmail")
+    await pg.fill("#kmail", "ebi@example.org"); await pg.click('[data-act="kcode"]'); await pg.wait_for_timeout(900)
+    await pg.fill("#kcode", "999999"); await pg.click('[data-act="klogin"]'); await pg.wait_for_timeout(800)
+    pruef("Tippen b: falscher Code → Meldung da", await fehler_da(pg) == 1 and "Der Code stimmt nicht" in await text(pg))
+    await pg.click("#kcode"); await pg.keyboard.type("1")
+    pruef("Tippen b: im Code-Feld getippt → Meldung weg, Fokus bleibt", await fehler_da(pg) == 0 and await fokus_id(pg) == "kcode" and await pg.input_value("#kcode") == "1")
+    await pg.keyboard.type("23"); await pg.keyboard.press("Enter"); await pg.wait_for_timeout(300)
+    pruef("Tippen b: zu kurzer Code → neue Meldung erscheint", await fehler_da(pg) == 1)
+    await pg.context.close()
+    # c) Beitreten (/live): vergebenes Kürzel → Meldung; im Kürzel tippen → weg (Bild 11); Name tippen räumt ebenso
+    st = Stub("v22", konto_gruppen={})
+    pg = await seite(b, st, "/live/#e=" + TOKEN_E, init=konto_init(st), fehler=FEHLER, csp=CSP)
+    await pg.wait_for_selector("#kuerzel"); await pg.fill("#kuerzel", "gw"); await pg.fill("#name", "Nele")
+    await pg.click('[data-act="beitreten"]'); await pg.wait_for_timeout(300)
+    pruef("Tippen c: „GW ist schon vergeben“ da", await fehler_da(pg) == 1 and "GW ist schon vergeben" in await text(pg))
+    await pg.click("#kuerzel"); await pg.keyboard.press("End"); await pg.keyboard.press("Backspace"); await pg.keyboard.type("e")
+    pruef("Tippen c: im Kürzel getippt → Meldung weg, groß geschrieben, Fokus bleibt", await fehler_da(pg) == 0 and await pg.input_value("#kuerzel") == "GE" and await fokus_id(pg) == "kuerzel", await pg.input_value("#kuerzel"))
+    await pg.fill("#kuerzel", "JB"); await pg.click('[data-act="beitreten"]'); await pg.wait_for_timeout(300)
+    await pg.click("#name"); await pg.keyboard.press("End"); await pg.keyboard.type("a")
+    pruef("Tippen c: im Namen getippt → Meldung ebenso weg", await fehler_da(pg) == 0 and await fokus_id(pg) == "name")
+    await pg.fill("#kuerzel", "NE")
+    await bild(pg, "11b-beitreten-nach-tippen")
+    await pg.click('[data-act="beitreten"]'); await pg.wait_for_timeout(1500)
+    c = st.letzter("beitreten")
+    pruef("Tippen c: danach Beitreten wie gewohnt", c and c[3].get("kuerzel") == "NE", c and c[3])
+    await pg.context.close()
+    # d) Beitreten ohne Konto: ungültige Mail → Meldung; Tippen → weg
+    st = Stub("v22", konto_gruppen={})
+    pg = await seite(b, st, "/live/#e=" + TOKEN_E, fehler=FEHLER, csp=CSP)
+    await pg.wait_for_selector("#mail"); await pg.fill("#mail", "nele"); await pg.click('[data-act="code"]'); await pg.wait_for_timeout(200)
+    pruef("Tippen d: Beitreten ungültige Mail → Meldung da", await fehler_da(pg) == 1)
+    await pg.click("#mail"); await pg.keyboard.type("@")
+    pruef("Tippen d: Tippen → Meldung weg", await fehler_da(pg) == 0 and await fokus_id(pg) == "mail")
+    await pg.context.close()
+    # e) Kaputter Link: Meldung bleibt (dort gibt es nichts zu tippen)
+    pg = await seite(b, st, "/live/", fehler=FEHLER, csp=CSP)
+    await pg.wait_for_timeout(400)
+    await pg.keyboard.type("abc")
+    pruef("Tippen e: kaputter Link → Meldung bleibt stehen", await fehler_da(pg) == 1 and "unvollständig" in await text(pg))
+    await pg.context.close()
+
+
 # ------------------------------------------------------------------ 7. Nichts läuft seitlich raus (390, 320 + große Schrift)
 async def t_layout(b):
     faelle = []
@@ -343,8 +423,9 @@ async def t_layout(b):
 
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
-        for t in [t_v21, t_sichern, t_anmelden, t_beitreten, t_admin, t_englisch, t_layout]:
+        # Supabase-Adressen ins Leere: was nicht gestubbt ist, kann nie den echten Server erreichen
+        b = await p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox", "--host-resolver-rules=MAP *.supabase.co 127.0.0.1:9"])
+        for t in [t_v21, t_sichern, t_anmelden, t_beitreten, t_admin, t_englisch, t_fehler_tippen, t_layout]:
             try:
                 await t(b)
             except Exception as e:

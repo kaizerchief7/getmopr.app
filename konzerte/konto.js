@@ -435,6 +435,18 @@
   function merke(k, v) { try { if (v === null) localStorage.removeItem("konzerte." + k); else localStorage.setItem("konzerte." + k, v); } catch (e) {} }
   function lies(k) { try { return localStorage.getItem("konzerte." + k); } catch (e) { return null; } }
 
+  /** Befund 13.12. (Bilder 03/11): Sobald wieder getippt wird, verschwindet die alte Fehlermeldung (.kfehler) – ohne die Seite neu
+      zu zeichnen, damit Fokus und Cursor im Feld bleiben. zustand() liefert das Objekt mit .fehler, felder = IDs der Eingabefelder. */
+  function fehlerBeimTippen(zustand, felder) {
+    document.addEventListener("input", function (e) {
+      var z = zustand();
+      if (!e.target || felder.indexOf(e.target.id) < 0 || !z || !z.fehler) return;
+      z.fehler = "";
+      var alt = document.querySelectorAll("#app .kfehler");
+      for (var i = 0; i < alt.length; i++) alt[i].parentNode.removeChild(alt[i]);
+    });
+  }
+
   window.KT = {
     FN: FN,
     t: t, datum: datum,
@@ -443,7 +455,7 @@
     sb: sb, sitzungDa: sitzungDa, sitzung: sitzung, token: token, email: email,
     mailCode: mailCode, codePruefen: codePruefen, abmelden: abmelden,
     rufe: rufe, v22: v22, fehlerText: fehlerText,
-    merke: merke, lies: lies,
+    merke: merke, lies: lies, fehlerBeimTippen: fehlerBeimTippen,
     KUERZEL_RE: /^[A-ZÄÖÜ]{1,4}$/
   };
 })();

@@ -2554,6 +2554,8 @@ function adminEinladungen() {
     }
   });
 })();
+// Wieder tippen im Mail-/Code-Feld = alte Fehlermeldung weg (Befund 13.12.)
+KT.fehlerBeimTippen(function () { return LOGIN; }, ["kmail", "kcode"]);
 // Enter im Mail-/Code-Feld = weiter
 document.addEventListener("keydown", function (e) {
   if (e.key !== "Enter" || busy || !e.target) return;

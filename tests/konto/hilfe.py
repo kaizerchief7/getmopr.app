@@ -1,10 +1,11 @@
 # Testhilfe Konto Etappe 4 (Zweig konto-web): ersetzt im Browser die Serverfunktion „Konzerte“ (v22 nach SCHNITTSTELLE.md,
 # wahlweise v21) und die Anmelde-Schnittstelle von Supabase (E-Mail-Code). Keine echten Daten, keine Schlüssel, kein Netz.
 # Ablauf: Server `python3 -m http.server 8766` im Repo-Ordner getmopr.app, dann `python3 tests/konto/konto_tests.py`.
-import base64, json, time, re
+import base64, json, os, time, re
 
-BASIS = "http://localhost:8766"
-BILDER = "/home/claude/test/bilder/konto-web/"
+# Anschluss und Bilder-Ordner per Umgebung änderbar (z. B. zweite Sitzung parallel): KONTO_BASIS, KONTO_BILDER
+BASIS = os.environ.get("KONTO_BASIS", "http://localhost:8766")
+BILDER = os.environ.get("KONTO_BILDER", "/home/claude/test/bilder/konto-web/")
 ALTE = "a1c0f7e2-4b1d-4c3e-9f00-6d6f70720001"
 JUGEND = "b2c0f7e2-4b1d-4c3e-9f00-6d6f70720002"
 OWLS = "c3c0f7e2-4b1d-4c3e-9f00-6d6f70720003"
