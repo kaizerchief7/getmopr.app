@@ -61,6 +61,7 @@ h1.brand{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:2.125rem;
 .chips.leute{display:grid;grid-template-columns:repeat(auto-fill,3.5rem);grid-auto-flow:row dense;gap:6px;margin-top:2px}
 .chips.leute .chip{padding:0 6px}
 .chips.leute .chip.mehr{grid-column:span 2}
+.chip .pl{font-style:normal;margin-left:.3em}
 .badge{display:inline-flex;align-items:center;min-height:24px;padding:0 8px;border-radius:999px;font-size:0.9375rem;font-weight:700}
 /* Sticker-Schema (Georges 30.11.): alles wie nachträglich aufs Plakat geklebt – gleiche Form, Farbe = Bedeutung.
    Schwarz = du kannst/sollst handeln (Karten frei, Wer bestellt?, bestellt, Wer hat Lust?) · Petrol = neu/geändert · Orange = Heute · Rot = Ausverkauft · Kraftkarton = Info (Festival, Notiz) */
@@ -386,6 +387,32 @@ button.kschritt{cursor:pointer;border-color:var(--ink)}
 .klink{display:flex;flex-direction:column;gap:8px;padding:12px;background:var(--surface);border:2px solid var(--petrol);border-radius:12px}
 .klink code{font-size:0.8125rem;overflow-wrap:anywhere;word-break:break-all;color:var(--muted)}
 .klink .take{align-self:flex-start}
+/* Kürzel als Monogramm (Go Georges 13.12. 16:21, Umfrage Freunde: rund in Tinte): runde Kürzel wie ein kleines Plattenlabel. Ticket = Tinte gefüllt (heller Label-Rand innen),
+   Ja = Tinte-Ring, Vielleicht = gestrichelter Ring (alles mit control-line ≥ 3:1). Eigenes Kürzel als einziges mit Senf-Ring (wie oben rechts). */
+/* 3–4 Buchstaben (z. B. ANKE): Kreis wächst zur kurzen Pille – darum fließen die Kürzel (Flex) statt im festen Raster */
+.chips.leute{display:flex;flex-wrap:wrap;gap:6px 8px}
+.chips.leute .chip,.person .chip,.notiz .chip{width:auto;min-width:2.25rem;height:2.25rem;min-height:0;padding:0 .45rem;border-radius:1.125rem;
+  font-family:ArchivoXC,"Arial Narrow",sans-serif;font-weight:600;font-size:.875rem;letter-spacing:.03em}
+.person .chip,.notiz .chip{min-width:2.5rem;height:2.5rem;border-radius:1.25rem;font-size:.9375rem}
+.person{display:grid;grid-template-columns:3.5rem 1fr}.person .chip{justify-self:start}
+.chips.leute .chip.mehr{padding:0 .6rem;letter-spacing:.02em}
+.chip.st-fix,.chip.st-geplant,.lz.st-fix{background:var(--ink);border:0;color:var(--bg);box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 4px rgba(244,235,214,.4)}
+.chip.st-fix.ohnekarte,.lz.st-fix.ohnekarte,.chips.leute .st-fix.ohnekarte{background:transparent;border:2px solid var(--ink);color:var(--ink);box-shadow:none}
+.chip.st-eventuell,.lz.st-eventuell{background:transparent;border:1.5px dashed var(--control-line);color:var(--muted)}
+.chips.leute .chip.ich{box-shadow:0 0 0 1.5px var(--surface),0 0 0 3.5px var(--senf)}
+.chips.leute .chip.st-fix.ich:not(.ohnekarte){box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 4px rgba(244,235,214,.4),0 0 0 1.5px var(--surface),0 0 0 3.5px var(--senf)}
+.leg .lz{width:13px;height:13px;border-radius:50%;box-shadow:none}
+/* +1 – Möglichkeit 3: Zahl hochgestellt am Kürzel, gleiche Schreibweise wie in der Guestlist (EB⁺¹ = EB + 1 Begleitung) */
+.chips.leute .chip.mehr{grid-column:auto}
+.chips.leute .chip .pl{font-size:0;letter-spacing:0;margin-left:2px}
+.chips.leute .chip .pl::after{content:"+" attr(data-n);font-size:.6875rem;letter-spacing:0;position:relative;top:-.45em}
+/* D: „+“ bzw. „+1“ als kleiner Punkt oben rechts am Monogramm (wie ein Anstecker am Button, Kraftkarton = Info), Kreis bleibt rund */
+.chips.leute .chip.mehr{padding:0 .45rem;letter-spacing:.03em}
+.chips.leute .chip{position:relative}
+.chips.leute .chip .pl::after{position:absolute;top:-9px;right:-11px;min-width:16px;height:16px;padding:0 3px;box-sizing:border-box;margin:0;border-radius:9px;
+  display:flex;align-items:center;justify-content:center;background:#C8B9A3;color:var(--ink);font-family:Archivo,sans-serif;font-weight:700;font-size:.6875rem;line-height:1;box-shadow:0 0 0 1.5px var(--surface)}
+.chips.leute .chip.mehr{margin-right:7px}
+.chips.leute .chip .pl{margin-left:0}
 </style>
 </head>
 <body>
@@ -668,7 +695,7 @@ var ORD = { fix: 0, geplant: 0, eventuell: 2, nein: 3 };
 var STL = { fix: "Ja", geplant: "Ja", eventuell: "Vielleicht", nein: "Nein" };
 function stc(st) { return st === "geplant" ? "fix" : st; }
 // Georges 30.11.: kommende Konzerte – Ja mit Karte = gefüllt, Ja ohne Karte = nur Rahmen
-function chipKl(p, c) { var k = "chip st-" + stc(p.status); if (k === "chip st-fix" && p.karte !== "hab" && c && kommt(c, heute())) k += " ohnekarte"; return k; }
+function chipKl(p, c) { var k = "chip st-" + stc(p.status); if (k === "chip st-fix" && p.karte !== "hab" && c && kommt(c, heute())) k += " ohnekarte"; if (p.kuerzel === ME) k += " ich"; return k; }
 
 var KEY = null, ME = null, PIN = null, DATA = null;
 var view = { screen: "list", id: null, tab: "kommend" };
@@ -1204,7 +1231,7 @@ function rowHtml(c, t) {
   if (warDabei) badges = '<span class="stamp">WAR DABEI</span>' + badges;
   // Kürzel-Raster (Georges 30.11.): 3 gleich breite Plätze je Zeile, „AH ×3“ belegt genau 2. ×n = Person + Begleitung ohne eigenen Eintrag; Freunde laufen über „gekauft von“ (Georges 30.11.) – Mehrfach zuerst, Lücken füllt das Raster
   var chips = act.filter(function (p) { return p.karten > 1; }).concat(act.filter(function (p) { return !(p.karten > 1); }))
-    .map(function (p) { var n = plaetze(p); return '<span class="' + chipKl(p, c) + (n > 1 ? " mehr" : "") + '">' + esc(p.kuerzel) + (n > 1 ? " ×" + n : "") + "</span>"; }).join("");
+    .map(function (p) { var n = plaetze(p); return '<span class="' + chipKl(p, c) + (n > 1 ? " mehr" : "") + '">' + esc(p.kuerzel) + (n > 1 ? '<i class="pl" data-n="' + (n - 1) + '"> ×' + n + "</i>" : "") + "</span>"; }).join("");
   return '<button type="button" class="row' + (today ? " today" : "") + (nn.neu || nn.ab.length ? " neu" : "") + (BREIT.matches && view.id === c.id && view.screen !== "list" ? " sel" : "") + '" data-act="open" data-id="' + c.id + '">' +
     (c.termin_offen ? '<span class="date" aria-hidden="true"><small>neu</small><b>?</b><small>Termin</small></span>'
       : '<span class="date" aria-hidden="true"><small>' + f.wd + "</small>" + (c.festival && c.bis && c.bis !== c.datum ? '<b class="rng">' + f.day + "–" + fmt(c.bis).day + "</b>" : "<b>" + f.day + "</b>") + "<small>" + f.mon + (f.year !== new Date().getFullYear() ? " " + String(f.year).slice(2) : "") + "</small></span>") +
