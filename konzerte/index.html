@@ -1725,10 +1725,11 @@ function teilnahme(c, neu, still) {
 }
 function teilen(text, url) {
   if (navigator.share) {
-    navigator.share({ text: text, url: url }).catch(function () {});
+    navigator.share(url ? { text: text, url: url } : { text: text }).catch(function () {});
   } else if (navigator.clipboard) {
-    navigator.clipboard.writeText(text + "\n" + url).then(function () { toast("Text kopiert – jetzt in Signal einfügen."); }, function () { toast(text + "\n" + url); });
-  } else toast(text + "\n" + url);
+    var alles = url ? text + "\n" + url : text;
+    navigator.clipboard.writeText(alles).then(function () { toast("Text kopiert – jetzt in Signal einfügen."); }, function () { toast(alles); });
+  } else toast(url ? text + "\n" + url : text);
 }
 
 var A = {
@@ -2535,7 +2536,8 @@ function adminEinladungen() {
     },
     adteilen: function () {
       if (!ADM.link) return;
-      teilen(ADM.linkK ? kt("ad_pers_text", { g: KONTO.name, k: ADM.linkK }) : kt("ad_teilen_text", { g: KONTO.name }), ADM.link);
+      // 14.12.: Link IM Text mitgeben – iOS „Kopieren“ im Teilen-Blatt nimmt bei {text, url} nur den Text (Rauchtest Georges: Link fehlte)
+      teilen((ADM.linkK ? kt("ad_pers_text", { g: KONTO.name, k: ADM.linkK }) : kt("ad_teilen_text", { g: KONTO.name })) + "\n" + ADM.link, null);
     },
     adweg: function (d) {
       if (!confirm(kt("ad_zurueck_frage"))) return;
