@@ -259,6 +259,8 @@ h2.showname{background-image:radial-gradient(rgba(43,26,18,.09) 1px,transparent 
 .textfuss{display:flex;gap:10px;align-items:center}
 .textfuss .hint{flex:1;min-width:0}
 .textfuss .secondary{flex:0 0 6.4em;padding:0 8px}
+/* „Auslesen“ nur, wenn etwas im Feld steht (Einsetzen liest ohnehin sofort) – nicht überladen, Georges 15.12. */
+.stack:has(#textquelle:placeholder-shown) .textfuss .secondary{display:none}
 .sperre{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--control-line);border-radius:12px;background:var(--surface)}
 .sperre b{font-size:1rem}
 .sperre .lnk{align-self:flex-start;padding:4px 16px}
@@ -1870,7 +1872,8 @@ var A = {
   abbrechen: function (d) {
     var f = document.getElementById("f"), geaendert = false;
     if (f) Array.prototype.forEach.call(f.elements, function (el) {
-      if ((el.type === "checkbox" ? el.checked !== el.defaultChecked : el.value !== el.defaultValue) && el.id !== "textquelle") geaendert = true;
+      if (el.tagName === "BUTTON" || el.type === "button" || el.type === "submit" || el.type === "file" || el.id === "textquelle") return; // Knöpfe haben kein defaultValue
+      if (el.type === "checkbox" ? el.checked !== el.defaultChecked : el.value !== el.defaultValue) geaendert = true;
     });
     if (geaendert && !confirm("Eingaben verwerfen?")) return;
     if (d.id) gehe("detail", d.id); else gehe("list");
