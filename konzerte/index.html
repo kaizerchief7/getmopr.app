@@ -190,7 +190,6 @@ h1.brand{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:2.125rem;
 .toast{position:fixed;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);bottom:calc(84px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:center;padding:8px 16px;background:var(--surface);color:var(--ink);border:1px solid var(--control-line);border-radius:16px;box-shadow:0 2px 8px rgba(0,0,0,.12);z-index:5}
 .toast.fehler{border-radius:12px;border-color:var(--error);color:var(--error)}
 .toast[hidden]{display:none}
-#linkfeld[hidden]{display:none!important}
 .toast span{flex:1;font-size:0.875rem;line-height:1.4;white-space:pre-line}
 .toast button{display:none;flex:none;min-width:36px;min-height:36px;border:0;border-radius:18px;background:transparent;color:inherit;font-size:1rem;cursor:pointer}
 .toast.fehler button{display:block}
@@ -251,7 +250,20 @@ h2.showname{background-image:radial-gradient(rgba(43,26,18,.09) 1px,transparent 
 .gedaechtnis{display:flex;align-items:center;gap:10px;align-self:flex-start;padding:8px 14px;background:#C8B9A3;color:var(--ink);border-radius:4px;font-family:ArchivoXC,"Arial Narrow",sans-serif;font-size:1.125rem;letter-spacing:.03em;transform:rotate(-1deg);box-shadow:0 1px 2px rgba(43,26,18,.25)}
 .gedaechtnis b{font-weight:600;text-transform:uppercase;letter-spacing:.06em}
 .dunkel{background:var(--ink)!important;color:var(--bg)!important}
-.formknoepfe{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+/* 15.12. (Georges 18:54 „nicht überladen“): EIN Feld „Einfügen“ für Link und Text, daneben nur Foto (+ die Suche von vorher) */
+.einfueg{display:flex;gap:8px;align-items:stretch}
+.einfueg textarea{flex:1;min-width:0;min-height:104px;padding:10px 12px;border:2px solid var(--accent);border-radius:14px;background:var(--surface);color:var(--ink);font:inherit;font-size:1rem;line-height:1.4;resize:vertical}
+.einfueg textarea:focus{outline:3px solid var(--petrol);outline-offset:2px}
+.einfueg .seite{display:flex;flex-direction:column;gap:8px;flex:0 0 6.4em}
+.einfueg .seite .lnk{flex:1}
+.textfuss{display:flex;gap:10px;align-items:center}
+.textfuss .hint{flex:1;min-width:0}
+.textfuss .secondary{flex:0 0 6.4em;padding:0 8px}
+.sperre{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--control-line);border-radius:12px;background:var(--surface)}
+.sperre b{font-size:1rem}
+.sperre .lnk{align-self:flex-start;padding:4px 16px}
+.fld.fehlt input{border:2px solid var(--error)}
+.fld.fehlt .lbl::after{content:" · fehlt";color:var(--error);font-weight:600}
 .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .stat{padding:12px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
 .stat b{display:block;font-family:ArchivoXC,"Arial Narrow",sans-serif;font-size:1.75rem;line-height:1.143}
@@ -469,6 +481,22 @@ button.kschritt{cursor:pointer;border-color:var(--ink)}
 var FN = "https://nazewbepsrjmvpkycymg.supabase.co/functions/v1/Konzerte";
 var LINK_FN = "https://nazewbepsrjmvpkycymg.supabase.co/functions/v1/konzert-link";
 var LINKDATEN = [];
+var TEXT_MAX = 20000;   // wie konzert-link v9
+// Android: Web-App als Teilen-Ziel (manifest share_target) – geteilter Inhalt kommt als ?teilen=1&title=…&text=…&url=…
+// Sofort lesen und aus der Adresse nehmen (die Seite schreibt die Adresse später um).
+var GETEILT = (function () {
+  try {
+    var q = new URLSearchParams(location.search);
+    if (q.get("teilen") !== "1" && !q.has("text") && !q.has("url") && !q.has("title")) return null;
+    var teile = [];
+    ["title", "text", "url"].forEach(function (k) {
+      var v = (q.get(k) || "").trim();
+      if (v && !teile.some(function (t) { return t.indexOf(v) >= 0; })) teile.push(v);
+    });
+    history.replaceState(history.state, "", location.pathname + location.hash);
+    return teile.join("\n").slice(0, TEXT_MAX) || null;
+  } catch (e) { return null; }
+})();
 var PUSH_FN = "https://nazewbepsrjmvpkycymg.supabase.co/functions/v1/konzert-push";
 var PUSH_GEHT = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 // Wer bin ich? Ohne Konto wie bisher Gruppen-Schlüssel + Kürzel + PIN; mit MOPR-Konto (Etappe 4) Bearer + x-gruppe-id
@@ -581,7 +609,8 @@ function linkFuellen(e, quelle) {
   var gleich = function (x, y) { return String(x || "").trim().toLowerCase() === String(y || "").trim().toLowerCase(); };
   var sup = (e.support || []).filter(function (b) { return b && !gleich(b, e.ort) && !gleich(b, e.band) && !gleich(b, f.ort.value) && !gleich(b, f.band.value); });
   if (lu && sup.length && !lu.querySelector(".luz")) lu.innerHTML = sup.map(function (b) { return bandZeile({ band: b }, false); }).join("");
-  toast("Übernommen von " + (quelle || "der Seite") + " – bitte kurz prüfen." + (e.abgesagt ? "\nAchtung: dort als abgesagt markiert." : ""));
+  pflichtMarkieren();
+  toast((quelle === "dem Text" ? "Aus dem Text übernommen" : "Übernommen von " + (quelle || "der Seite")) + " – bitte kurz prüfen." + (e.abgesagt ? "\nAchtung: dort als abgesagt markiert." : ""));
 }
 
 // Shop sperrt die Vorschau (Eventim, München Ticket): Link übernehmen, Band/Ort aus der Adresse vorschlagen
@@ -599,8 +628,36 @@ function linkVorschlag(j) {
   if (v.ticket_link) f.ticket_link.value = v.ticket_link;
   if (w && !f.band.value.trim()) f.band.value = w;
   if (ort && !f.ort.value.trim()) f.ort.value = ort;
-  document.getElementById("linkwahl").innerHTML = "";
-  toast("Link übernommen" + (w ? ", Band bitte prüfen" : "") + ". Mehr füllt sich per „Foto“ (Screenshot).");
+  // 15.12.: klare Meldung + Text/Screenshot statt Toast; nie ein geratenes Datum
+  sperreBox("Der Shop lässt keine Vorschau zu.", v.ticket_link);
+}
+
+// Abruf konzert-link; Fehler behalten Status und Antwort (tipp: "text_oder_bild" ab v9)
+function linkHolen(body) {
+  return holen(LINK_FN, JSON.stringify(body)).then(function (r) {
+    return r.json().catch(function () { return {}; }).then(function (j) {
+      if (!r.ok) { var e = new Error(j.error || "Fehler " + r.status); e.status = r.status; e.j = j; throw e; }
+      return j;
+    });
+  });
+}
+// Pflichtfelder (Datum, Ort) sichtbar markieren, wenn sie nach dem Auslesen leer sind
+function pflichtMarkieren() {
+  var f = document.getElementById("f"); if (!f) return;
+  ["datum", "ort"].forEach(function (n) {
+    var el = f.elements[n], l = el && el.closest(".fld");
+    if (l) l.classList.toggle("fehlt", !String(el.value || "").trim());
+  });
+}
+document.addEventListener("input", function (e) { var l = e.target && e.target.closest && e.target.closest(".fld.fehlt"); if (l && String(e.target.value || "").trim()) l.classList.remove("fehlt"); });
+document.addEventListener("change", function (e) { var l = e.target && e.target.closest && e.target.closest(".fld.fehlt"); if (l && String(e.target.value || "").trim()) l.classList.remove("fehlt"); });
+// Shop lässt keine Vorschau zu (gesperrt/422) oder nichts Lesbares: Link bleibt Ticket-Link, Screenshot anbieten (Text geht oben im Feld)
+function sperreBox(titel, url) {
+  var f = document.getElementById("f"), box = document.getElementById("linkwahl"); if (!f || !box) return;
+  if (url && !f.ticket_link.value.trim()) f.ticket_link.value = url;
+  box.innerHTML = '<div class="sperre" role="status"><b>' + esc(titel) + '</b><span class="hint">Der Link bleibt als Ticket-Link. Datum und Ort: Text von der Ticketseite oben einfügen oder Screenshot wählen.</span>' +
+    '<button type="button" class="lnk" data-act="bildwahl">Screenshot wählen</button></div>';
+  pflichtMarkieren();
 }
 
 // Ergebnis von Link- oder Bild-Erkennung ins Formular bringen (ein Termin: direkt; mehrere: Auswahl)
@@ -608,11 +665,11 @@ function linkErgebnis(j) {
   if (j.gesperrt) { linkVorschlag(j); return; }
   LINKDATEN = j.events || [];
   var box = document.getElementById("linkwahl"); if (!box) return;
-  if (!LINKDATEN.length) { box.innerHTML = ""; toast((j.quelle === "dem Bild" ? "Kein Konzert auf dem Bild erkannt" : "Keine lesbaren Termine") + " – bitte selbst ausfüllen."); return; }
+  if (!LINKDATEN.length) { box.innerHTML = ""; toast((j.quelle === "dem Bild" ? "Kein Konzert auf dem Bild erkannt" : j.quelle === "dem Text" ? "Kein Konzert im Text erkannt" : "Keine lesbaren Termine") + " – bitte selbst ausfüllen."); pflichtMarkieren(); return; }
   // Festival-Foto (Georges 01.12.): mehrere Tage oder Vorbands → alles als Festival übernehmen
   LINKFEST = j.festival || "";
   var nBands = LINKDATEN.reduce(function (a, e) { return a + 1 + (e.support || []).length; }, 0);
-  var festKnopf = j.quelle === "dem Bild" && (view.festNeu ? LINKDATEN.length > 1 || nBands > 1 : LINKDATEN.length > 1 && nBands > LINKDATEN.length)
+  var festKnopf = (j.quelle === "dem Bild" || j.quelle === "dem Text") && (view.festNeu ? LINKDATEN.length > 1 || nBands > 1 : LINKDATEN.length > 1 && nBands > LINKDATEN.length)
     ? '<button type="button" class="wahl festwahl" data-act="festuebernehmen"><b>Alles als Festival übernehmen</b><span class="meta">' + LINKDATEN.length + " Tage · " + nBands + " Bands" + (LINKFEST ? " · " + esc(LINKFEST) : "") + "</span></button>" : "";
   if (view.festNeu && festKnopf) { box.innerHTML = festKnopf; return; }
   if (LINKDATEN.length === 1) { box.innerHTML = ""; linkFuellen(LINKDATEN[0], j.quelle); return; }
@@ -633,8 +690,7 @@ function bildSenden(datei) {
     var cv = document.createElement("canvas"); cv.width = Math.round(img.naturalWidth * f); cv.height = Math.round(img.naturalHeight * f);
     cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
     var b64 = cv.toDataURL("image/jpeg", 0.85).split(",")[1];
-    holen(LINK_FN, JSON.stringify({ bild: b64 }))
-      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || "Fehler " + r.status); return j; }); })
+    linkHolen({ bild: b64 })
       .then(function (j) { linkErgebnis(j); }, function (e) { toast((e.message || "Hat nicht geklappt") + " – bitte selbst ausfüllen.", true); })
       .finally(function () { busy = false; document.body.classList.remove("busy"); });
   };
@@ -1701,15 +1757,16 @@ function viewForm(c) {
   var h = '<div class="nav"><button class="back" type="button" data-act="abbrechen" data-id="' + (c ? c.id : "") + '">‹ Abbrechen</button>' +
     '<span style="font-family:ArchivoXC,sans-serif;font-size:1.125rem;font-weight:600;padding-right:10px">' + (fest ? (neu ? "Neues Festival" : "Festival bearbeiten") : neu ? "Neues Konzert" : "Konzert bearbeiten") +
     (neu && !fest ? '<details class="punkte"><summary aria-label="Mehr">⋯</summary><button type="button" class="mini" data-act="festival">Festival anlegen</button></details>' : "") + '</span></div><form id="f" class="stack" style="gap:14px" onsubmit="return false">' +
-    '<div class="stack" style="gap:6px"><div class="formknoepfe">' +
-    '<button type="button" class="lnk" style="min-height:48px" data-act="einfuegen">Link</button>' +
-    '<button type="button" class="lnk" style="min-height:48px" data-act="bildwahl">Foto</button>' +
-    '<button type="button" class="lnk" style="min-height:48px" data-act="formsuche">Suche ↗</button></div>' +
+    // 15.12. (Georges 18:54): ein Feld „Einfügen“ – nur ein Link → Link-Vorschau, sonst Text auslesen; daneben Foto (+ Suche wie bisher)
+    '<div class="stack" style="gap:6px"><span class="lbl">Einfügen</span><div class="einfueg">' +
+    '<textarea id="textquelle" rows="3" autocomplete="off" autocapitalize="off" placeholder="Link oder Text einfügen …" aria-label="Einfügen: Link oder Text"></textarea>' +
+    '<div class="seite"><button type="button" class="lnk" data-act="bildwahl">Foto</button>' +
+    '<button type="button" class="lnk" data-act="formsuche">Suche ↗</button></div></div>' +
+    '<div class="textfuss"><span class="hint">Link, Text von der Ticketseite oder Bestätigungsmail einfügen.</span>' +
+    '<button class="secondary" type="button" data-act="textlesen">Auslesen</button></div>' +
     '<input id="bildquelle" type="file" accept="image/*" hidden>' +
-    '<details class="hint"><summary style="cursor:pointer;min-height:32px">Wie geht das? ›</summary>Link: in Rausgegangen o. ä. „Link kopieren“, hier tippen und kurz auf „Einsetzen“. Foto: Screenshot oder Plakat wählen – bei Eventim klappt das am besten. Alles füllt sich, sonst unten selbst eintragen.</details>' +
-    '<div id="linkfeld" hidden style="display:flex;gap:8px;align-items:flex-end"><label class="fld" style="flex:1"><span class="lbl">Link hier einsetzen</span>' +
-    '<input id="linkquelle" type="url" inputmode="url" autocomplete="off" placeholder="https://…"></label>' +
-    '<button class="secondary" type="button" data-act="linklesen">Übernehmen</button></div><div id="linkwahl" class="stack" style="gap:6px"></div></div>' +
+    '<details class="hint"><summary style="cursor:pointer;min-height:32px">Wie geht das? ›</summary>Link (z. B. aus Rausgegangen), Bestätigungsmail, Text von der Ticketseite oder „Teilen“ aus der Ticket-App kopieren und oben einfügen – es füllt sich von selbst. Oder Foto: Screenshot bzw. Plakat wählen. Sonst unten selbst eintragen.</details>' +
+    '<div id="linkwahl" class="stack" style="gap:6px"></div></div>' +
     '<label class="fld"><span class="lbl">' + (fest ? "Festival *" : "Band *") + '</span><input name="band" required maxlength="120" autocomplete="off" autocorrect="off" aria-controls="bandvor" value="' + esc(v.band) + '"></label>' +
     '<div id="bandvor" class="vorschl" role="listbox" aria-label="Vorschläge" hidden></div>' +
 
@@ -1813,7 +1870,7 @@ var A = {
   abbrechen: function (d) {
     var f = document.getElementById("f"), geaendert = false;
     if (f) Array.prototype.forEach.call(f.elements, function (el) {
-      if ((el.type === "checkbox" ? el.checked !== el.defaultChecked : el.value !== el.defaultValue) && el.id !== "linkquelle") geaendert = true;
+      if ((el.type === "checkbox" ? el.checked !== el.defaultChecked : el.value !== el.defaultValue) && el.id !== "textquelle") geaendert = true;
     });
     if (geaendert && !confirm("Eingaben verwerfen?")) return;
     if (d.id) gehe("detail", d.id); else gehe("list");
@@ -1827,15 +1884,30 @@ var A = {
     a.target = "_blank"; a.rel = "noopener noreferrer";
     document.body.appendChild(a); a.click(); a.remove();
   },
-  linklesen: function () {
-    var inp = document.getElementById("linkquelle"), url = (inp && inp.value || "").trim();
-    var m = url.match(/https?:\/\/\S+/);
-    if (!m) { toast("Bitte einen Link einfügen (https://…)."); return; }
-    url = m[0];
+  linklesen: function (url) {
     busy = true; document.body.classList.add("busy");
-    holen(LINK_FN, JSON.stringify({ url: url }))
-      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || "Fehler " + r.status); return j; }); })
-      .then(function (j) { linkErgebnis(j); }, function (e) { toast((e.message || "Hat nicht geklappt") + " – bitte selbst ausfüllen.", true); })
+    linkHolen({ url: url })
+      .then(function (j) {
+        // Seite ohne lesbare Termine: Link behalten, Text/Screenshot anbieten
+        if (!j.gesperrt && !(j.events || []).length) { sperreBox("Auf der Seite stehen keine lesbaren Termine.", url); return; }
+        linkErgebnis(j);
+      }, function (e) {
+        // 422 (Seite sperrt/nicht erreichbar) bzw. tipp text_oder_bild (v9): klare Meldung + zwei Knöpfe
+        if (e.status === 422 || (e.j && e.j.tipp === "text_oder_bild")) { sperreBox(/keine Vorschau/.test(e.message) ? "Der Shop lässt keine Vorschau zu." : e.message, url); return; }
+        toast((e.message || "Hat nicht geklappt") + " – bitte selbst ausfüllen.", true);
+      })
+      .finally(function () { busy = false; document.body.classList.remove("busy"); });
+  },
+  // Feld „Einfügen“ (15.12.): nur ein Link → Link-Vorschau ({url}); sonst Text auslesen ({text}, Links darin werden nicht abgerufen)
+  textlesen: function () {
+    var inp = document.getElementById("textquelle"), t = (inp && inp.value || "").trim();
+    if (/^https?:\/\/\S+$/i.test(t)) { if (inp) { inp.value = ""; inp.blur(); } A.linklesen(t); return; }
+    if (t.length < 5) { toast("Erst Link oder Text einfügen – z. B. aus der Bestätigungsmail."); if (inp) inp.focus(); return; }
+    if (t.length > TEXT_MAX) { toast("Der Text ist zu lang – bitte nur den Teil mit dem Konzert einfügen."); return; }
+    if (inp) inp.blur();
+    busy = true; document.body.classList.add("busy"); toast("Lese den Text …");
+    linkHolen({ text: t })
+      .then(function (j) { linkErgebnis(j); }, function (e) { toast((e.message || "Hat nicht geklappt") + " – bitte selbst ausfüllen.", true); pflichtMarkieren(); })
       .finally(function () { busy = false; document.body.classList.remove("busy"); });
   },
   bildwahl: function () { var i = document.getElementById("bildquelle"); if (i) { i.value = ""; i.click(); } },
@@ -1871,15 +1943,6 @@ var A = {
       var ep = sub.endpoint;
       return sub.unsubscribe().then(function () { return pushApi("abbestellen", { endpoint: ep }); });
     }).then(function () { toast("Mitteilungen sind aus."); pushBox(); }, function () { pushBox(); });
-  },
-  einfuegen: function () {
-    var inp = document.getElementById("linkquelle");
-    var feld = function (msg) { document.getElementById("linkfeld").hidden = false; inp.focus(); if (msg) toast(msg); };
-    if (!navigator.clipboard || !navigator.clipboard.readText) { feld("Bitte ins Feld tippen und „Einsetzen“ wählen."); return; }
-    navigator.clipboard.readText().then(function (t) {
-      if (!/https?:\/\//.test(t || "")) { toast("Kein Link in der Zwischenablage."); return; }
-      inp.value = t; A.linklesen();
-    }, function () { feld("Bitte ins Feld tippen und „Einsetzen“ wählen."); });
   },
   festuebernehmen: function () {
     if (view.festNeu) { festivalFuellen(); return; }
@@ -2231,10 +2294,10 @@ document.addEventListener("focusin", function (e) {
   if (!f || !t || t.type !== "date" || t.value || !f.elements.datum || !f.elements.datum.value) return;
   if (t.name === "bis" || t.getAttribute("data-lu") === "tag") t.value = f.elements.datum.value;
 });
-// Link ins Feld eingesetzt → sofort übernehmen (kein extra „Übernehmen“-Tipp)
+// Link oder Text ins Feld eingesetzt → sofort auslesen (kein extra Tipp)
 document.addEventListener("paste", function (e) {
-  if (!e.target || e.target.id !== "linkquelle") return;
-  setTimeout(function () { if (/https?:\/\//.test(e.target.value || "") && !busy) A.linklesen(); }, 0);
+  if (!e.target || e.target.id !== "textquelle") return;
+  setTimeout(function () { if ((e.target.value || "").trim().length >= 8 && !busy) A.textlesen(); }, 0);
 });
 
 // ================================================================ Konto (Etappe 4, Zweig konto-web – nicht live)
@@ -2346,7 +2409,7 @@ function kontoStart() {
     if (!s) { return KT.abmelden().then(function () { KONTO = null; DATA = null; start(); }); }
     return kontoGruppen().then(function () {
       var g2 = gruppeAus(KT.lies("gruppe")) || (GRUPPEN.length === 1 ? GRUPPEN[0] : null);
-      if (!g2) { KONTO = null; DATA = null; view.screen = "gruppen"; render(); return; }
+      if (!g2) { KONTO = null; DATA = null; view.screen = "gruppen"; render(); geteiltOhne(); return; }
       return kontoOeffnen(g2);
     });
   }).catch(function (e) {
@@ -2375,7 +2438,9 @@ function kontoOeffnen(g) {
     else if (!eingabeOffen()) render();
     if (location.hash) { try { history.replaceState(history.state, "", location.pathname); } catch (e) {} }
     setlistAuto();
+    geteiltWeiter();
   }, function (e) {
+    geteiltOhne();
     if (kontoFehler(e)) return;
     if (DATA && DATA.alt) { toast("Gerade keine Verbindung – du siehst den letzten Stand."); return; }
     toast(e.message, true);
@@ -2639,6 +2704,21 @@ document.addEventListener("keydown", function (e) {
   else if (e.target.id === "kcode") { e.preventDefault(); A.klogin(); }
 });
 
+// Geteilter Inhalt (Android): sobald die Liste geladen ist, „Neues Konzert“ mit dem Text öffnen und gleich auslesen
+function geteiltWeiter() {
+  if (!GETEILT) return;
+  if (!DATA || (!KONTO && !(ME && PIN))) { geteiltOhne(); return; }
+  var t = GETEILT; GETEILT = null;
+  view.festNeu = false; gehe("form", null);
+  var inp = document.getElementById("textquelle"); if (!inp) return;
+  inp.value = t; A.textlesen();
+}
+function geteiltOhne() {
+  if (!GETEILT) return;
+  GETEILT = null;
+  toast("Zum Eintragen bitte erst anmelden bzw. deine Gruppe öffnen – dann nochmal teilen.");
+}
+
 function start() {
   if (kontoStart()) return;
   KEY = leseSchluessel(); ME = load("me"); PIN = load("pin"); view.nurMeine = load("nurmeine") === "1";
@@ -2646,7 +2726,7 @@ function start() {
   // 04.12.: letzte Liste sofort zeigen (nur auf diesem Gerät gemerkt), frischer Stand kommt im Hintergrund
   if (KEY && !DATA) { try { var ca = JSON.parse(load("stand") || "null"); if (ca && ca.k === KEY && ca.ich === ME && ca.d) { mischen(ca.d); DATA.alt = true; } } catch (e) {} }
   render();
-  if (!KEY || FN.indexOf("PROJEKT") >= 0) return;
+  if (!KEY || FN.indexOf("PROJEKT") >= 0) { geteiltOhne(); return; }
   api("laden", null, !!DATA).then(function () {
     if (ME && !DATA.freunde.some(function (f) { return f.kuerzel === ME; })) { ME = null; store("me", null); }
     if (ME && PIN && DATA.ich !== ME) { PIN = null; store("pin", null); }
@@ -2656,8 +2736,9 @@ function start() {
     else if (!eingabeOffen()) render();
     if (cm) { try { history.replaceState(history.state, "", location.pathname + "#k=" + KEY); } catch (e) {} }
     setlistAuto();
+    geteiltWeiter();
   }, function (e) {
-    if (e.status === 401) { store("stand", null); fehler(e); return; }
+    if (e.status === 401) { store("stand", null); geteiltOhne(); fehler(e); return; }
     if (DATA && DATA.alt) { toast("Gerade keine Verbindung – du siehst den letzten Stand."); return; }
     document.getElementById("app").innerHTML = '<div class="msg"><h1>Konzerte</h1><p>Gerade keine Verbindung.</p><button class="secondary" type="button" onclick="start()">Nochmal versuchen</button></div>';
   });
