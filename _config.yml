@@ -2,3 +2,6 @@
 exclude:
   - tests
   - docs
+# Apple-Datei für Einladungslinks in MOPR Live (#340) – Jekyll lässt Punkt-Ordner sonst weg.
+include:
+  - .well-known

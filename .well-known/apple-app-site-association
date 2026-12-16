@@ -1,0 +1,13 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["753W632M88.de.welz.recordstore.live"],
+        "components": [
+          { "/": "/live", "comment": "Einladung MOPR Live" },
+          { "/": "/live/*", "comment": "Einladung MOPR Live" }
+        ]
+      }
+    ]
+  }
+}
