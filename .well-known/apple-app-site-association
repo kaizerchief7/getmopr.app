@@ -2,10 +2,28 @@
   "applinks": {
     "details": [
       {
-        "appIDs": ["753W632M88.de.welz.recordstore.live"],
+        "appIDs": [
+          "753W632M88.de.welz.recordstore.live"
+        ],
         "components": [
-          { "/": "/live", "comment": "Einladung MOPR Live" },
-          { "/": "/live/*", "comment": "Einladung MOPR Live" }
+          {
+            "/": "/live",
+            "comment": "Einladung MOPR Live"
+          },
+          {
+            "/": "/live/*",
+            "comment": "Einladung MOPR Live"
+          },
+          {
+            "/": "/konzerte/",
+            "#": "*c=*",
+            "comment": "Konzert-Link aus MOPR Live/Web (#g=…&c=…) – nur mit Konzert, die Liste selbst bleibt im Web"
+          },
+          {
+            "/": "/konzerte",
+            "#": "*c=*",
+            "comment": "dito ohne Schrägstrich"
+          }
         ]
       }
     ]
