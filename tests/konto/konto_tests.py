@@ -83,7 +83,7 @@ async def t_sichern(b):
     await pg.click('[data-act="kfertig"]'); await pg.wait_for_timeout(1200)
     c = st.letzter("laden")
     pruef("Sichern: danach laden im Konto-Weg ohne PIN", c[2].get("x-gruppe-id") == ALTE and "x-pin" not in c[2] and c[2].get("authorization", "").startswith("Bearer "), {k: v for k, v in c[2].items() if k.startswith("x-")})
-    pruef("Sichern: PIN im Gerät gelöscht, Sitzung nur im Browser-Speicher", await pg.evaluate("localStorage.getItem('konzerte.pin')") is None and await pg.evaluate("!!localStorage.getItem('mopr.konzerte.auth')"))
+    pruef("Sichern: PIN im Gerät gelöscht, Sitzung nur im Browser-Speicher", await pg.evaluate("localStorage.getItem('konzerte.pin')") is None and await pg.evaluate("!!localStorage.getItem('mopr.auth') && !localStorage.getItem('mopr.konzerte.auth')"))   # 19.12.: eine Sitzung „mopr.auth“ für Desktop/Konzerte/Live
     await pg.evaluate("holen(LINK_FN, JSON.stringify({ url: 'https://example.org' })); pushApi('status', { endpoint: 'x' })"); await pg.wait_for_timeout(600)
     lk = [c for c in st.calls if c[0] == "link"][-1][2]; pu = [c for c in st.calls if c[0] == "push"][-1][2]
     pruef("Konto-Weg: konzert-link + konzert-push mit Konto + x-gruppe-id", all(x.get("authorization", "").startswith("Bearer ") and x.get("x-gruppe-id") == ALTE and "x-pin" not in x for x in (lk, pu)), (lk, pu))

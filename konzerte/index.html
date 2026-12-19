@@ -16,7 +16,8 @@
 <link rel="icon" type="image/png" href="icon-180.png?v=3">
 <title>Konzerte in der großen Stadt</title>
 <!-- Konto Etappe 4: Anmeldung per E-Mail-Code (lädt supabase-js erst bei Bedarf) + Englisch für Gruppen mit sprache = en -->
-<script src="konto.js?v=367"></script>
+<script src="../sitzung.js?v=1219"></script>
+<script src="konto.js?v=368"></script>
 <script src="en.js?v=367"></script>
 <style>
 @font-face{font-family:Archivo;font-weight:400;font-display:swap;src:url(fonts/archivo-latin-400-normal.woff2) format("woff2")}
@@ -499,6 +500,10 @@ var GETEILT = (function () {
     return teile.join("\n").slice(0, TEXT_MAX) || null;
   } catch (e) { return null; }
 })();
+// Im Desktop eingebettet (getmopr.app/app › Reiter Konzerte lädt /konzerte/?rahmen=desktop, 19.12.): gleiche Sitzung wie der
+// Desktop, kein zweites Anmelden. Ausgeblendet wird nur Doppeltes/Unpassendes (Home-Bildschirm-Tipp); sofort lesen, weil die Seite die Adresse später umschreibt.
+var RAHMEN = (function () { try { return new URLSearchParams(location.search).get("rahmen") === "desktop" && window.parent !== window; } catch (e) { return false; } })();
+if (RAHMEN) document.documentElement.classList.add("rahmen");
 var PUSH_FN = "https://nazewbepsrjmvpkycymg.supabase.co/functions/v1/konzert-push";
 var PUSH_GEHT = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 // Wer bin ich? Ohne Konto wie bisher Gruppen-Schlüssel + Kürzel + PIN; mit MOPR-Konto (Etappe 4) Bearer + x-gruppe-id
@@ -1199,7 +1204,7 @@ function viewListe() {
 
   // Home-Bildschirm-Tipp erst ab dem 3. Besuch und nur, wenn sonst kein Hinweis steht
   var besuche = Number(load("besuche") || 0);
-  if (!hinweise.length && !freiBlock && besuche >= 3 && !load("tipp-weg") && !(navigator.standalone || matchMedia("(display-mode: standalone)").matches)) {
+  if (!RAHMEN && !hinweise.length && !freiBlock && besuche >= 3 && !load("tipp-weg") && !(navigator.standalone || matchMedia("(display-mode: standalone)").matches)) {
     h += '<div class="neuinfo"><span><b>Tipp:</b> Im Browser auf <b>Teilen</b> › <b>„Zum Home-Bildschirm“</b> – dann wie eine App.</span>' +
       '<button class="mini" type="button" data-act="tippweg">OK</button></div>';
   }
@@ -2574,7 +2579,7 @@ function viewGesichert() {
 function viewGruppen() {
   var h = '<div translate="no">' + (KONTO && DATA ? '<div class="nav"><button class="back" type="button" data-act="liste">' + kt("zurueck_alle") + "</button></div>" : "") +
     '<header class="top"><div><h1>' + kt("g_titel") + "</h1>" + (GRUPPEN.length > 1 ? '<div class="sub">' + kt("g_sub") + "</div>" : "") + '</div></header><div class="stack" style="gap:10px">';
-  if (!GRUPPEN.length) h += '<div class="card"><b>' + kt("g_keine") + '</b><span class="hint">' + kt("g_keine_hint") + "</span></div>";
+  if (!GRUPPEN.length) h += '<div class="card"><b>' + kt("g_keine") + '</b><span class="hint">' + kt("g_keine_hint") + "</span>" + (RAHMEN ? '<span class="hint">' + kt("g_keine_desktop") + "</span>" : "") + "</div>";
   GRUPPEN.forEach(function (g) {
     var on = !!(KONTO && KONTO.gid === g.gruppe_id);
     var meta = [g.heimatstadt, g.kuerzel, g.rolle === "admin" ? kt("g_admin") : "", on ? kt("g_aktuell") : ""].filter(Boolean).join(" · ");
@@ -2779,6 +2784,14 @@ document.addEventListener("visibilitychange", function () {
   if (document.visibilityState === "visible" && (KEY || KONTO) && DATA && LISTE_SCREENS.test(view.screen) && !busy && !eingabeOffen()) api("laden").then(render, fehlerStill);
 });
 start();
+// Eine Anmeldung (19.12.): In einem anderen Reiter (z. B. Desktop) abgemeldet → hier auch abmelden, wie „Abmelden“ in Meins
+if (window.MOPRSitzung) window.MOPRSitzung.beobachten(function () {
+  if (!KONTO && !KONTO_START && view.screen !== "gruppen") return;   // PIN-Weg bleibt unberührt
+  KONTO = null; DATA = null; GRUPPEN = []; KT.merke("gruppen", null); store("stand", null);
+  ARCHIV = {}; ARCHIV_DA = false; GES = null; view.screen = "list"; view.id = null;
+  document.title = "Konzerte in der großen Stadt";
+  start();
+});
 if (PUSH_GEHT) { navigator.serviceWorker.register("sw.js").catch(function () {}); badgeWeg(); }
 // App ist offen und eine Mitteilung kommt (z. B. neues Konzert): sofort neu laden → „Neu von …“ erscheint (Georges 30.11.)
 if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", function (e) {

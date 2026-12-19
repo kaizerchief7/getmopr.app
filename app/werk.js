@@ -1,4 +1,6 @@
-/* MOPR Desktop-Testversion (Konzept 01.12.2026, Etappe D1) – Testpfad getmopr.app/werkstatt/
+/* MOPR Desktop (Konzept 01.12.2026, Etappe D1; seit 19.12.2026 „Ein Desktop“ unter getmopr.app/app/, /werkstatt leitet hierher)
+   SAMMLUNG · LAGER · EINRÄUMEN · WERKSTATT · KONZERTE – eine Anmeldung für Desktop, Konzerte und Beitreten (../sitzung.js, „mopr.auth“).
+   KONZERTE: die Konzerte-Web-App (/konzerte/?rahmen=desktop) im Desktop-Rahmen, gleiche Sitzung, kein zweites Anmelden.
    LAGER: ganzer Raum mit allen Regalen (ein Zeichner), links Neuzugänge · Stapel · Fach · Suche („Wo steht sie?“).
    WERKSTATT: Räume, Regale, Kisten/Taschen/Koffer anlegen und einrichten; Aufbau aus Foto (bestehende Regal-Werkstatt).
    Gleiche Datenbank und Regeln wie die iPhone-App. Geschützt über die Zeilenregeln (jede Person sieht nur ihre Daten). */
@@ -9,15 +11,19 @@
   var COLUMNS = "id, discogs_release_id, discogs_instance_id, artist, title, label, catno, year, country, format, cover_url, location_id, position, " +
     "condition_media, condition_sleeve, notes, created_at, genres, styles, favorite, tag_ids, matrix, purchased_at, purchase_price, " +
     "purchased_from, last_played_at, is_new, size_override, sort_genre";
-  var VERSION = "Desktop-Testversion 05.12.2026";
+  var VERSION = "Desktop-Testversion 19.12.2026";
   // Platten verschieben schreibt nur copies.location_id (+ is_new laut Neu-Regel); Heimatplatz setzt die Datenbank (copies_home_before)
   var LOC = "id, parent_id, name, kind, sort_order, grid_row, grid_col, grid_rows, grid_cols, capacity, kuerzel, aufbau, oberflaeche";
+  // Eine Anmeldung (19.12.): gemeinsamer Sitzungsschlüssel mit Konzerte/Live; alte Sitzungen übernimmt ../sitzung.js beim Laden
+  var SITZUNG = window.MOPRSitzung || { KEY: "mopr.auth", aufraeumen: function () {}, beobachten: function () {} };
   var sb = window.MOPR_SB || supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
-    auth: { persistSession: true, storageKey: "mopr.web.auth", autoRefreshToken: true }
+    auth: { persistSession: true, storageKey: SITZUNG.KEY, autoRefreshToken: true }
   });
   var app = document.getElementById("app");
   var collator = new Intl.Collator("de", { numeric: true, sensitivity: "base" });
   var Z = window.MOPRZeichner, esc = Z.esc;
+  // iPad & Co. (19.12.): Finger statt Maus → Zoom-Knöpfe/zwei Finger statt Mausrad, „Bereich bis hier“ statt Shift-Klick
+  var FINGER = !!(window.matchMedia && matchMedia("(any-pointer: coarse)").matches);
 
   var W = {
     user: null, items: [], locations: {}, inbox: "Neuzugänge",
@@ -74,7 +80,7 @@
     if (L.step === "code") body = '<label for="code">Code aus der Mail an ' + esc(L.email) + '</label><input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="123456">' +
       '<button class="btn primary" id="go">Anmelden</button><p class="note"><button class="link" id="back">Andere E-Mail</button></p>';
     else body = '<label for="mail">E-Mail deines MOPR-Kontos</label><input id="mail" type="email" autocomplete="email" placeholder="du@beispiel.de" value="' + esc(L.email) + '">' +
-      '<button class="btn primary" id="go">Code schicken</button><p class="note">Dieselbe Anmeldung wie in der iPhone-App.</p>';
+      '<button class="btn primary" id="go">Code schicken</button><p class="note">Dieselbe Anmeldung wie in der iPhone-App – gilt auch für die Konzerte.</p>';
     app.innerHTML = '<div class="login"><div class="logo">M<span class="o"></span>PR</div><div class="claim">Von Vinyl-Sammlern für Vinyl-Sammler.</div><div class="card">' + body +
       (L.error ? '<p class="error">' + esc(L.error) + "</p>" : "") + '</div><p class="note">Testversion Desktop · <a href="../datenschutz.html">Datenschutz</a></p></div>';
     var input = $("#code") || $("#mail"); if (input) input.focus();
@@ -147,24 +153,69 @@
     var fb = "mailto:hello@getmopr.app?subject=" + encodeURIComponent("MOPR Desktop – Feedback") + "&body=" + encodeURIComponent("\n\n\n—\n" + VERSION + " · Bereich: " + W.bereich + " · " + navigator.userAgent);
     app.innerHTML = '<div class="wk-shell">' +
       '<header class="top"><span class="logo">M<span class="o"></span>PR</span><nav class="tabs">' +
-      tab("sammlung", "Sammlung") + tab("lager", "Lager") + tab("einraeumen", "Einräumen") + tab("werkstatt", "Werkstatt") +
-      '<button class="tab" disabled title="kommt später">Plattenzimmer</button></nav>' +
+      tab("sammlung", "Sammlung") + tab("lager", "Lager") + tab("einraeumen", "Einräumen") + tab("werkstatt", "Werkstatt") + tab("konzerte", "Konzerte") + "</nav>" +
       '<div class="who"><span class="test">Testversion</span><button class="link" id="hilfe">Hilfe</button><a class="link" href="' + esc(fb) + '">Feedback</a>' +
-      esc(W.user.email || "") + ' <button class="btn" id="logout">Abmelden</button></div></header>' +
+      '<span class="mail" title="' + esc(W.user.email || "") + '">' + esc(W.user.email || "") + '</span><button class="btn" id="logout">Abmelden</button></div></header>' +
       '<div class="wk-main" id="main"></div>' +
       // Pflichtsatz Discogs (#173) – Cover kommen von Discogs
       '<footer class="legal">This application uses Discogs\' API but is not affiliated with, sponsored or endorsed by Discogs. \'Discogs\' is a trademark of Zink Media, LLC. · <a href="../datenschutz.html" target="_blank" rel="noopener">Datenschutz</a></footer>' +
       (W.meldung ? '<div class="wk-meldung" id="meldung">' + esc(W.meldung) + "</div>" : "") + (W.intro ? einfuehrung() : "") + "</div>";
-    $("#logout").onclick = function () { sb.auth.signOut(); };
+    $("#logout").onclick = abmelden;
     $("#hilfe").onclick = function () { W.intro = true; render(); };
     $$("[data-bereich]").forEach(function (b) { b.onclick = function () { W.bereich = b.dataset.bereich; store("bereich", W.bereich); W.meldung = ""; render(); }; });
-    if (W.bereich === "werkstatt") renderWerkstatt(); else if (W.bereich === "sammlung") renderSammlung(); else if (W.bereich === "einraeumen") renderEinraeumen(); else renderLager();
+    if (W.bereich === "werkstatt") renderWerkstatt(); else if (W.bereich === "sammlung") renderSammlung(); else if (W.bereich === "einraeumen") renderEinraeumen();
+    else if (W.bereich === "konzerte") renderKonzerte(); else renderLager();
+    konzerteRahmen();
     // Stand merken: Auswahl in der Werkstatt, Quelle im Lager, Rückgängig der Sitzung (überlebt Neuladen im selben Tab)
     store("sel", JSON.stringify(W.sel || null)); store("quelle", W.quelle === "suche" ? "neu" : W.quelle);
     try { sessionStorage.setItem("mopr.werk.undo." + W.user.id, JSON.stringify(W.undo.slice(-20))); } catch (e) {}
     if (W.intro) introBinden();
     if (W.meldung) setTimeout(function () { var m = $("#meldung"); if (m) m.classList.add("weg"); }, 3500);
   }
+  // ---------- KONZERTE (19.12., Stufe 1): die Konzerte-Web-App im Desktop-Rahmen ----------
+  // Ein eigenes Fenster (iframe, gleiche Adresse getmopr.app) außerhalb von #app: bleibt beim Neuzeichnen und beim Reiterwechsel
+  // erhalten (nur versteckt), damit Konzerte nicht jedes Mal neu lädt. Gleiche Sitzung „mopr.auth“ → kein zweites Anmelden.
+  // Ohne Konzert-Gruppe zeigt die Konzerte-Seite selbst den Weg (Einladungslink bzw. „Einmal sichern“ am Handy).
+  var KRAHMEN = null;
+  function renderKonzerte() {
+    $("#main").innerHTML = '<div class="kz-platz" id="kz-platz"><p class="muted">Konzerte werden geladen …</p></div>';
+  }
+  function konzerteRahmen() {
+    var platz = W.bereich === "konzerte" && W.user ? $("#kz-platz") : null;
+    if (!platz) { if (KRAHMEN) KRAHMEN.hidden = true; return; }
+    if (!KRAHMEN) {
+      KRAHMEN = document.createElement("iframe");
+      KRAHMEN.className = "kz-rahmen"; KRAHMEN.title = "Konzerte";
+      KRAHMEN.src = "../konzerte/?rahmen=desktop";
+      document.body.appendChild(KRAHMEN);
+    }
+    KRAHMEN.hidden = false;
+    konzerteLage();
+  }
+  function konzerteLage() {
+    var platz = KRAHMEN && !KRAHMEN.hidden ? $("#kz-platz") : null; if (!platz) return;
+    var r = platz.getBoundingClientRect();
+    KRAHMEN.style.top = r.top + "px"; KRAHMEN.style.left = r.left + "px"; KRAHMEN.style.width = r.width + "px"; KRAHMEN.style.height = r.height + "px";
+  }
+  window.addEventListener("resize", konzerteLage);
+  function konzerteWeg() { if (KRAHMEN) { KRAHMEN.remove(); KRAHMEN = null; } }
+
+  // ---------- Abmelden: überall (Desktop, Konzerte, Beitreten teilen die Sitzung) – nur auf diesem Gerät ----------
+  async function abmelden() {
+    konzerteWeg();
+    try { await sb.auth.signOut({ scope: "local" }); } catch (e) {}
+    SITZUNG.aufraeumen(true);
+    if (W.user) { W.user = null; W.items = []; W.login = { step: "mail", email: "", busy: false, error: "" }; renderLogin(); }
+  }
+  // In einem anderen Reiter oder im Konzerte-Rahmen ab- bzw. angemeldet → hier nachziehen
+  SITZUNG.beobachten(function () {
+    if (!W.user) return;
+    konzerteWeg();
+    W.user = null; W.items = []; W.login = { step: "mail", email: "", busy: false, error: "" };
+    sb.auth.signOut({ scope: "local" }).catch(function () {});
+    renderLogin();
+  }, function () { if (!W.user) location.reload(); });
+
   function zuBereich(b) { W.bereich = b; store("bereich", b); W.meldung = W.meldung || ""; render(); }
   function tab(k, t) { return '<button class="tab' + (W.bereich === k ? " on" : "") + '" data-bereich="' + k + '">' + t + "</button>"; }
   function melden(t) { W.meldung = t; }
@@ -176,7 +227,8 @@
       "<li><b>Sammlung</b> – suchen, filtern, Tabelle oder Cover-Wand. „Im Lager zeigen“ zeigt das Fach.</li>" +
       "<li><b>Lager</b> – der Alltag: Platten links wählen (aus jedem Ort), rechts ein Fach anklicken, bestätigen. Oder hinziehen. Alles hat Rückgängig.</li>" +
       "<li><b>Einräumen</b> – einmal am Anfang: mit oder ohne Discogs bekommt jede Platte ihr Fach. Schritt für Schritt.</li>" +
-      "<li><b>Werkstatt</b> – Räume, Regale, Kisten und Taschen anlegen, so wie sie bei dir stehen. Discogs verbinden.</li></ol>" +
+      "<li><b>Werkstatt</b> – Räume, Regale, Kisten und Taschen anlegen, so wie sie bei dir stehen. Discogs verbinden.</li>" +
+      "<li><b>Konzerte</b> – deine Konzertliste mit den Freunden, gleiche Anmeldung.</li></ol>" +
       '<p class="muted klein">Fehler oder Ideen: oben „Feedback“. Diese Hilfe findest du jederzeit oben unter „Hilfe“.</p>' +
       '<div class="reihe"><button class="btn primary" id="intro-ok">' + (raeume().length ? "Verstanden" : "Los geht’s: ersten Raum anlegen") + "</button></div></div></div>";
   }
@@ -392,7 +444,7 @@
       (Object.keys(W.wahl).length ? '<div class="streifen">' + Object.keys(W.wahl).length + (Object.keys(W.wahl).length === 1 ? " PLATTE" : " PLATTEN") + " EINRÄUMEN · " +
         (W.ziel ? "ZIEL " + esc(fachKurz(W.ziel)) + " – LINKS BESTÄTIGEN" : "FACH WÄHLEN ODER HINZIEHEN") + "</div>" : "") +
       '<div class="raum" id="raumbild"></div>' +
-      '<div class="raumhilfe">Mausrad = Zoom · Ziehen = verschieben · Doppelklick = ganzes Zimmer · Fach anklicken = Inhalt links</div></section></div>';
+      '<div class="raumhilfe">' + (FINGER ? "Zwei Finger oder + / − = Zoom · Ziehen = verschieben · Fach antippen = Inhalt links" : "Mausrad = Zoom · Ziehen = verschieben · Doppelklick = ganzes Zimmer · Fach anklicken = Inhalt links") + "</div></section></div>";
     $$("[data-raum]").forEach(function (b) { b.onclick = function () { if (W.raum === b.dataset.raum) return; W.raum = b.dataset.raum; store("raum", W.raum); W.vb = null; W.licht = null; W.ziel = null; render(); }; });
     zeichneRaum(moebel, m);
     renderQuelle(m);
@@ -451,29 +503,53 @@
   }
   function setzeVb() { var v = W.vb, el = $("#rsvg"); if (el) el.setAttribute("viewBox", [v.x, v.y, v.w, v.h].join(" ")); }
 
-  // Mausrad = Zoom um den Zeiger, Ziehen = verschieben, Klick auf Fach = Inhalt, Doppelklick = ganzes Zimmer
+  // Mausrad = Zoom um den Zeiger, Ziehen = verschieben, Klick auf Fach = Inhalt, Doppelklick = ganzes Zimmer.
+  // Finger (19.12.): zwei Finger = Zoom, ein Finger = verschieben, Antippen = Fach; dazu Knöpfe + / − / „Ganzes Zimmer“ (auch mit Maus).
   function zoomen(el) {
     if (!el) return;
     function punkt(e) { var r = el.getBoundingClientRect(), v = W.vb, s = Math.max(v.w / r.width, v.h / r.height);
       var ox = (r.width - v.w / s) / 2, oy = r.height - v.h / s; return { x: v.x + (e.clientX - r.left - ox) * s, y: v.y + (e.clientY - r.top - oy) * s, s: s }; }
-    el.addEventListener("wheel", function (e) {
-      e.preventDefault();
-      var d = Math.max(-120, Math.min(120, e.deltaY)), p = punkt(e), f = Math.exp(d * (e.ctrlKey ? 0.01 : 0.0012)), v = W.vb, g = W.ganz;
-      // höchstens so nah, dass ein Fach gut lesbar ist (ca. 70 cm Breite im Bild), nie kleiner als das ganze Zimmer
+    // um Punkt p (Zimmer-Koordinaten) mit Faktor f zoomen – höchstens so nah, dass ein Fach gut lesbar ist (ca. 70 cm), nie kleiner als das ganze Zimmer
+    function zoomUm(p, f, v) {
+      v = v || W.vb; var g = W.ganz;
       var w = Math.min(g.w * 1.05, Math.max(Math.min(g.w, 70), v.w * f)), k = w / v.w;
       W.vb = { x: p.x - (p.x - v.x) * k, y: p.y - (p.y - v.y) * k, w: w, h: v.h * k };
       setzeVb();
+    }
+    function mitte() { var v = W.vb; return { x: v.x + v.w / 2, y: v.y + v.h / 2 }; }
+    el.addEventListener("wheel", function (e) {
+      e.preventDefault();
+      var d = Math.max(-120, Math.min(120, e.deltaY));
+      zoomUm(punkt(e), Math.exp(d * (e.ctrlKey ? 0.01 : 0.0012)));
     }, { passive: false });
-    var start = null;
-    el.addEventListener("pointerdown", function (e) { start = { x: e.clientX, y: e.clientY, vb: Object.assign({}, W.vb), weg: 0, p: punkt(e) }; el.setPointerCapture(e.pointerId); });
+    var start = null, zeiger = {}, pinch = null;
+    function anzahl() { return Object.keys(zeiger).length; }
+    function abstand() { var z = Object.values(zeiger); return Math.max(1, Math.hypot(z[0].x - z[1].x, z[0].y - z[1].y)); }
+    el.addEventListener("pointerdown", function (e) {
+      zeiger[e.pointerId] = { x: e.clientX, y: e.clientY };
+      try { el.setPointerCapture(e.pointerId); } catch (x) {}
+      if (anzahl() === 2) {
+        var z = Object.values(zeiger);
+        start = null; pinch = { d: abstand(), vb: Object.assign({}, W.vb), p: punkt({ clientX: (z[0].x + z[1].x) / 2, clientY: (z[0].y + z[1].y) / 2 }) };
+      } else if (anzahl() === 1) start = { x: e.clientX, y: e.clientY, vb: Object.assign({}, W.vb), weg: 0, p: punkt(e) };
+    });
     el.addEventListener("pointermove", function (e) {
+      if (zeiger[e.pointerId]) zeiger[e.pointerId] = { x: e.clientX, y: e.clientY };
+      if (pinch && anzahl() === 2) { zoomUm(pinch.p, pinch.d / abstand(), pinch.vb); return; }
       if (!start) return;
       var dx = e.clientX - start.x, dy = e.clientY - start.y; start.weg = Math.max(start.weg, Math.abs(dx) + Math.abs(dy));
       if (start.weg < 5) return;
       el.classList.add("zieht");
       W.vb = { x: start.vb.x - dx * start.p.s, y: start.vb.y - dy * start.p.s, w: start.vb.w, h: start.vb.h }; setzeVb();
     });
+    function los(e) {
+      delete zeiger[e.pointerId];
+      if (pinch) { if (anzahl() < 2) pinch = null; start = null; el.classList.remove("zieht"); return true; }
+      return false;
+    }
+    el.addEventListener("pointercancel", function (e) { los(e); start = null; el.classList.remove("zieht"); });
     el.addEventListener("pointerup", function (e) {
+      if (los(e)) return;
       el.classList.remove("zieht");
       var war = start; start = null;
       if (!war || war.weg >= 5) return;
@@ -484,6 +560,14 @@
       renderLager();
     });
     el.addEventListener("dblclick", function () { W.vb = Object.assign({}, W.ganz); setzeVb(); });
+    var box = el.parentNode;
+    if (box && !box.querySelector(".zoomknoepfe")) {
+      box.insertAdjacentHTML("beforeend", '<div class="zoomknoepfe"><button class="btn" id="zoom-weg" aria-label="Verkleinern">−</button>' +
+        '<button class="btn" id="zoom-hin" aria-label="Vergrößern">+</button><button class="btn ganz" id="zoom-ganz">Ganzes Zimmer</button></div>');
+      box.querySelector("#zoom-hin").onclick = function () { zoomUm(mitte(), 0.7); };
+      box.querySelector("#zoom-weg").onclick = function () { zoomUm(mitte(), 1 / 0.7); };
+      box.querySelector("#zoom-ganz").onclick = function () { W.vb = Object.assign({}, W.ganz); setzeVb(); };
+    }
   }
 
   // ---------- Quelle links: Neuzugänge · Stapel · Fach · Suche ----------
@@ -540,7 +624,7 @@
     if ($("#alle")) $("#alle").onclick = function () { liste.forEach(function (i) { W.wahl[i.id] = 1; }); renderLager(); };
     if ($("#keine")) $("#keine").onclick = function () { W.wahl = {}; W.ziel = null; renderLager(); };
     $$(".cv").forEach(function (c) {
-      c.onclick = function (e) { waehlen(c.dataset.id, e.shiftKey); };
+      c.onclick = function (e) { var b = e.shiftKey || W.bereichWahl; W.bereichWahl = false; waehlen(c.dataset.id, b); };
       c.ondragstart = function (e) { ziehStart(e, c.dataset.id); };
       // Ziehen ohne Ablegen (auch ein „Klick mit Wackeln“ in Safari): Auswahl bleibt, Knöpfe erscheinen
       c.ondragend = function () { $$(".fach.drop").forEach(function (g) { g.classList.remove("drop"); }); if (!W.busy) setTimeout(function () { if (!W.busy) renderLager(); }, 50); };
@@ -611,6 +695,9 @@
     var h = "";
     if (n) {
       h += '<div class="aktion"><div class="azeile"><b>' + n + (n === 1 ? " Platte" : " Platten") + "</b> gewählt</div>";
+      // Finger-Weg statt Shift-Klick (19.12.): „Bereich bis hier“ antippen, dann die letzte Platte des Bereichs
+      if (FINGER && (W.liste || []).length > 1 && W.letzte && W.wahl[W.letzte])
+        h += '<button class="btn klein bereichwahl' + (W.bereichWahl ? " on" : "") + '" id="bereich">' + (W.bereichWahl ? "Jetzt die letzte Platte antippen" : "Bereich bis hier …") + "</button>";
       if (W.ziel) {
         var p = passtNicht(gewaehlt(), W.ziel);
         if (p) h += '<div class="warn">⚠ ' + esc(p) + "</div>";
@@ -636,13 +723,14 @@
   }
   function aktionenBinden() {
     if ($("#einr")) $("#einr").onclick = function () { einraeumen(Object.keys(W.wahl), W.ziel); };
+    if ($("#bereich")) $("#bereich").onclick = function () { W.bereichWahl = !W.bereichWahl; renderLager(); };
     if ($("#verteilen")) $("#verteilen").onclick = async function () {
       var vp = lagerVerteilen(); if (!vp) return;
       var teile = vp.plan.map(function (x) { return { ort: x.f.ort, platten: x.platten }; }), nn = teile.reduce(function (s2, x) { return s2 + x.platten.length; }, 0);
       var ok = await vorgangSpeichern(teile, W.locations[W.quelle] ? "umraeumen" : "einraeumen", zahl(nn) + " Platten → " + fachKurz(teile[0].ort.id) + " bis " + fachKurz(teile[teile.length - 1].ort.id));
       if (ok) { W.wahl = {}; W.ziel = null; } render();
     };
-    if ($("#abbr")) $("#abbr").onclick = function () { W.wahl = {}; W.ziel = null; W.licht = W.locations[W.quelle] ? W.quelle : null; renderLager(); };
+    if ($("#abbr")) $("#abbr").onclick = function () { W.wahl = {}; W.ziel = null; W.bereichWahl = false; W.licht = W.locations[W.quelle] ? W.quelle : null; renderLager(); };
     if ($("#aus-neu")) $("#aus-neu").onclick = function () { einraeumen(Object.keys(W.wahl), null); };
     if ($("#aus-stapel")) $("#aus-stapel").onclick = aufDenStapel;
     if ($("#undo")) $("#undo").onclick = rueckgaengig;
@@ -1724,7 +1812,7 @@
     // Plan-Markierungen auf der Wand: Fach-Schild an der ersten Platte jedes Fachs, Bänder abwechselnd
     var inFach = {}, erste = {};
     if (P) P.plan.forEach(function (x, k) { x.platten.forEach(function (i) { inFach[i.id] = k % 2 ? "pb" : "pa"; }); if (x.platten[0]) erste[x.platten[0].id] = x; });
-    var h = W.wdKopf ? W.wdKopf + letzterVorgang() : '<div class="wd-kopf"><h2>Plattenwand</h2><p class="muted"><b>1</b> Platten wählen (Klick · Shift-Klick = Bereich · ohne Markierung alle) <b>2</b> rechts das Fach anklicken, in dem es losgeht – MOPR füllt bis voll, dann das nächste <b>3</b> prüfen, einräumen.</p></div>' + letzterVorgang();
+    var h = W.wdKopf ? W.wdKopf + letzterVorgang() : '<div class="wd-kopf"><h2>Plattenwand</h2><p class="muted"><b>1</b> Platten wählen (' + (FINGER ? "Antippen · „Bereich bis hier“ = Bereich" : "Klick · Shift-Klick = Bereich") + ' · ohne Markierung alle) <b>2</b> rechts das Fach anklicken, in dem es losgeht – MOPR füllt bis voll, dann das nächste <b>3</b> prüfen, einräumen.</p></div>' + letzterVorgang();
     var wdr = Number(load("wdr")) || 470;
     var qOrt = Q.id.slice(0, 4) === "loc:" ? W.locations[Q.id.slice(4)] : null;
     var umr = Q.id === "gesamt" || Q.id.slice(0, 3) === "rg:" || !!(qOrt && qOrt.kind === "compartment");
@@ -1742,7 +1830,8 @@
       '<label class="wd-such"><span>Suchen</span><input type="search" id="wd-q" value="' + esc(w.q) + '" placeholder="Künstler, Titel, Label"></label></div>' +
       (umr && !Q.leer ? '<div class="streifen umr">Umräumen: diese Platten haben schon einen Platz und bekommen ein neues Fach.</div>' : "") +
       '<div class="wd-zeile"><span><b>' + zahl(L.length) + "</b> Platten" + (nW ? " · <b>" + zahl(nW) + "</b> markiert" : "") + '</span><span class="reihe"><button class="btn klein" id="wd-alle">Alle markieren</button>' +
-      (nW ? '<button class="btn klein" id="wd-keine">Markierung aufheben</button>' : "") + "</span></div>" +
+      (nW ? '<button class="btn klein" id="wd-keine">Markierung aufheben</button>' : "") +
+      (FINGER && nW && W.wdLetzte && w.wahl[W.wdLetzte] && L.length > 1 ? '<button class="btn klein bereichwahl' + (W.wdBereich ? " on" : "") + '" id="wd-bereich">' + (W.wdBereich ? "Jetzt die letzte Platte antippen" : "Bereich bis hier …") + "</button>" : "") + "</span></div>" +
       (w.grenzeFuer ? '<div class="streifen">Klick auf die Platte, die in ' + esc(fachKurz(w.grenzeFuer)) + ' ganz vorne steht · <button class="link" id="wd-gabbr">Abbrechen</button></div>' : "") +
       '<div class="wand" id="wand">' + (L.length ? L.map(function (i) {
         var x = erste[i.id];
@@ -1830,7 +1919,8 @@
     if ($("#wd-regal")) $("#wd-regal").onchange = function () { w.regal = this.value; w.start = null; w.grenzen = {}; wdSichern(); renderForm(); };
     var t; if ($("#wd-q")) $("#wd-q").oninput = function (e) { clearTimeout(t); t = setTimeout(function () { w.q = e.target.value; w.grenzen = {}; wdSichern(); renderForm(); var el = $("#wd-q"); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }, 200); };
     if ($("#wd-alle")) $("#wd-alle").onclick = function () { L.forEach(function (i) { w.wahl[i.id] = 1; }); w.grenzen = {}; wdSichern(); renderForm(); };
-    if ($("#wd-keine")) $("#wd-keine").onclick = function () { w.wahl = {}; w.grenzen = {}; wdSichern(); renderForm(); };
+    if ($("#wd-keine")) $("#wd-keine").onclick = function () { w.wahl = {}; w.grenzen = {}; W.wdBereich = false; wdSichern(); renderForm(); };
+    if ($("#wd-bereich")) $("#wd-bereich").onclick = function () { W.wdBereich = !W.wdBereich; renderForm(); };
     if ($("#wd-gabbr")) $("#wd-gabbr").onclick = function () { w.grenzeFuer = null; renderForm(); };
     if ($("#wd-abbr")) $("#wd-abbr").onclick = function () { w.start = null; w.grenzen = {}; w.grenzeFuer = null; wdSichern(); renderForm(); };
     if ($("#wd-ok")) $("#wd-ok").onclick = function () { wdSpeichern(P); };
@@ -1845,7 +1935,8 @@
       var id = c.dataset.wc;
       if (w.grenzeFuer) { if (!P || !P.A.some(function (i) { return i.id === id; })) { melden("Diese Platte gehört nicht zu den Platten, die gerade eingeräumt werden."); render(); return; }
         w.grenzen[w.grenzeFuer] = id; w.grenzeFuer = null; wdSichern(); renderForm(); return; }
-      if (e.shiftKey && letzte) {
+      var bereich = e.shiftKey || W.wdBereich; W.wdBereich = false;
+      if (bereich && letzte) {
         var a = L.findIndex(function (i) { return i.id === letzte; }), b = L.findIndex(function (i) { return i.id === id; });
         if (a >= 0 && b >= 0) for (var k = Math.min(a, b); k <= Math.max(a, b); k++) w.wahl[L[k].id] = 1;
       } else if (w.wahl[id]) delete w.wahl[id]; else w.wahl[id] = 1;
@@ -2381,7 +2472,7 @@
   // ---------- Start ----------
   sb.auth.onAuthStateChange(function (event, session) {
     var before = W.user; W.user = session ? session.user : null;
-    if (event === "SIGNED_OUT" || !W.user) { W.items = []; W.login = { step: "mail", email: "", busy: false, error: "" }; renderLogin(); return; }
+    if (event === "SIGNED_OUT" || !W.user) { konzerteWeg(); W.items = []; W.login = { step: "mail", email: "", busy: false, error: "" }; renderLogin(); return; }
     if (!before || event === "SIGNED_IN" && before.id !== W.user.id) setTimeout(loadAll, 0);
   });
   window.MOPRWerk = { W: W, render: render, wo: wo };

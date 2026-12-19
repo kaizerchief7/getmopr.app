@@ -1,4 +1,4 @@
-/* Konzerte – Konto (Etappe 4, Zweig konto-web, Stand 13.12.2026)
+/* Konzerte – Konto (Etappe 4, Zweig konto-web, Stand 13.12.2026; eine Anmeldung mit dem Desktop seit 19.12.)
    Gemeinsamer Kern für getmopr.app/konzerte und getmopr.app/live (Beitreten):
    Anmelden per E-Mail-Code (supabase-js, wie der Desktop /app), Aufrufe der Serverfunktion „Konzerte“ v22
    im Konto-Weg (Authorization: Bearer <Sitzung> + x-gruppe-id), Texte Deutsch/Englisch.
@@ -17,7 +17,16 @@
   // damit ein Update am Desktop die Prüfsumme nicht bricht.
   var SB_SRC = "/konzerte/vendor/supabase-2.119.0.js";
   var SB_SRI = "sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O";
-  var SPEICHER = "mopr.konzerte.auth";   // eigene Sitzung für Konzerte + Beitreten (getrennt vom Desktop „mopr.web.auth“)
+  // Eine Anmeldung (Paket „Ein Desktop“, 19.12.): Desktop, Konzerte und Beitreten teilen sich die Sitzung „mopr.auth“.
+  // Übernahme der alten Sitzungen („mopr.konzerte.auth“ / „mopr.web.auth“) macht /sitzung.js beim Laden; falls die Datei
+  // (z. B. wegen einer zwischengespeicherten alten Seite) fehlt, übernimmt diese Zeile hier dasselbe in Kurzform.
+  var SPEICHER = "mopr.auth";
+  if (!window.MOPRSitzung) {
+    try {
+      if (!localStorage.getItem(SPEICHER)) { var alt = localStorage.getItem("mopr.konzerte.auth") || localStorage.getItem("mopr.web.auth"); if (alt) localStorage.setItem(SPEICHER, alt); }
+      localStorage.removeItem("mopr.konzerte.auth"); localStorage.removeItem("mopr.web.auth");
+    } catch (e) {}
+  }
 
   // ------------------------------------------------------------ Texte (alle neuen Texte Deutsch + Englisch)
   // Szene-Wörter laut konzerte.md bleiben Englisch; Gruppennamen werden nie übersetzt.
@@ -87,6 +96,7 @@
       g_keine: "Dein Konto ist noch in keiner Konzert-Gruppe.",
       g_keine_hint: "Öffne den Einladungslink, den du von deiner Gruppe bekommen hast.",
       g_gruenden: "Eine neue Gruppe gründen geht in der App MOPR Live.",
+      g_keine_desktop: "Du nutzt die Konzertliste bisher mit Kürzel und PIN? Öffne sie auf dem Handy (getmopr.app/konzerte) und tippe „Einmal sichern“ – mit derselben E-Mail wie hier. Danach ist sie auch im Desktop da.",
       g_abmelden: "Abmelden",
       g_angemeldet: "Angemeldet als {mail}",
       g_wechseln: "Gruppe wechseln",
@@ -225,6 +235,7 @@
       g_keine: "Your account isn't in a concert group yet.",
       g_keine_hint: "Open the invite link you got from your group.",
       g_gruenden: "To start a new group, use the MOPR Live app.",
+      g_keine_desktop: "Using the concert list with initials and PIN so far? Open it on your phone (getmopr.app/konzerte) and tap “Secure once” – with the same email as here. After that it shows up on the desktop too.",
       g_abmelden: "Sign out",
       g_angemeldet: "Signed in as {mail}",
       g_wechseln: "Switch group",
@@ -366,7 +377,11 @@
   }
   function abmelden() {
     return sb().then(function (c) { return c.auth.signOut({ scope: "local" }); }).catch(function () {})
-      .then(function () { try { localStorage.removeItem(SPEICHER); } catch (e) {} });
+      .then(function () {
+        // Abmelden = überall abmelden (Desktop, Konzerte, Beitreten lesen denselben Schlüssel)
+        try { localStorage.removeItem(SPEICHER); } catch (e) {}
+        if (window.MOPRSitzung) window.MOPRSitzung.aufraeumen(false);
+      });
   }
 
   // ------------------------------------------------------------ Serverfunktion im Konto-Weg

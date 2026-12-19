@@ -466,3 +466,44 @@ table.stab th:hover .griff::after, table.stab th .griff:hover::after { backgroun
 .wd-pruef .reihe{margin-top:10px}
 .wd-links>.leertext{font-size:18px;padding:18px 4px}
 .wd-qkarte,.wd-qliste,.wd-pruef{flex:none}
+
+/* ---------- Ein Desktop (19.12.2026): Konzerte-Rahmen, Kopfzeile, iPad/Finger ---------- */
+.wk-shell { height: 100vh; height: 100dvh; }
+.kz-platz { height: 100%; display: grid; place-items: center; }
+.kz-rahmen { position: fixed; border: 0; z-index: 5; background: #F4EBD6; display: block; }
+.kz-rahmen[hidden] { display: none; }
+.who .mail { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+header.top { flex-wrap: nowrap; }
+.tabs { min-width: 0; }
+@media (max-width: 1250px) { .who .mail { display: none; } header.top { gap: 16px; } .tabs .tab { padding: 9px 16px 7px; } }
+/* iPad hoch & schmale Fenster: Logo + Hilfe/Abmelden oben, Reiter darunter über die ganze Breite */
+@media (max-width: 1000px) {
+  header.top { flex-wrap: wrap; row-gap: 4px; padding-top: 10px; }
+  header.top .logo { padding-bottom: 0; align-self: center; }
+  .who { margin-left: auto; padding-bottom: 0; }
+  .tabs { order: 3; flex: 1 1 100%; }
+  .tabs .tab { flex: 1 1 0; padding: 9px 6px 7px; letter-spacing: .06em; }
+  .lager { grid-template-columns: 300px 1fr; }
+  .werkbank { grid-template-columns: 260px 1fr; }
+}
+/* Zoom-Knöpfe im Lager (Finger: kein Mausrad) */
+.raum { position: relative; }
+.zoomknoepfe { position: absolute; right: 30px; top: 8px; display: flex; gap: 6px; z-index: 2; }
+.zoomknoepfe .btn { min-width: 44px; min-height: 44px; font-size: 20px; padding: 0 12px; background: rgba(27,61,64,.92); }
+.zoomknoepfe .btn.ganz { font-size: 14px; }
+.wd-trenner, table.stab th .griff, .regal-svg .wand { touch-action: none; }
+.bereichwahl.on { background: var(--mustard); border-color: var(--mustard); color: var(--on-accent); }
+
+/* Finger (iPad & Co.): Tippflächen mindestens 44 px, nichts hängt am Überfahren */
+@media (any-pointer: coarse) {
+  .btn, .btn.klein, .qk, .seg button, .tab, .tabs .tab, .raumtab, .bz, .chip, .undo, .wd-qk, .ewg, .sl,
+  input[type=text], input[type=search], input[type=email], input[type=number], select { min-height: 44px; }
+  .btn.klein { padding: 8px 12px; font-size: 14px; }
+  .qk { display: inline-flex; align-items: center; }
+  .who { gap: 8px; }
+  button.link, a.link, footer.legal a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; justify-content: center; vertical-align: middle; }
+  .aktion .link { align-self: stretch; }
+  table.stab th .griff { width: 22px; right: -11px; }
+  .wandmodus .wd, .wd { grid-template-columns: minmax(0, 1fr) 22px var(--wdr, 470px); }
+  .wd-trenner::after { left: 10px; }
+}

@@ -295,7 +295,8 @@ def pin_init(ich="EB"):
 
 
 def konto_init(stub, gid=None, gruppen=None):
-    """Angemeldet (Sitzung wie supabase-js sie speichert) + optional zuletzt genutzte Gruppe."""
+    """Angemeldet (Sitzung wie supabase-js sie speichert) + optional zuletzt genutzte Gruppe.
+    Absichtlich noch unter dem alten Schlüssel „mopr.konzerte.auth“: prüft so nebenbei die Übernahme nach „mopr.auth“ (sitzung.js, 19.12.)."""
     s = json.dumps(stub.sitzung())
     js = "localStorage.setItem('mopr.konzerte.auth', %s);sessionStorage.setItem('konzerte.namespaeter','1');" % json.dumps(s)
     if gid:
