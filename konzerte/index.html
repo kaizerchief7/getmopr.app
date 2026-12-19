@@ -1406,7 +1406,7 @@ function viewDetail(c) {
   var sum = past ? (act.length ? act.length + (act.length > 1 ? " waren dabei" : " war dabei") : "")
     : (act.length || vl ? act.length + " dabei · " + (kartenDa >= karten ? plural(karten, "Ticket", "Tickets") : kartenDa + " von " + karten + " Tickets") + (vl ? " · " + vl + " vielleicht" : "") : "");
   h += '<section class="stack" style="gap:8px"><div class="sekkopf"><span class="over">' + (past ? "Waren dabei" : "Guestlist") + '</span><span class="sum">' + sum + "</span></div>";
-  if (!leute.length) h += '<span class="hint">Noch niemand – bisher nur ein Tipp.</span>';
+  if (!leute.length) h += '<span class="hint">' + (past ? "Niemand eingetragen – wer da war, oben „War dabei“ wählen." : "Noch niemand – bisher nur ein Tipp.") + '</span>';
   leute.forEach(function (p) {
     h += '<div class="person"><span class="' + chipKl(p, c) + '">' + esc(p.kuerzel) + '</span><span style="flex:1;font-size:0.9375rem">' +
       esc(past ? "war dabei" : gastText(p)) + "</span></div>";

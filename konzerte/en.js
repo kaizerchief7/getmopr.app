@@ -44,7 +44,7 @@
     "Doch nicht bestellen": "Don't order after all", "Keine Tickets bekommen": "Didn't get tickets", "Bitte prüfen": "Please check",
     "Stimmt – Bestellt melden": "Correct – report ordered", "Versehen? „Bestellt“ zurücknehmen": "Mistake? Undo “Ordered”",
     "Gruppe Bescheid geben": "Tell the group", "Noch niemand will mitbestellen.": "Nobody wants to join the order yet.",
-    "Noch niemand – bisher nur ein Tipp.": "Nobody yet – just a tip so far.", "zu vergeben": "up for grabs", "Frei": "Spare",
+    "Noch niemand – bisher nur ein Tipp.": "Nobody yet – just a tip so far.", "Niemand eingetragen – wer da war, oben „War dabei“ wählen.": "No one's added themselves – if you went, pick “Was there” above.", "zu vergeben": "up for grabs", "Frei": "Spare",
     "+ Notiz – Treffpunkt, Idee …": "+ Note – meeting point, idea …", "Löschen": "Delete", "Konzert löschen": "Delete concert",
     "Zusatz": "Extra", "Begleitung (ohne App)": "Plus-one (no app)", "+ Begleitung": "+ plus-one",
     // Kauf
