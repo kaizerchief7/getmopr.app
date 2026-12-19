@@ -457,20 +457,37 @@
       $("#zurwerk").onclick = function () { W.bereich = "werkstatt"; W.sel = { typ: "raum", id: W.raum }; store("bereich", "werkstatt"); render(); };
       return;
     }
-    var x = 0, boden = 0, s = "", hMax = 0, kuerzel = zeigtKuerzel(), teile = [];
-    W.pos = {};
-    moebel.forEach(function (l) {
-      var r;
+    // Aufstellung (19.12., iPad hoch): Möbel nebeneinander wie bisher – ist die Fläche hoch und schmal, in mehrere Reihen
+    // umbrechen, wenn die Regale dadurch deutlich größer werden (≥ 15 %). Quer/Desktop bleibt eine Reihe wie bisher.
+    var kuerzel = zeigtKuerzel(), s = "", teile = [];
+    function zeichne(l, x, boden) {
       if (l.kind === "shelf") {
         var orte = {}; kinder(l.id).forEach(function (k) { orte[String(k.name).toUpperCase()] = k; });
-        r = Z.regal(l, x, boden, { orte: orte, inhalt: m, licht: W.licht });
-      } else r = Z.kiste(l, x, boden, (m[l.id] || []).length + kinder(l.id).reduce(function (s2, k) { return s2 + (m[k.id] || []).length; }, 0), l.id === W.licht);
-      teile.push({ l: l, x: x, r: r });
-      W.pos[l.id] = { x: x, y: boden - r.h, w: r.w, h: r.h };
-      x += r.w + 30;
+        return Z.regal(l, x, boden, { orte: orte, inhalt: m, licht: W.licht });
+      }
+      return Z.kiste(l, x, boden, (m[l.id] || []).length + kinder(l.id).reduce(function (s2, k) { return s2 + (m[k.id] || []).length; }, 0), l.id === W.licht);
+    }
+    var mass = moebel.map(function (l) { var r = zeichne(l, 0, 0); return { w: r.w, h: r.h }; });
+    var reihen = raumReihen(mass, box.clientWidth, box.clientHeight);
+    W.raumArgs = { moebel: moebel, m: m, reihen: reihen.length };
+    var bMax = Math.max.apply(null, reihen.map(function (rh) { return rh.reduce(function (sum, i) { return sum + mass[i].w; }, 0) + 30 * (rh.length - 1); }));
+    var fs = Math.max(2.5, Math.min(14, bMax / 70)), pad = Math.max(20, fs * 6);
+    var hoehen = reihen.map(function (rh) { return Math.max.apply(null, rh.map(function (i) { return mass[i].h; })) + fs * 2; });
+    var boden = 0, boeden = [];
+    for (var ri = reihen.length - 1; ri >= 0; ri--) { boeden[ri] = boden; boden -= hoehen[ri] + pad; }   // unterste Reihe steht auf y = 0
+    W.pos = {};
+    reihen.forEach(function (rh, ri) {
+      var rb = rh.reduce(function (sum, i) { return sum + mass[i].w; }, 0) + 30 * (rh.length - 1), x = (bMax - rb) / 2;
+      rh.forEach(function (i) {
+        var l = moebel[i], r = zeichne(l, x, boeden[ri]);
+        teile.push({ l: l, x: x, r: r, boden: boeden[ri] });
+        W.pos[l.id] = { x: x, y: boeden[ri] - r.h, w: r.w, h: r.h };
+        x += r.w + 30;
+      });
+      if (ri < reihen.length - 1)   // Boden-Streifen unter den oberen Reihen
+        s += '<rect x="' + (-pad) + '" y="' + boeden[ri] + '" width="' + (bMax + 2 * pad) + '" height="' + (pad * .55) + '" fill="url(#boden)" class="boden" rx="2"/>';
     });
     // Namen über den Möbeln: gleiche Größe für alle, passend zur Raumbreite
-    var fs = Math.max(2.5, Math.min(14, (x - 30) / 70));
     teile.forEach(function (t) {
       var nm = String(t.l.name).toUpperCase() + (kuerzel && t.l.kuerzel ? " · " + t.l.kuerzel : ""), max = Math.max(3, Math.floor((t.r.w + 24) / (fs * 0.68)));
       if (nm.length > max) {   // Ende behalten (Kiste 1, Kiste 2 … bleiben unterscheidbar)
@@ -478,12 +495,14 @@
         nm = t.l.kuerzel && kuerzel ? t.l.kuerzel : ende.length + 2 < max ? nm.slice(0, max - ende.length - 2) + "… " + ende : nm.slice(0, max - 1) + "…";
       }
       t.nm = nm;
-      s += t.r.svg + '<text x="' + (t.x + t.r.w / 2) + '" y="' + (boden - t.r.h - fs * .7) + '" text-anchor="middle" font-size="' + fs + '" class="moebelname">' +
+      s += t.r.svg + '<text x="' + (t.x + t.r.w / 2) + '" y="' + (t.boden - t.r.h - fs * .7) + '" text-anchor="middle" font-size="' + fs + '" class="moebelname">' +
         esc(t.nm) + "</text>";
-      hMax = Math.max(hMax, t.r.h + fs * 2);
     });
-    var breite = x - 30, pad = Math.max(20, fs * 6);
-    var ganz = { x: -pad, y: -hMax - pad, w: breite + 2 * pad, h: hMax + 2 * pad + 10 };
+    var hGesamt = -boden - pad;   // alle Reihen inkl. Namen und Abstände
+    // mehrere Reihen: oben Platz für die Zoom-Knöpfe lassen (ca. 56 px auf dem Bildschirm)
+    var oben = reihen.length > 1 ? 56 * (bMax + 2 * pad) / Math.max(1, box.clientWidth) : 0;
+    var ganz = { x: -pad, y: -hGesamt - pad - oben, w: bMax + 2 * pad, h: hGesamt + 2 * pad + 10 + oben };
+    if (W.raumReihenAlt !== reihen.length) { if (W.raumReihenAlt) W.vb = null; W.raumReihenAlt = reihen.length; }
     W.ganz = ganz;
     if (!W.vb) W.vb = Object.assign({}, ganz);
     // „Wo steht sie?“: auf das Möbel zoomen, in dem das Fach steht
@@ -501,6 +520,39 @@
     zoomen($("#rsvg"));
     ablegenBinden($("#rsvg"));
   }
+  // Möbel (Breite/Höhe in cm) in 1…n Reihen aufteilen, Reihenfolge bleibt; mehr Reihen nur, wenn das Bild ≥ 15 % größer wird
+  function raumReihen(mass, bw, bh) {
+    var n = mass.length, alle = mass.map(function (_, i) { return i; });
+    if (!bw || !bh || n < 2) return [alle];
+    function teilen(k) {
+      var summe = mass.reduce(function (s2, x) { return s2 + x.w; }, 0), ziel = summe / k, out = [[]], akt = 0;
+      mass.forEach(function (x, i) {
+        if (out[out.length - 1].length && akt + x.w / 2 > ziel && out.length < k) { out.push([]); akt = 0; }
+        out[out.length - 1].push(i); akt += x.w;
+      });
+      return out;
+    }
+    function groesse(rh) {
+      var bMax = Math.max.apply(null, rh.map(function (r) { return r.reduce(function (s2, i) { return s2 + mass[i].w; }, 0) + 30 * (r.length - 1); }));
+      var fs = Math.max(2.5, Math.min(14, bMax / 70)), pad = Math.max(20, fs * 6);
+      var h = rh.reduce(function (s2, r) { return s2 + Math.max.apply(null, r.map(function (i) { return mass[i].h; })) + fs * 2 + pad; }, 0) + pad + 10;
+      return Math.min(bw / (bMax + 2 * pad), (bh - (rh.length > 1 ? 56 : 0)) / h);
+    }
+    var best = [alle], bg = groesse(best);
+    for (var k = 2; k <= n; k++) { var rh = teilen(k); if (rh.length !== k) break; var g = groesse(rh); if (g > bg * 1.15) { best = rh; bg = g; } }
+    return best;
+  }
+  // Fenster gedreht/größer: Aufstellung neu, falls sich die Zahl der Reihen ändert
+  var raumT;
+  window.addEventListener("resize", function () {
+    clearTimeout(raumT);
+    raumT = setTimeout(function () {
+      var box = W.user && W.bereich === "lager" ? $("#raumbild") : null, a = W.raumArgs;
+      if (!box || !a || !$("#rsvg")) return;
+      var mass = a.moebel.map(function (l) { var p = W.pos[l.id]; return p ? { w: p.w, h: p.h } : { w: 100, h: 100 }; });
+      if (raumReihen(mass, box.clientWidth, box.clientHeight).length !== a.reihen) zeichneRaum(a.moebel, a.m);
+    }, 250);
+  });
   function setzeVb() { var v = W.vb, el = $("#rsvg"); if (el) el.setAttribute("viewBox", [v.x, v.y, v.w, v.h].join(" ")); }
 
   // Mausrad = Zoom um den Zeiger, Ziehen = verschieben, Klick auf Fach = Inhalt, Doppelklick = ganzes Zimmer.
