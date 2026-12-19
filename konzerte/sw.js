@@ -1,4 +1,6 @@
 /* Konzerte in der großen Stadt – Service Worker nur für Mitteilungen (kein Offline-Speicher). */
+// Fassung 19.12.2026 (web-367) – jede Änderung an dieser Datei lässt Browser den Service Worker neu holen.
+var FASSUNG = "2026-12-19-web367";
 self.addEventListener("install", function () { self.skipWaiting(); });
 self.addEventListener("activate", function (e) { e.waitUntil(self.clients.claim()); });
 

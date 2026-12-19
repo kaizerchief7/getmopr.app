@@ -76,6 +76,7 @@
     }, function (e) { S.schritt = "kaputt"; S.fehler = fehlerText(e); render(); });
   }
   function weiter(gid) {
+    try { sessionStorage.removeItem("live.einladung"); } catch (x) {}
     KT.merke("gruppe", gid);
     location.href = "/konzerte/#g=" + encodeURIComponent(gid);
   }
@@ -158,9 +159,22 @@
   // Wieder tippen = alte Fehlermeldung weg (Befund 13.12., z. B. „GW ist schon vergeben“ bleibt sonst stehen)
   KT.fehlerBeimTippen(function () { return S.schritt === "kaputt" ? null : S; }, ["mail", "code", "kuerzel", "name"]);
 
-  var m = location.hash.match(/[#&]e=([A-Za-z0-9_-]{20,200})/);
-  if (!m) { S.schritt = "kaputt"; render(); return; }
-  S.token = m[1];
+  // #365: Token einmal lesen und sofort aus der Adresszeile nehmen – wandert so nicht mit beim Teilen, in Lesezeichen
+  // oder im Verlauf. Für ein Neuladen (z. B. iPhone lädt den Tab nach dem Mail-Code neu) nur in diesem Tab merken.
+  var MERK = "live.einladung";
+  var m = location.hash.match(/[#&]e=([A-Za-z0-9_-]{20,200})/), tok = m ? m[1] : null;
+  if (tok) {
+    try { sessionStorage.setItem(MERK, tok); } catch (x) {}
+    var rest = location.hash.replace(/^#/, "").split("&").filter(function (p) { return p && !/^e=/.test(p); }).join("&");
+    try { history.replaceState(history.state, "", location.pathname + location.search + (rest ? "#" + rest : "")); } catch (x) {}
+  } else {
+    try { tok = sessionStorage.getItem(MERK); } catch (x) {}
+    if (tok && !/^[A-Za-z0-9_-]{20,200}$/.test(tok)) tok = null;
+  }
+  // Neuer Einladungslink im schon offenen Tab (nur das #… ändert sich, kein Neuladen) → frisch starten
+  window.addEventListener("hashchange", function () { if (/[#&]e=/.test(location.hash)) location.reload(); });
+  if (!tok) { S.schritt = "kaputt"; render(); return; }
+  S.token = tok;
   render();
   ansehen();
 })();

@@ -16,8 +16,8 @@
 <link rel="icon" type="image/png" href="icon-180.png?v=3">
 <title>Konzerte in der großen Stadt</title>
 <!-- Konto Etappe 4: Anmeldung per E-Mail-Code (lädt supabase-js erst bei Bedarf) + Englisch für Gruppen mit sprache = en -->
-<script src="konto.js"></script>
-<script src="en.js"></script>
+<script src="konto.js?v=367"></script>
+<script src="en.js?v=367"></script>
 <style>
 @font-face{font-family:Archivo;font-weight:400;font-display:swap;src:url(fonts/archivo-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Archivo;font-weight:600;font-display:swap;src:url(fonts/archivo-latin-600-normal.woff2) format("woff2")}
@@ -1317,6 +1317,7 @@ function bestellBlock(c, m) {
   return h;
 }
 
+function niemandDabei(c, t) { return !kommt(c, t) && !c.leute.some(function (p) { return p.status === "fix" || p.status === "geplant"; }); }
 function rowHtml(c, t) {
   var f = fmt(c.datum), today = c.datum === t && !c.termin_offen, act = sortLeute(c.leute.filter(function (p) { return p.status !== "nein"; }));
   var fr = sumFrei(c), badges = "";
@@ -1333,6 +1334,9 @@ function rowHtml(c, t) {
   if (c.notizen && c.notizen.length) badges += '<span class="badge b-tipp">Pinnwand</span>';   // = es gibt Notizen, ohne Zahl (Georges 02.12.; „Backstage“ verwirrte → „Pinnwand“)
   var ich = mein(c), warDabei = !kommt(c, t) && ich && (ich.status === "fix" || ich.status === "geplant");
   if (warDabei) badges = '<span class="stamp">WAR DABEI</span>' + badges;
+  // #367 (Georges 17.12.): vergangen und niemand hat „Ja“ → Stempel „Niemand“ – lädt zum Nachtragen ein; nichts wird ausgeblendet,
+  // Zähler zählen weiter alle; trägt jemand „Ja“ nach, ist der Stempel weg; kommende nie (wie MOPR Live niemandDabei)
+  else if (niemandDabei(c, t)) badges = '<span class="stamp">NIEMAND</span>' + badges;
   // Kürzel-Raster (Georges 30.11.): 3 gleich breite Plätze je Zeile, „AH ×3“ belegt genau 2. ×n = Person + Begleitung ohne eigenen Eintrag; Freunde laufen über „gekauft von“ (Georges 30.11.) – Mehrfach zuerst, Lücken füllt das Raster
   var chips = act.filter(function (p) { return p.karten > 1; }).concat(act.filter(function (p) { return !(p.karten > 1); }))
     .map(function (p) { var n = plaetze(p); return '<span class="' + chipKl(p, c) + (n > 1 ? " mehr" : "") + '">' + esc(p.kuerzel) + (n > 1 ? '<i class="pl" data-n="' + (n - 1) + '"> ×' + n + "</i>" : "") + "</span>"; }).join("");
@@ -1390,8 +1394,9 @@ function viewDetail(c) {
   if (!past) h += meinTicket(c, m, ticketsUrl);
   else {
     var dabei = !!(m && (m.status === "fix" || m.status === "geplant"));
-    if (!view.ichAuf) h += '<button type="button" class="ticket" data-act="ichauf"><span class="tk">' + esc(ME) + '</span><span class="tt"><i class="lb2">Ticket</i><b>' + (dabei ? "War dabei" : "War nicht dabei") + '</b></span><span class="aend">Ändern</span></button>';
-    else h += '<section class="stack" style="gap:10px"><span class="over">Ich (' + esc(ME) + ")</span><div class=\"segs\">" +
+    // #367: vergangen heißt der eigene Block „Warst du da?“ (kommend „Gehst du hin?“) – Schalter unverändert
+    if (!view.ichAuf) h += '<button type="button" class="ticket" data-act="ichauf"><span class="tk">' + esc(ME) + '</span><span class="tt"><i class="lb2">Warst du da?</i><b>' + (dabei ? "War dabei" : "War nicht dabei") + '</b></span><span class="aend">Ändern</span></button>';
+    else h += '<section class="stack" style="gap:10px"><span class="over">Warst du da?</span><div class="segs">' +
       '<button type="button" class="seg' + (dabei ? " on" : "") + '" data-act="st" data-v="fix" aria-pressed="' + dabei + '">War dabei</button>' +
       '<button type="button" class="seg' + (!dabei ? " on" : "") + '" data-act="warnicht" aria-pressed="' + !dabei + '">War nicht dabei</button></div></section>';
   }
@@ -1750,6 +1755,13 @@ function kaufMerken() {
   if (g("einzelnform") != null) K.form = g("einzelnform");
 }
 
+// Löschen-Knopf wie Server v24 (#338): wer das Konzert eingetragen hat (erstellt_von = eigenes Kürzel) oder Admin der Gruppe.
+// Alter PIN-Weg kennt keine Rolle (Server: immer „mitglied“) → dort nur Ersteller. Die eigentliche Sperre bleibt der Server.
+function darfLoeschen(c) {
+  if (!c || !ME) return false;
+  if (c.erstellt_von && c.erstellt_von === ME) return true;
+  return !!(KONTO && KONTO.rolle === "admin");
+}
 function viewForm(c) {
   var fest = c ? !!c.festival : !!view.festNeu;
   var neu = !c, v = c || { band: "", datum: "", beginn: "", ort: "", preis: "", ticket_link: "", vorverkauf: "", notiz: "", ausverkauft: false };
@@ -1795,7 +1807,7 @@ function viewForm(c) {
     h += '<label class="check"><input name="ausverkauft" type="checkbox"' + (v.ausverkauft ? " checked" : "") + "> Ausverkauft</label>" +
       '<label class="check"><input name="termin_offen" type="checkbox"' + (v.termin_offen ? " checked" : "") + "> Verschoben – neuer Termin offen</label>" +
       '<span class="hint">Neuer Termin: Datum oben ändern und den Haken herausnehmen.</span>' +
-      '<button class="danger" type="button" data-act="loeschen">Konzert löschen</button>';
+      (darfLoeschen(c) ? '<button class="danger" type="button" data-act="loeschen">Konzert löschen</button>' : "");
   }
   h += '</form><div class="bar"><div><button class="primary" type="button" data-act="speichern">' + (neu ? (fest ? "Festival speichern" : "Konzert speichern") : "Änderungen speichern") + "</button></div></div>";
   return h;
