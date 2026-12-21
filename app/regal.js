@@ -153,6 +153,7 @@
       '<div class="werk-foto"><label>Foto</label><button class="btn" id="foto">' + (R.busy ? "Erkenne …" : "Foto hochladen") + '</button><input type="file" id="datei" accept="image/*" hidden></div>' +
       "</div>" +
       (R.fehler ? '<p class="werk-fehler">' + C.esc(R.fehler) + "</p>" : "") +
+      (R.foto ? "" : HILFE) +
       '<div class="werk-main">' +
       (R.foto ? '<div class="werk-bild"><img alt="Dein Foto" src="' + R.foto + '"><p class="muted">Nur zum Vergleich – wird nicht gespeichert.</p></div>' : "") +
       '<div class="werk-regal" id="regal">' + svg() + "</div>" +
@@ -171,6 +172,13 @@
     box.innerHTML = h;
     binden();
   }
+  // 21.12. (Georges): Anleitung direkt in der Werkstatt – steht dort, wo später das Foto erscheint
+  var HILFE = '<div class="werk-hilfe"><h3>So geht’s</h3><ol>' +
+    '<li><b>Foto:</b> frontal, ganzes Regal, hell – „Foto hochladen“ (am iPad direkt fotografieren).</li>' +
+    '<li><b>Nachzeichnen:</b> MOPR zeichnet das Regal. Stimmt etwas nicht, Fach antippen (teilen, verbinden, Tür, Schublade, was passt hinein) oder Trennwand ziehen – oder rechts „Aufbauanleitung“ Fach für Fach.</li>' +
+    '<li><b>Maße (freiwillig):</b> „Gesamt innen cm“ – dann rechnet MOPR, wie viele Platten hineinpassen.</li>' +
+    '<li><b>Fertig:</b> „Aufbau speichern“, dann „Fächer übernehmen …“ – erst dann gibt es die Fächer in Lager und App. Deine Platten bleiben, wo sie sind.</li>' +
+    '</ol><p class="muted">Das Foto wird nicht gespeichert. Ohne Foto geht es auch: Fächer direkt bauen.</p></div>';
   // 29.11. (Georges): unten links beginnen · Höhe + Breite · „Ganze Reihe so“ · Fach für Fach nach rechts feinschleifen
   function fachPanel(f) {
     var ri = R.sel[0], fi = R.sel[1], r = R.a.reihen[ri], h = hoeheCm(r), k = kap(r, f), n = R.a.reihen.length, letzt = fi === r.faecher.length - 1;
