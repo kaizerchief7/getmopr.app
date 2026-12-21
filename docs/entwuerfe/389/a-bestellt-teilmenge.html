@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=390, initial-scale=1"><meta name="robots" content="noindex, nofollow">
+<title>Entwurf #389 (a) – Bestellt mit Teilmenge</title>
+<link rel="stylesheet" href="basis.css"><link rel="stylesheet" href="entwurf.css"></head>
+<body><div id="app">
+<div class="nav nav3"><button class="back" type="button">‹ Alle</button><button class="back" type="button">Senden</button><button class="back" type="button">Bearbeiten</button></div>
+<div class="stack" style="gap:14px">
+  <div class="stack" style="gap:2px"><span class="kopfklein">The Brian Jonestown Massacre</span><span class="meta">Fr 6. Mär · Backstage Werk · Bestellzettel</span></div>
+
+  <div class="pruef">
+    <span class="over">Bitte prüfen</span>
+    <div class="teil">
+      <span class="frage">Wie viele hast du bekommen?</span>
+      <button class="step" type="button" aria-label="Eins weniger">−</button><b class="n">4</b><button class="step" type="button" aria-label="Eins mehr">+</button>
+      <span class="von">von 8</span>
+    </div>
+    <div class="trenn"></div>
+
+    <div class="mkopf"><span class="lb2">Bekommen</span><span class="zahl">4</span></div>
+    <ul class="mreihe" aria-label="Bekommen ein Ticket">
+      <li><button class="mg ich" type="button">GW</button></li>
+      <li><button class="mg" type="button">AF</button></li>
+      <li><button class="mg" type="button">BK</button></li>
+      <li><button class="mg wahl" type="button" aria-pressed="true">JK</button></li>
+    </ul>
+
+    <div class="mkopf"><span class="lb2">Noch offen</span><span class="zahl">4</span></div>
+    <ul class="mreihe" aria-label="Noch offen">
+      <li><button class="mg offen" type="button">MI<span class="pl">+1</span></button></li>
+      <li><button class="mg offen" type="button">TS</button></li>
+      <li><button class="mg offen" type="button">LR</button></li>
+    </ul>
+
+    <div class="wahlhint"><span>⇅</span><span>JK getippt – jetzt unten antippen, wer stattdessen eins bekommt.</span></div>
+    <span class="hint">Du zuerst, dann wie gemeldet. MI kommt nur mit Begleitung – zwei passen nicht mehr rein, darum ist JK dran.</span>
+
+    <b class="ptitel">4 Tickets à 41,25 € = 165,00 €</b>
+    <span class="hint">Wer offen bleibt, bekommt eine Mitteilung und kann den Rest selbst bestellen.</span>
+    <button class="primary dunkel" type="button">Stimmt – 4 bestellt melden</button>
+    <button class="back" type="button" style="align-self:flex-start;padding:0">‹ Zurück zum Zettel</button>
+  </div>
+</div>
+</div></body></html>
