@@ -18,7 +18,7 @@
 <!-- Konto Etappe 4: Anmeldung per E-Mail-Code (lädt supabase-js erst bei Bedarf) + Englisch für Gruppen mit sprache = en -->
 <script src="../sitzung.js?v=1219"></script>
 <script src="konto.js?v=368"></script>
-<script src="en.js?v=367"></script>
+<script src="en.js?v=386"></script>
 <style>
 @font-face{font-family:Archivo;font-weight:400;font-display:swap;src:url(fonts/archivo-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Archivo;font-weight:600;font-display:swap;src:url(fonts/archivo-latin-600-normal.woff2) format("woff2")}
@@ -107,6 +107,8 @@ h1.brand{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:2.125rem;
 .legrow{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .suche{display:flex;gap:6px;align-items:center}.nurmeine{flex:none;min-height:44px;padding:0 12px;border:1px solid var(--control-line);border-radius:12px;background:var(--surface);color:var(--ink);font-size:0.9375rem;font-weight:600;cursor:pointer;white-space:nowrap}.nurmeine.on{background:var(--petrol);border-color:var(--petrol);color:#F4EBD6}.suche input{flex:1;min-width:0;min-height:44px;padding:0 12px;border:1px solid var(--control-line);border-radius:12px;background:var(--surface);font:inherit;font-size:1rem;color:var(--ink)}
 .jmeta{display:flex;align-items:center;gap:10px}
+.jahr.fest{cursor:default}.jahr .pfeil{display:inline-block;width:1em;text-align:center;font-size:1.375rem;line-height:1;color:var(--muted);transition:transform .15s}.jahr .pfeil.auf{transform:rotate(90deg)}
+@media (prefers-reduced-motion:reduce){.jahr .pfeil{transition:none}}
 .patch{flex:none;width:46px;height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:ArchivoXC,"Arial Narrow",sans-serif;font-size:0.5rem;letter-spacing:.04em;text-transform:uppercase;line-height:1;color:#fff;background:var(--petrol);transform:rotate(-6deg);
  clip-path:polygon(50% 0,58% 8%,69% 4%,73% 14%,85% 15%,84% 27%,95% 31%,90% 42%,100% 50%,90% 58%,95% 69%,84% 73%,85% 85%,73% 86%,69% 96%,58% 92%,50% 100%,42% 92%,31% 96%,27% 86%,15% 85%,16% 73%,5% 69%,10% 58%,0 50%,10% 42%,5% 31%,16% 27%,15% 15%,27% 14%,31% 4%,42% 8%)}
 .patch b{font-size:0.9375rem;font-weight:700}
@@ -749,7 +751,12 @@ function listeInhalt() {
   var gesamt = liste.reduce(function (a, y) { return a + jahre[y]; }, 0);
   h += '<div class="gedaechtnis"><span class="rec" aria-hidden="true"></span><span><b>' + (view.nurMeine ? "Ich" : "Wir zusammen") + "</b> · " +
     plural(gesamt, "Konzert", "Konzerte") + " seit " + liste[liste.length - 1] + "</span></div>";
-  if (!view.offen) { view.offen = {}; view.offen[liste[0]] = true; }
+  // #386 (wie MOPR Live 1.2, JahreKlappen): Grundstellung = nur das laufende Jahr offen (hat es keine vergangenen
+  // Konzerte, sind alle zu). „Nur meine“ zeigt alle Jahre mit Treffern offen. Zurück auf Grundstellung bei Reiter-,
+  // Gruppenwechsel und Neuladen (view.offen = null). Ein offenes Jahr, dessen Konzerte noch im Archiv liegen, zeigt
+  // „Lädt …“, solange das Archiv kommt – sonst bleibt es zu (Laden startet das Aufklappen, siehe ACT.jahr).
+  var laufend = t.slice(0, 4), offen = view.offen || {}, alleAuf = !!view.nurMeine;
+  if (!view.offen) offen[laufend] = true;
   // Patches (01.12.): Meilenstein im Jahr, in dem er erreicht wurde – höchstens einer je Jahr, nur im Archiv
   var MEILEN = [1000, 750, 500, 400, 300, 250, 200, 150, 100, 50], summe = 0, patch = {};
   liste.slice().reverse().forEach(function (y) {
@@ -757,10 +764,15 @@ function listeInhalt() {
     for (var i = 0; i < MEILEN.length; i++) if (vor < MEILEN[i] && summe >= MEILEN[i]) { patch[y] = MEILEN[i]; break; }
   });
   liste.forEach(function (y) {
-    var auf = !!view.offen[y];
-    h += '<button type="button" class="jahr" data-act="jahr" data-y="' + y + '" aria-expanded="' + auf + '"><span>' + y + '</span><span class="meta jmeta">' + (patch[y] ? '<span class="patch" title="' + patch[y] + '. Konzert"><b>' + patch[y] + "</b>Konzerte</span>" : "") + plural(jahre[y], "Konzert", "Konzerte") + " " + (auf ? "▾" : "▸") + "</span></button>";
+    var fehlt = !!srv[y], auf = alleAuf || (!!offen[y] && (!fehlt || !!view.ladeArchiv));
+    var meta = '<span class="meta jmeta">' + (patch[y] ? '<span class="patch" title="' + patch[y] + '. Konzert"><b>' + patch[y] + "</b>Konzerte</span>" : "") + "<span>" + plural(jahre[y], "Konzert", "Konzerte") + "</span>";
+    // „Nur meine“: alles offen, nichts zu klappen (wie App) – Kopfzeile ohne Pfeil, kein Knopf
+    if (alleAuf) h += '<div class="jahr fest"><span>' + y + "</span>" + meta + "</span></div>";
+    else h += '<button type="button" class="jahr" data-act="jahr" data-y="' + y + '" aria-expanded="' + auf + '"><span>' + y + "</span>" + meta + '<span class="pfeil' + (auf ? " auf" : "") + '" aria-hidden="true">›</span></span></button>';
     if (auf) (proJahr[y] || []).forEach(function (c) { h += rowHtml(c, t); });
+    if (auf && fehlt) h += '<span class="hint">Lädt ältere Konzerte …</span>';
   });
+  if (alleAuf && view.ladeArchiv) h += '<span class="hint">Lädt ältere Konzerte …</span>';
   return h;
 }
 function listeNeu() { var l = document.getElementById("lst"); if (l) l.innerHTML = listeInhalt(); }
@@ -768,11 +780,19 @@ document.addEventListener("input", function (e) {
   if (!e.target || e.target.id !== "suche") return;
   view.q = e.target.value.trim();
   listeNeu();
-  if (view.q && !ARCHIV_DA && DATA.aeltere > 0 && !view.ladeArchiv) {
-    view.ladeArchiv = true;
-    api("archiv", {}, true).then(function () { view.ladeArchiv = false; listeNeu(); }, function () { view.ladeArchiv = false; });
-  }
+  if (view.q) archivNachladen(true).then(listeNeu, function () {});
 });
+// Ältere Konzerte (vor dem Zeitfenster) einmal nachladen – für Suche, „Nur meine“ und das Aufklappen eines älteren Jahres.
+// Läuft schon ein Laden, hängt sich der Aufrufer an dieses an. still = ohne Sperren der Seite.
+var ARCHIV_LAEUFT = null;
+function archivNachladen(still) {
+  if (ARCHIV_DA || !DATA || !(DATA.aeltere > 0)) return Promise.resolve();
+  if (ARCHIV_LAEUFT) return ARCHIV_LAEUFT;
+  view.ladeArchiv = true;
+  ARCHIV_LAEUFT = api("archiv", {}, still).then(function () { view.ladeArchiv = false; ARCHIV_LAEUFT = null; },
+    function (e) { view.ladeArchiv = false; ARCHIV_LAEUFT = null; throw e; });
+  return ARCHIV_LAEUFT;
+}
 
 // Doppelt? Gleiches Datum und ähnliche Band (Wörter, Tippfehler) oder gleicher Ort
 function bandAehnlich(a, b) {
@@ -2124,19 +2144,30 @@ var A = {
     if (v && !/^\d+(\.\d{1,2})?$/.test(v)) { toast("Bitte als Zahl, z. B. 61,80."); return; }
     api("betrag", { konzert_id: d.id, kuerzel: d.k, kaeufer: ME, betrag: v || null }).then(render, fehler);
   },
-  tab: function (d) { view.tab = d.v; render(); if (d.v === "archiv" && view.nurMeine && !ARCHIV_DA && DATA.aeltere > 0) api("archiv", {}, true).then(render, function () {}); },
+  // #386: Reiterwechsel → Jahre wieder in Grundstellung (nur das laufende offen)
+  tab: function (d) {
+    if (d.v !== view.tab) view.offen = null;
+    view.tab = d.v;
+    if (d.v === "archiv" && view.nurMeine) archivNachladen(true).then(render, render);
+    render();
+  },
   jahr: function (d) {
-    view.offen = view.offen || {};
+    if (view.nurMeine) return;
+    if (!view.offen) { view.offen = {}; view.offen[heute().slice(0, 4)] = true; }
     view.offen[d.y] = !view.offen[d.y];
-    // Jahr liegt (teilweise) vor dem Zeitfenster und ist noch nicht geladen → einmal nachladen
-    if (view.offen[d.y] && !ARCHIV_DA && DATA.jahre && DATA.jahre[d.y]) { api("archiv").then(render, fehler); return; }
+    // Jahr liegt (teilweise) vor dem Zeitfenster und ist noch nicht geladen → Aufklappen lädt die älteren Konzerte
+    if (view.offen[d.y] && !ARCHIV_DA && DATA.jahre && DATA.jahre[d.y]) {
+      var y = d.y;
+      archivNachladen(false).then(render, function (e) { if (view.offen) view.offen[y] = false; render(); fehler(e); });
+    }
     render();
   },
   suchweg: function () { view.q = ""; render(); },
   nurmeine: function () {
-    view.nurMeine = !view.nurMeine; store("nurmeine", view.nurMeine ? "1" : null); render();
+    view.nurMeine = !view.nurMeine; store("nurmeine", view.nurMeine ? "1" : null);
     // Vergangene eigene Konzerte liegen teils nur im Archiv → einmal nachladen
-    if (view.nurMeine && view.tab === "archiv" && !ARCHIV_DA && DATA.aeltere > 0) api("archiv", {}, true).then(render, function () {});
+    if (view.nurMeine && view.tab === "archiv") archivNachladen(true).then(render, render);
+    render();
   },
   tippweg: function () { store("tipp-weg", "1"); render(); },
   open: function (d) {
@@ -2447,7 +2478,7 @@ function standLaden() {
 }
 function kontoOeffnen(g) {
   var neu = !KONTO || KONTO.gid !== g.gruppe_id;
-  if (neu) { DATA = null; ARCHIV = {}; ARCHIV_DA = false; GES = null; view.id = null; view.q = ""; view.tab = "kommend"; }
+  if (neu) { DATA = null; ARCHIV = {}; ARCHIV_DA = false; GES = null; view.id = null; view.q = ""; view.tab = "kommend"; view.offen = null; }
   kontoSetzen(g);
   standLaden();
   if (!LISTE_SCREENS.test(view.screen) || neu) view.screen = "list";
@@ -2674,7 +2705,7 @@ function adminEinladungen() {
       kBusy(true);
       KT.abmelden().then(function () {
         kBusy(false); KONTO = null; DATA = null; GRUPPEN = []; KT.merke("gruppen", null); store("stand", null);
-        ARCHIV = {}; ARCHIV_DA = false; GES = null; view.screen = "list"; view.id = null;
+        ARCHIV = {}; ARCHIV_DA = false; GES = null; view.screen = "list"; view.id = null; view.offen = null;
         document.title = "Konzerte in der großen Stadt";
         start();
       });
@@ -2788,7 +2819,7 @@ start();
 if (window.MOPRSitzung) window.MOPRSitzung.beobachten(function () {
   if (!KONTO && !KONTO_START && view.screen !== "gruppen") return;   // PIN-Weg bleibt unberührt
   KONTO = null; DATA = null; GRUPPEN = []; KT.merke("gruppen", null); store("stand", null);
-  ARCHIV = {}; ARCHIV_DA = false; GES = null; view.screen = "list"; view.id = null;
+  ARCHIV = {}; ARCHIV_DA = false; GES = null; view.screen = "list"; view.id = null; view.offen = null;
   document.title = "Konzerte in der großen Stadt";
   start();
 });

@@ -19,7 +19,7 @@
     "Festival": "Festival", "Nur Tipp": "Just a tip", "Wer hat Lust?": "Who's in?", "Wer bestellt?": "Who's ordering?",
     "Bestellt": "Ordered", "Bestellt ✓": "Ordered ✓", "WAR DABEI": "WAS THERE", "NIEMAND": "NO ONE", "War dabei": "Was there", "War nicht dabei": "Wasn't there",
     "Wir zusammen": "All of us", "Ich": "Me", "Noch nichts hier.": "Nothing here yet.", "Nichts gefunden.": "Nothing found.",
-    "Suche auch in älteren Konzerten …": "Also searching older concerts …",
+    "Suche auch in älteren Konzerten …": "Also searching older concerts …", "Lädt ältere Konzerte …": "Loading older concerts …",
     "Link an Freunde schicken": "Send link to friends", "Aktualisieren": "Refresh", "Datenschutz": "Privacy", "powered by": "powered by",
     "Mein Bereich: Abrechnung und Statistik": "My area: settle-up and stats",
     "Wie sollen dich die anderen nennen?": "What should the others call you?", "Später": "Later", "Speichern": "Save",
