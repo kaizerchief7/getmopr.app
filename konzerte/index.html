@@ -1015,6 +1015,8 @@ function datumZeile(c, kurz) {
   return heuteTxt + (c.beginn ? " · " + c.beginn + (kurz ? "" : " Uhr") : "");
 }
 function preisZahl(t) { var m = String(t || "").match(/^\s*(\d+)(?:[.,](\d{1,2}))?\s*€?\s*$/); return m ? Number(m[1] + "." + (m[2] || "0")) : null; }
+// #390: Vorschlag fürs Preisfeld – mein eigener Kaufpreis, sonst der Preis vorne (eine Spanne „41,25–48 €“ ist kein Vorschlag)
+function preisVor(c) { var m = c.leute.filter(function (p) { return p.kuerzel === ME; })[0], n = m && m.preis_je != null ? Number(m.preis_je) : preisZahl(c.preis); return n != null ? n.toFixed(2).replace(".", ",").replace(",00", "") : ""; }
 function eur(n) { return Number(n).toLocaleString("de-DE", { style: "currency", currency: "EUR" }); }
 function abKey(cid, p) { return p.pid ? "p:" + p.pid : cid + ":" + p.kuerzel; }
 function postenVon(id) { var r = null; DATA.konzerte.forEach(function (c) { (c.posten || []).forEach(function (x) { if (x.id === id) r = x; }); }); return r; }
@@ -1311,7 +1313,7 @@ function bestellBlock(c, m) {
   h += '</ul><div class="zsumme"><span>Zu bestellen</span><b>' + plural(gesamt, "Ticket", "Tickets") + "</b></div>" +
     (liste.length ? "" : '<span class="hint zhint">Noch niemand will mitbestellen.</span>') + "</div>";
   if (ichBest) {
-    var bf = view.bform || {}, preisVorschlag = bf.preis != null ? bf.preis : (preisZahl(c.preis) != null ? String(preisZahl(c.preis)).replace(".", ",") : "");
+    var bf = view.bform || {}, preisVorschlag = bf.preis != null ? bf.preis : preisVor(c);
     if (view.pruef) {
       // Schritt 2: Zusammenfassung prüfen, dann erst schreiben
       var pz = preisZahl(bf.preis), zeilen = [[c.besteller + " (du)", bk]].concat(liste.map(function (p) { return [p.kuerzel, Math.max(1, p.karten)]; }));
@@ -1521,7 +1523,7 @@ function preisZeile(c, m) {
     return '<div class="tpreis"><span class="meta">' + (je != null ? euroText(je) + " je Ticket · " : "") + "trägt " + esc(nameVon(m.gekauft_von)) + " ein</span></div>";
   }
   var pj = m.preis_je != null ? m.preis_je : null;
-  return '<label class="tpreis"><span>Preis je Ticket</span><input id="preisje" data-chg="preisje" inputmode="decimal" autocomplete="off" placeholder="' + esc((c.preis || "").replace(/\s*€\s*/, "")) + '" value="' + (pj != null ? String(pj).replace(".", ",") : "") + '"><span>€</span>' +
+  return '<label class="tpreis"><span>Preis je Ticket</span><input id="preisje" data-chg="preisje" inputmode="decimal" autocomplete="off" placeholder="' + esc(preisVor(c)) + '" value="' + (pj != null ? String(pj).replace(".", ",") : "") + '"><span>€</span>' +
     (pj != null && T > 1 ? '<span class="meta">· gesamt ' + euroText(pj * T) + "</span>" : "") + "</label>";
 }
 function werZeile(m) { return '<label class="twer"><span>Wer kommt mit?</span><input id="beglnotiz" data-chg="beglnotiz" maxlength="80" autocomplete="off" placeholder="z. B. Anna, Tom" value="' + esc(m.begleit_notiz || "") + '"><i>nur du</i></label>'; }
@@ -1735,8 +1737,7 @@ function viewKauf(c) {
     var vor = {}, schonG = c.leute.some(function (p) { return p.gekauft_von === ME; });
     vor[ME] = mk.status && mk.status !== "nein" ? Math.max(1, (mk.karten || 1) - (mk.karte === "hab" ? mk.frei || 0 : 0)) : 1;
     c.leute.forEach(function (p) { if (p.status !== "nein" && (p.gekauft_von === ME || (!schonG && p.karte === "mit"))) vor[p.kuerzel] = Math.max(1, p.karten || 1); });
-    var pz0 = preisZahl(c.preis);
-    view.kauf = { id: c.id, fuer: vor, frei: mk.karte === "hab" ? mk.frei || 0 : 0, preis: pz0 != null ? pz0.toFixed(2).replace(".", ",") : "", bei: mk.kauf_bei || "", form: mk.kauf_form || "" };
+    view.kauf = { id: c.id, fuer: vor, frei: mk.karte === "hab" ? mk.frei || 0 : 0, preis: preisVor(c), bei: mk.kauf_bei || "", form: mk.kauf_form || "" };
   }
   var K = view.kauf, sel = K.fuer;
   var schonGekauft = c.leute.some(function (p) { return p.gekauft_von === ME; });
