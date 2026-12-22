@@ -1,0 +1,67 @@
+<!DOCTYPE html><html lang="de"><meta charset="utf-8"><meta name="robots" content="noindex"><title>Entwurf #394 Ticket-Block</title>
+<style>
+@font-face{font-family:Archivo;font-weight:400;src:url(../../../konzerte/fonts/archivo-latin-400-normal.woff2)}
+@font-face{font-family:Archivo;font-weight:600;src:url(../../../konzerte/fonts/archivo-latin-600-normal.woff2)}
+@font-face{font-family:Archivo;font-weight:700;src:url(../../../konzerte/fonts/archivo-latin-700-normal.woff2)}
+@font-face{font-family:XC;font-weight:700;src:url(../../../konzerte/fonts/archivo-xc-latin-700-normal.woff2)}
+*{box-sizing:border-box;margin:0}
+body{background:#DDD8CC;font:16px Archivo;color:#2B1A12;padding:36px}
+.blatt{display:flex;gap:36px;width:max-content}
+.sp>h2{font:700 24px XC;letter-spacing:.5px;margin:0 0 4px 4px}.sp>p{font-size:15px;color:#5d5145;margin:0 0 14px 4px;width:380px;min-height:38px;line-height:19px}
+.ph{--bg:#F4EBD6;--surface:#FFFAF0;--raised:#EADFC6;--line:#D3C6A8;--rand:#857252;--ink:#2B1A12;--muted:#6A5848;--acc:#A93A12;--an:#1F4A4D;--anT:#F4EBD6;--feld:#F4EBD6;--tk:#1F4A4D;--tkT:#F4EBD6;--tkK:#2f6165;--kreis:#2B1A12;--kreisT:#F4EBD6;
+ width:390px;height:790px;background:var(--bg);color:var(--ink);border-radius:44px;overflow:hidden;padding:18px 16px;box-shadow:0 0 0 9px #17120f,0 18px 40px #0003;position:relative}
+.dk{--bg:#10292B;--surface:#1B3D40;--raised:#28575A;--line:#4A7F82;--rand:#7FB0B2;--ink:#F4EBD6;--muted:#A9C2BE;--acc:#F09A74;--an:#E9B23F;--anT:#1A0F0A;--feld:#10292B;--tk:#F4EBD6;--tkT:#2B1A12;--tkK:#E0D3B6;--kreis:#F4EBD6;--kreisT:#2B1A12}
+.nav{display:flex;justify-content:space-between;font-weight:600;margin:6px 0 20px}.nav span{background:var(--surface);padding:11px 16px;border-radius:22px}
+h1{font:700 32px/1.02 XC;margin-bottom:6px}.ort{color:var(--muted);margin-bottom:18px;font-size:15px}
+.k{background:var(--surface);border-radius:12px;position:relative}
+.u{font:700 16px XC;letter-spacing:.7px;color:var(--muted);text-transform:uppercase}
+.kz{width:44px;height:44px;border-radius:50%;background:var(--kreis);color:var(--kreisT);font:700 19px/36px XC;text-align:center;border:2px solid var(--surface);outline:2px solid #E9B23F;box-shadow:inset 0 0 0 1.5px var(--kreis),inset 0 0 0 2.6px var(--kreisT);padding-top:2px;flex:none}
+.kopf{display:flex}.ab{width:68px;display:grid;place-items:center;border-right:2px dashed var(--line);margin:8px 0}.kr{flex:1;padding:10px 12px}
+.z{display:flex;align-items:center;justify-content:space-between}
+.seg{display:flex;background:var(--raised);border-radius:12px;padding:3px;margin-top:8px}.seg b{flex:1;text-align:center;font-weight:600;font-size:15px;padding:12px 0;border-radius:10px}.seg .an{background:var(--an);color:var(--anT)}
+.pf{border-top:2px dashed var(--line);margin:0 12px}.in{padding:14px}
+.r{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.r b{background:var(--raised);border-radius:12px;min-height:50px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:15px;text-align:center}.r .an{background:var(--an);color:var(--anT)}
+.alt .r b,.alt .seg,.alt .f{border:1.2px solid var(--rand)}.alt .r .rolle{background:none;border-width:1.6px}.alt .r .an{border-color:var(--an)}
+.st{display:flex;align-items:center;gap:14px;font:700 26px XC}.st i{width:44px;height:44px;border-radius:50%;background:var(--raised);display:grid;place-items:center;font:400 27px/1 Archivo}.st i.aus{opacity:.4}
+.f{background:var(--feld);border-radius:12px;height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-size:15px}
+.lab{font-size:14px;color:var(--muted);font-weight:600;margin:0 0 5px 2px}
+.neu .f{border:1.2px solid var(--rand)}
+.fe{color:var(--acc);font-weight:600;font-size:15px}.pill{background:var(--raised);border-radius:18px;padding:9px 16px;font-weight:600;font-size:15px}
+.ln{border-top:1px solid var(--line);margin:16px 0 0;padding-top:16px}
+.gr{background:none;margin-top:16px}
+/* B */
+.b .r b{min-height:92px;flex-direction:column;gap:8px}.b svg{width:28px;height:28px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tk{background:var(--tk);color:var(--tkT);border-radius:14px 14px 0 0;display:flex;align-items:center;padding:20px 16px;position:relative}
+.tk .gr1{font:700 40px/1 XC}.tk .kl{font:700 15px XC;letter-spacing:.8px;opacity:.8;text-transform:uppercase;margin-bottom:4px}.tk .st i{background:var(--tkK)}.tk .st{font-size:0;gap:10px}.tk .st i{font-size:27px}
+.tk::before,.tk::after{content:"";position:absolute;bottom:-9px;width:18px;height:18px;border-radius:50%;background:var(--bg);z-index:2}.tk::before{left:-9px}.tk::after{right:-9px}
+.un{background:var(--surface);border-radius:0 0 14px 14px;padding:4px 16px 16px;border-top:2px dashed var(--line)}
+.ze{display:flex;justify-content:space-between;align-items:center;min-height:54px;border-bottom:1px solid var(--line)}.ze span{color:var(--muted)}.ze b{font-weight:600}.ze b small{color:var(--muted);font-size:14px;margin-left:8px}
+.voll{background:var(--raised);border-radius:14px;text-align:center;font-weight:600;padding:15px;margin-top:16px}
+</style>
+<body><div class="blatt" id="a"></div><div style="height:130px"></div><div class="blatt" id="b"></div>
+<script>
+const kopf=`<div class="nav"><span>‹ Alle</span><span>Senden &nbsp;&nbsp; Bearbeiten</span></div><h1>The Brian Jonestown Massacre</h1><div class="ort">Mi 12. Mai ’27 · Nachtwerk · 20:00</div>`;
+const seg=`<div class="seg"><b class="an">Ja</b><b>Vielleicht</b><b>Nein</b></div>`;
+const ph=(kl,t,s,i)=>`<div class="sp"><h2>${t}</h2><p>${s}</p><div class="ph ${kl}">${kopf}${i}</div></div>`;
+const heute=`<div class="k alt"><div class="kopf"><div class="ab"><div class="kz">GW</div></div><div class="kr"><div class="z"><span class="u">Gehst du hin?</span><span class="fe">Fertig</span></div>${seg}</div></div><div class="pf"></div>
+<div class="in"><div class="u">Ticket</div><div class="r"><b>Bestellt mir eins mit</b><b class="an">Hab schon eins</b><b>Hol mir selbst eins ›</b><b class="rolle">Ich bestell für alle ›</b></div>
+<div class="u" style="margin-top:14px">Tickets</div><div class="z" style="margin-top:6px"><b style="font-weight:600;font-size:15px">Meine Tickets</b><div class="st"><i class="aus">−</i>1<i>+</i></div></div><div style="font-size:15px;margin:4px 0 12px">1 für dich</div>
+<div class="r"><div class="f">Ticketmaster <span>⌄</span></div><div class="f">Papier <span>⌄</span></div></div>
+<div class="z" style="justify-content:flex-start;gap:10px;margin-top:12px"><b style="font-weight:600;font-size:15px">Preis je Ticket</b><div class="f" style="width:96px;justify-content:flex-end">41,25</div>€</div>
+<div class="ln fe">Tickets für andere gekauft …</div></div></div>`;
+const A=`<div class="k neu"><div class="kopf"><div class="ab"><div class="kz">GW</div></div><div class="kr"><div class="z"><span class="u">Gehst du hin?</span><span class="pill">Fertig</span></div>${seg}</div></div><div class="pf"></div>
+<div class="in"><div class="u">Ticket</div><div class="r"><b>Bestellt mir eins mit</b><b class="an">Hab eins</b><b>Kauf ich selbst</b><b>Kauf für alle</b></div>
+<div class="z" style="margin-top:18px"><b style="font-weight:600">Meine Tickets</b><div class="st"><i class="aus">−</i>1<i>+</i></div></div>
+<div class="ln"><div class="r" style="margin:0;gap:12px"><div><div class="lab">Gekauft bei</div><div class="f">Ticketmaster <span>⌄</span></div></div><div><div class="lab">Mein Ticket ist</div><div class="f">auf Papier <span>⌄</span></div></div></div>
+<div style="margin-top:12px;width:calc(50% - 6px)"><div class="lab">Preis je Ticket</div><div class="f">41,25 <span>€</span></div></div></div>
+<div class="ln fe">Tickets für andere gekauft …</div></div></div>`;
+const ic={m:'<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11.5V6a1.5 1.5 0 0 1 3 0v9c0 4-2.5 6.5-6 6.5-3 0-4.500-1.500-6-4l-2-3.600c-.7-1.300 1-2.500 2-1.400L8 15"/>',h:'<path d="M3 7h18v3.500a1.500 1.500 0 0 0 0 3V17H3v-3.500a1.500 1.500 0 0 0 0-3zM14 7v10" /><path d="M14 7v10" stroke-dasharray="2 2.500"/>',s:'<path d="M5 8h14l1 13H4zM8.500 10V7a3.500 3.500 0 0 1 7 0v3"/>',a:'<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 4.800a3.500 3.500 0 0 1 0 6.400M18 14.500c2.200.8 3.500 2.700 3.500 5.500"/>'};
+const sv=k=>`<svg viewBox="0 0 24 24">${ic[k]}</svg>`;
+const segB=`<div class="k" style="display:flex;align-items:center;gap:14px;padding:12px 14px"><div class="kz">GW</div><div style="flex:1"><div class="u">Gehst du hin?</div>${seg}</div></div>`;
+const B1=segB+`<div class="k in" style="margin-top:12px"><div class="u">Und dein Ticket?</div><div class="r"><b>${sv('m')}Bestellt mir eins mit</b><b>${sv('h')}Hab eins</b><b>${sv('s')}Kauf ich selbst</b><b>${sv('a')}Kauf für alle</b></div><div class="z" style="margin-top:20px"><span class="fe">+ Begleitung</span><span class="fe">Für andere gekauft …</span></div></div>`;
+const B2=segB+`<div style="margin-top:12px"><div class="tk"><div style="flex:1"><div class="kl">Du hast</div><div class="gr1">1 Ticket</div></div><div class="st"><i class="aus">−</i><i>+</i></div></div>
+<div class="un"><div class="ze"><span>Gekauft bei</span><b>Ticketmaster<small>⌄</small></b></div><div class="ze"><span>Mein Ticket ist</span><b>auf Papier<small>⌄</small></b></div><div class="ze"><span>Preis je Ticket</span><b>41,25 €<small>✎</small></b></div>
+<div class="z" style="margin-top:18px"><span class="fe">Doch kein Ticket?</span><span class="fe">Für andere gekauft …</span></div><div class="voll">Fertig</div></div></div>`;
+a.innerHTML=ph('','HEUTE','Nachgebaut zum Vergleich: jeder Knopf hat einen Rahmen.',heute)+ph('','A · BEHUTSAM','Gleicher Aufbau, aber ruhig. Einen Rahmen hat nur noch, was man ausfüllt.',A)+ph('dk','A · DUNKEL','Ausgewählt ist im Dunkeln Senf statt Petrol.',A);
+b.innerHTML=ph('b','B · MUTIGER: NOCH OFFEN','Vier große Flächen mit einheitlichen Linien-Icons.',B1)+ph('b','B · MIT TICKET','Die vier Knöpfe verschwinden, dein Ticket wird zum Star.',B2)+ph('b dk','B · DUNKEL','Im Dunkeln leuchtet das Papier-Ticket.',B2);
+</script></body></html>
